@@ -153,7 +153,7 @@ export function JourneyMap({
           North up · Straight-line distances · Photo sequence, not a recorded route
         </span>
         <div className="pointer-events-auto flex shrink-0 items-center gap-2 rounded-md bg-stone-900/90 px-2">
-        <Tooltip label="Toggle OpenStreetMap raster tiles">
+        <Tooltip label="Toggle OpenTopoMap raster tiles">
           <ToggleSwitch
             label="Tiles"
             checked={showTiles}
@@ -180,10 +180,10 @@ export function JourneyMap({
       </div>
       {showStatus && (
       <div className="absolute inset-x-3 bottom-7 z-[1000] max-h-24 overflow-y-auto rounded bg-stone-900/90 p-2 text-[10px] text-white/70" aria-live="polite">
-        {showTiles && tiles.loading && <p role="status">Loading OpenStreetMap tiles...</p>}
+        {showTiles && tiles.loading && <p role="status">Loading OpenTopoMap tiles...</p>}
         {showTiles && tiles.error && (
           <p className="text-amber-200">
-            Some OpenStreetMap tiles failed to load. Toggle Tiles off and on to retry.
+            Some OpenTopoMap tiles failed to load. Toggle Tiles off and on to retry.
           </p>
         )}
         {!hasPhotoLocation(activePhoto) && (

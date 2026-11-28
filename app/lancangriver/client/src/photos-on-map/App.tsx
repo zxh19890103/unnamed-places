@@ -12,6 +12,7 @@ import type {
 } from '@/photos/types';
 import { buildPhotoChipHierarchy, getChipLevelForMapZoom } from '@/photos/chips';
 import { BASE_URL } from '@/calc/constants';
+import { createOpenStreetMapTileLayer } from '@/leafletTiles';
 
 type PhotosLoadMessage = {
   type?: string;
@@ -40,13 +41,7 @@ export default function App() {
       scrollWheelZoom: true,
     });
 
-    L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
-      attribution: '&copy; Google Maps',
-      subdomains: ['0', '1', '2', '3'],
-      maxZoom: 20,
-      maxNativeZoom: 21,
-      detectRetina: true,
-    }).addTo(map);
+    createOpenStreetMapTileLayer(true).addTo(map);
 
     const markersGroup = L.layerGroup().addTo(map);
     mapInstanceRef.current = map;

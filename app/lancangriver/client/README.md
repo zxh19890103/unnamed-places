@@ -137,7 +137,7 @@ white rings with dark edging (12px overall, or 14px and gold when selected),
 avoiding a footprint DOM icon per photo. Change the code-level
 `PHOTO_FOOTPRINT_LIMIT` in `src/(experiments)/photoview-in-3d/_photoMapMarkers.ts`
 to configure this exclusive cutoff. The legend follows the current marker style.
-Both styles stay fully opaque for contrast against light and dark OSM tiles. Location markers
+Both styles stay fully opaque for contrast against light and dark map tiles. Location markers
 remain drawn when cameras are grouped or spread, do not respond to hover or clicks,
 and are not keyboard focusable.
 Selectable individual photos use solid coral dots; spread photos use bright
@@ -187,16 +187,18 @@ when necessary.
 
 Leaflet renders styled OSM GeoJSON (highways, waterways, water polygons, and
 places), with no raster basemap by default. **Tiles**, beside **Fit all**, toggles
-OpenStreetMap standard raster tiles beneath the overlays without changing zoom,
+OpenTopoMap raster tiles beneath the overlays without changing zoom,
 position, or selection. These align with the OSM vectors and WGS84 photo locations
-without a GCJ-02 offset. The map retains its OpenStreetMap attribution; failed tiles
+without a GCJ-02 offset. The map shows OpenStreetMap and OpenTopoMap attribution; failed tiles
 show a warning and can be retried by toggling off and on.
-Tiles use `https://tile.openstreetmap.org/{z}/{x}/{y}.png`, with native zoom up to
-19. Retina loading accounts for Leaflet's one-level tile URL offset so requests
-also stop at 19. The photo map does not allow overzoom to 20. Use is subject to the
-[OSM tile usage policy](https://operations.osmfoundation.org/policies/tiles/);
-this is an interactive basemap, not a bulk-download or offline-cache feature.
+Tiles use `https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png`, with native zoom up
+to 17. Higher zooms enlarge the last available tiles; retina loading accounts for
+Leaflet's one-level tile URL offset. This is an interactive basemap, not a
+bulk-download or offline-cache feature. OpenTopoMap is licensed under
+[CC BY-SA](https://creativecommons.org/licenses/by-sa/3.0/).
 The toggle starts off each time the map panel opens.
+Other Leaflet basemaps use OpenStreetMap standard tiles (native zoom 19), subject
+to the [OSM tile usage policy](https://operations.osmfoundation.org/policies/tiles/).
 **Vectors**, beside **Tiles**, independently toggles all OSM vector geometry and
 place/road/water labels. It starts on whenever Map or Journey opens and persists
 during photo navigation. Turning it off removes vector layers and labels, cancels
@@ -225,7 +227,7 @@ bbox, not the current map viewport. Without a selected chip, no bounds are passe
 Map and Journey still show photo locations and optional raster tiles, but do not
 request OSM vectors or reuse stale scene bounds. Both report unavailable vector
 bounds when Vectors is enabled. Panning and zooming do not load additional
-vector coverage or start ingestion. When enabled, OSM background tiles follow the
+vector coverage or start ingestion. When enabled, OpenTopoMap background tiles follow the
 visible map independently of that bbox. Empty results mean no loaded features were returned,
 not necessarily that the area has no OSM coverage. Failed layers show errors and
 can be retried without disabling photo selection. Photos with invalid coordinates
@@ -306,15 +308,15 @@ photo's location, even when it was already visible, preserving zoom and orientat
 Rapid navigation interrupts the previous pan so the latest selection is centered.
 Photos without valid coordinates leave the map position unchanged.
 **Fit nearby** reframes the current context.
-**Tiles**, beside **Fit nearby**, toggles OpenStreetMap raster tiles beneath the
+**Tiles**, beside **Fit nearby**, toggles OpenTopoMap raster tiles beneath the
 OSM vectors and journey moments without changing selection, zoom, or position.
 It starts off whenever Journey opens and remains enabled during photo navigation.
 Loading and tile failures appear in the map status area; toggle off and on to retry.
 **Vectors**, beside **Tiles**, independently adds/removes OSM vectors and labels
 with the same default-on behavior and request/cache handling as Photo map.
 Journey thumbnails, sequence links, and photo navigation remain active when off.
-The layer uses the same standard OSM tile URL, zoom limits, attribution, and
-interactive-use policy as Photo map. Raster coverage follows the viewport,
+The layer uses the same OpenTopoMap tile URL, zoom limits, and attribution as
+Photo map. Raster coverage follows the viewport,
 independently of the loaded vector bbox. Both modes share the tile-layer lifecycle
 in `photo-map/usePhotoMapTiles.ts`.
 Reduced-motion preferences disable selection panning animation. Repeated-location

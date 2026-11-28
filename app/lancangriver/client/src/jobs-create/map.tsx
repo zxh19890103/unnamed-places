@@ -3,6 +3,7 @@ import * as L from 'leaflet';
 import type { BBox, LatLng } from './bbox.js';
 import { tileBounds4326, tileXY as mercatorTileXY } from '../calc/mercator.js';
 import type { TileKey } from './tiles.js';
+import { createOpenStreetMapTileLayer } from '../leafletTiles';
 
 const LATLNG_FOCUS_ZOOM = 15;
 const COVERAGE_ZOOM = 12;
@@ -36,13 +37,7 @@ export function LeafletBBoxMap({
 
     const map = L.map(mapElementRef.current, { zoomControl: true });
 
-    L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
-      attribution: '&copy; Google Maps',
-      subdomains: ['0', '1', '2', '3'],
-      maxZoom: 20,
-      maxNativeZoom: 21,
-      detectRetina: true,
-    }).addTo(map);
+    createOpenStreetMapTileLayer(true).addTo(map);
 
     const reportBounds = () => {
       const visible = map.getBounds();

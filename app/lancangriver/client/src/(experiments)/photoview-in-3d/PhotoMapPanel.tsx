@@ -123,7 +123,7 @@ export function PhotoMapPanel({
           >
             Fit all
           </button>
-          <Tooltip label="Toggle OpenStreetMap raster tiles">
+          <Tooltip label="Toggle OpenTopoMap raster tiles">
             <ToggleSwitch
               label="Tiles"
               checked={showTiles}
@@ -174,10 +174,10 @@ export function PhotoMapPanel({
             {MAX_SPREAD_PHOTOS} photos stay grouped. Select a photo from the filmstrip.
           </p>
         )}
-        {showTiles && tilesLoading && <p role="status">Loading OpenStreetMap tiles...</p>}
+        {showTiles && tilesLoading && <p role="status">Loading OpenTopoMap tiles...</p>}
         {showTiles && tilesError && (
           <p className="text-amber-200">
-            Some OpenStreetMap tiles failed to load. Toggle Tiles off and on to retry.
+            Some OpenTopoMap tiles failed to load. Toggle Tiles off and on to retry.
           </p>
         )}
         {!locatedPhotos.length && <p>No photos have valid coordinates.</p>}

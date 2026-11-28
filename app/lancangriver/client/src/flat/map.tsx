@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import * as L from 'leaflet';
 import type { LatLng } from '../calc/types';
+import { createOpenStreetMapTileLayer } from '../leafletTiles';
 
 const INITIAL_ZOOM = 8;
 const FOOTBALL_MARKER_ICON = L.divIcon({
@@ -42,13 +43,7 @@ export function LeafletMap({
       zoomControl: true,
     });
 
-    L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
-      attribution: '&copy; Google Maps',
-      subdomains: ['0', '1', '2', '3'],
-      maxZoom: 20,
-      maxNativeZoom: 21,
-      detectRetina: false,
-    }).addTo(map);
+    createOpenStreetMapTileLayer().addTo(map);
 
     const marker = L.marker(centerTuple, {
       draggable: false,

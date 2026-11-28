@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 
 import { START_CENTER_LAT, START_CENTER_LON } from '@/calc/constants';
+import { createOpenStreetMapTileLayer } from '@/leafletTiles';
 
 type LatLngSetter = (lat: number, lng: number) => void;
 
@@ -44,13 +45,7 @@ export default function App() {
       attributionControl: true,
     });
 
-    L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
-      attribution: '&copy; Google Maps',
-      subdomains: ['0', '1', '2', '3'],
-      maxZoom: 20,
-      maxNativeZoom: 21,
-      detectRetina: true,
-    }).addTo(map);
+    createOpenStreetMapTileLayer(true).addTo(map);
 
     const marker = L.marker(DEFAULT_CENTER, {
       icon: L.divIcon({
