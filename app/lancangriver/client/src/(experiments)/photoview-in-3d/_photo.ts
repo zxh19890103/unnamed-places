@@ -10,7 +10,6 @@ import {
 } from './_fns';
 import { DEG_TO_RAD } from '@/_3dtiles';
 import { BASE_URL } from '@/calc/constants';
-import { __glsl_chunks_cbs__, __glsl_chunks_common__ } from './_glsl';
 
 function computeVerticalFov(
   focalLength35mm: number | null,
@@ -23,9 +22,52 @@ function computeVerticalFov(
   return (rad * 180) / Math.PI;
 }
 
-const PHOTO_TILT = -45 * DEG_TO_RAD;
 const CAMERA_ALTITUDE_DEG = 12 * DEG_TO_RAD;
 const CAMERA_DISTANCE = 3800;
+const MARKER_LIFT = 8;
+
+function createMarkerTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 96;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('Failed to create photo marker canvas');
+
+  context.lineCap = 'round';
+  context.beginPath();
+  context.moveTo(32, 88);
+  context.lineTo(32, 49);
+  context.lineWidth = 8;
+  context.strokeStyle = '#172d29';
+  context.stroke();
+  context.lineWidth = 3;
+  context.strokeStyle = '#f6f5e9';
+  context.stroke();
+
+  context.beginPath();
+  context.arc(32, 31, 21, 0, Math.PI * 2);
+  context.fillStyle = '#172d29';
+  context.fill();
+  context.beginPath();
+  context.arc(32, 31, 17, 0, Math.PI * 2);
+  context.fillStyle = '#f6f5e9';
+  context.fill();
+  context.beginPath();
+  context.arc(32, 31, 12, 0, Math.PI * 2);
+  context.fillStyle = '#eb6c95';
+  context.fill();
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+function sampleElevation(image: ImageData, u: number, v: number): number {
+  const x = Math.max(0, Math.min(image.width - 1, Math.floor(u * image.width)));
+  const y = Math.max(0, Math.min(image.height - 1, Math.floor((1 - v) * image.height)));
+  const index = (y * image.width + x) * 4;
+  return image.data[index] * 256 + image.data[index + 1] + image.data[index + 2] / 256 - 32768;
+}
 
 type PhotoViewMovingState = 'noops' | 'there' | 'coming' | 'going';
 
@@ -50,8 +92,6 @@ type Animation = {
 class PhotoView {
   exifr: ExifData;
 
-  rollRad: number;
-
   fov: number;
   aspect: number;
   photoHeight: number;
@@ -61,8 +101,7 @@ class PhotoView {
   original: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   private texture01: THREE.Texture;
 
-  thumbnail: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
-  private texture02: THREE.Texture;
+  marker: THREE.Sprite;
 
   movingState: PhotoViewMovingState = 'noops';
 
@@ -105,10 +144,7 @@ class PhotoView {
     readonly rec: PhotoRecord,
     readonly chip: ChipView,
     readonly worldCenterLatlng: LatLng,
-  ) {
-    const rollRad = DEG_TO_RAD * (-45 + Math.random() * 90);
-    this.rollRad = rollRad;
-  }
+  ) {}
 
   createComingAnimation(): AnimationFunc {
     const { fov, photoHeight, camera } = this;
@@ -116,8 +152,8 @@ class PhotoView {
     const startPosition = new THREE.Vector3();
     const startQuaternion = new THREE.Quaternion();
 
-    this.thumbnail.getWorldPosition(startPosition);
-    this.thumbnail.getWorldQuaternion(startQuaternion);
+    this.marker.getWorldPosition(startPosition);
+    camera.getWorldQuaternion(startQuaternion);
 
     const startFov = camera.fov;
 
@@ -171,8 +207,8 @@ class PhotoView {
     const endPosition = new THREE.Vector3();
     const endQuaternion = new THREE.Quaternion();
 
-    this.thumbnail.getWorldPosition(endPosition);
-    this.thumbnail.getWorldQuaternion(endQuaternion);
+    this.marker.getWorldPosition(endPosition);
+    camera.getWorldQuaternion(endQuaternion);
 
     const lerp = (alpha: number) => {
       const _fov = THREE.MathUtils.lerp(startFov, fov, alpha);
@@ -198,48 +234,8 @@ class PhotoView {
     };
   }
 
-  buildThumbnail() {
+  buildMarker(material: THREE.SpriteMaterial, elevation: number) {
     const photo = this.rec;
-    const textureLoader = this.textureLoader;
-    const chip = this.chip;
-
-    const thumbTexture = textureLoader.load(getPhotoUrl('thumb', photo.filePath));
-    thumbTexture.minFilter = THREE.LinearFilter;
-    thumbTexture.magFilter = THREE.LinearFilter;
-
-    this.texture02 = thumbTexture;
-
-    const demTileUv = latLngToTileUv(
-      photo.lat,
-      photo.lng,
-      THUMB_ELEVATION_ZOOM,
-      chip.tileX,
-      chip.tileY,
-    );
-
-    const thumbGeometry = new THREE.PlaneGeometry(128, 128);
-
-    const thumbMaterial = new THREE.ShaderMaterial({
-      uniforms: {
-        thumbTexture: { value: thumbTexture },
-        demTexture: { value: chip.elevationTexture },
-        demTileUv: { value: new THREE.Vector2(demTileUv.u, demTileUv.v) },
-        demAvg: { value: chip.elevation },
-        demMedian: { value: chip.elevation },
-        saturation: { value: 2.6 },
-        contrast: { value: 1 },
-        brightness: { value: 1.2 },
-        borderColor: { value: new THREE.Color('#ffffff') },
-        referenceDistance: { value: CAMERA_DISTANCE },
-      },
-      vertexShader: thumbVertexShader,
-      fragmentShader: thumbFragmentShader,
-      side: THREE.DoubleSide,
-      depthTest: true,
-      transparent: false,
-    });
-
-    const mesh = new THREE.Mesh(thumbGeometry, thumbMaterial);
     const offset = latLngToMetersOffset(
       photo.lat,
       photo.lng,
@@ -247,12 +243,12 @@ class PhotoView {
       this.worldCenterLatlng.lng,
     );
 
-    mesh.renderOrder = 99999;
-
-    mesh.rotation.set(PHOTO_TILT, 0, this.rollRad);
-    mesh.position.set(offset.x, 0, offset.z);
-
-    this.thumbnail = mesh;
+    const marker = new THREE.Sprite(material);
+    marker.center.set(0.5, 0);
+    marker.scale.set(0.045, 0.0675, 1);
+    marker.position.set(offset.x, elevation + MARKER_LIFT, offset.z);
+    marker.renderOrder = 99999;
+    this.marker = marker;
   }
 
   async buildOriginal() {
@@ -331,16 +327,6 @@ class PhotoView {
 
   dispose() {
     this.disposeOrignal();
-    this.disposeThumbnail();
-  }
-
-  disposeThumbnail() {
-    if (this.thumbnail) {
-      this.thumbnail.geometry.dispose();
-      this.thumbnail.material.dispose();
-    }
-
-    this.texture02?.dispose();
   }
 
   disposeOrignal() {
@@ -366,7 +352,10 @@ class PhotoView {
 class ChipView {
   readonly photos: PhotoView[] = [];
 
-  thumbnails: THREE.Group;
+  markers: THREE.Group;
+  private markerTexture: THREE.CanvasTexture;
+  private markerMaterial: THREE.SpriteMaterial;
+  private isDisposed = false;
 
   readonly lat: number;
   readonly lng: number;
@@ -378,29 +367,13 @@ class ChipView {
     readonly geoNode: JourneyGeoNode,
     readonly worldCenterLatlng: LatLng,
   ) {
-    const tileXY = latLngToTileXY(
-      geoNode.representativeLat,
-      geoNode.representativeLng,
-      THUMB_ELEVATION_ZOOM,
-    );
-
-    const x = Math.floor(tileXY.x);
-    const y = Math.floor(tileXY.y);
-
-    this.tileX = x;
-    this.tileY = y;
-
     this.lat = geoNode.representativeLat;
     this.lng = geoNode.representativeLng;
 
-    this.ini();
+    void this.ini().catch((error) => {
+      console.error('Failed to load photo marker elevations:', error);
+    });
   }
-
-  readonly tileX: number;
-  readonly tileY: number;
-
-  elevation: number = 0;
-  elevationTexture: THREE.Texture = null;
 
   private async ini() {
     const { geoNode, camera } = this;
@@ -411,12 +384,48 @@ class ChipView {
     camera.lookAt(0, 0, 0);
     camera.updateProjectionMatrix();
 
-    await this.loadElevationTexture();
+    const centerTile = latLngToTileXY(
+      this.worldCenterLatlng.lat,
+      this.worldCenterLatlng.lng,
+      THUMB_ELEVATION_ZOOM,
+    );
+    const tiles = new Map<string, { x: number; y: number }>();
+    for (const photo of geoNode.photos) {
+      const tile = latLngToTileXY(photo.lat, photo.lng, THUMB_ELEVATION_ZOOM);
+      const x = Math.floor(tile.x);
+      const y = Math.floor(tile.y);
+      tiles.set(`${x}/${y}`, { x, y });
+    }
 
-    this.thumbnails = new THREE.Group();
-    this.scene.add(this.thumbnails);
+    const [centerAltitude, images] = await Promise.all([
+      fetchTileAltitude(THUMB_ELEVATION_ZOOM, Math.floor(centerTile.x), Math.floor(centerTile.y)),
+      Promise.all(
+        [...tiles].map(
+          async ([key, tile]) => [key, await this.loadElevationImage(tile.x, tile.y)] as const,
+        ),
+      ),
+    ]);
+    if (this.isDisposed) return;
+
+    const elevationImages = new Map(images);
+    this.markerTexture = createMarkerTexture();
+    this.markerMaterial = new THREE.SpriteMaterial({
+      map: this.markerTexture,
+      sizeAttenuation: false,
+      depthTest: true,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    this.markers = new THREE.Group();
+    this.scene.add(this.markers);
 
     for (const photo of geoNode.photos) {
+      const tile = latLngToTileXY(photo.lat, photo.lng, THUMB_ELEVATION_ZOOM);
+      const x = Math.floor(tile.x);
+      const y = Math.floor(tile.y);
+      const image = elevationImages.get(`${x}/${y}`);
+      if (!image) throw new Error(`Missing photo elevation tile ${x}/${y}`);
+      const uv = latLngToTileUv(photo.lat, photo.lng, THUMB_ELEVATION_ZOOM, x, y);
       const pv = new PhotoView(
         this.textureLoader,
         this.camera,
@@ -424,8 +433,8 @@ class ChipView {
         this,
         this.worldCenterLatlng,
       );
-      pv.buildThumbnail();
-      this.thumbnails.add(pv.thumbnail);
+      pv.buildMarker(this.markerMaterial, sampleElevation(image, uv.u, uv.v) - centerAltitude.median);
+      this.markers.add(pv.marker);
       this.photos.push(pv);
     }
   }
@@ -438,35 +447,33 @@ class ChipView {
     return this.photos.find((p) => p.rec === rec) ?? null;
   }
 
-  private async loadElevationTexture() {
-    const altitude = await fetchTileAltitude(THUMB_ELEVATION_ZOOM, this.tileX, this.tileY).catch(
-      () => null,
-    );
-
-    this.elevation = altitude?.median ?? 0;
-
-    const demUrl = `${BASE_URL}/raster/dem/${THUMB_ELEVATION_ZOOM}/${this.tileX}/${this.tileY}.png`;
-    return new Promise<THREE.Texture | null>((resolve) => {
-      this.textureLoader.load(
-        demUrl,
-        (texture) => {
-          this.elevationTexture = texture;
-          resolve(texture);
-        },
-        undefined,
-        () => resolve(null),
-      );
-    });
+  private async loadElevationImage(x: number, y: number): Promise<ImageData> {
+    const url = `${BASE_URL}/raster/dem/${THUMB_ELEVATION_ZOOM}/${x}/${y}.png`;
+    const texture = await this.textureLoader.loadAsync(url);
+    try {
+      const image = texture.image as HTMLImageElement;
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const context = canvas.getContext('2d', { willReadFrequently: true });
+      if (!context) throw new Error('Failed to create photo elevation canvas');
+      context.drawImage(image, 0, 0);
+      return context.getImageData(0, 0, canvas.width, canvas.height);
+    } finally {
+      texture.dispose();
+    }
   }
 
   dispose() {
-    this.scene.remove(this.thumbnails);
+    this.isDisposed = true;
+    if (this.markers) this.scene.remove(this.markers);
 
     for (const pv of this.photos) {
       pv.dispose();
     }
 
-    this.elevationTexture?.dispose();
+    this.markerMaterial?.dispose();
+    this.markerTexture?.dispose();
   }
 }
 
@@ -480,7 +487,7 @@ export class PhotosManager extends THREE.EventDispatcher<PhotosManagerEventMap> 
   private animations: Animation[] = [];
 
   get readyForPrint(): boolean {
-    return (!this.chip || !!this.chip.thumbnails) && (!this.selected || !!this.selected.original);
+    return (!this.chip || !!this.chip.markers) && (!this.selected || !!this.selected.original);
   }
 
   readonly worldCenterLatlng: LatLng;
@@ -727,77 +734,6 @@ export class PhotosManager extends THREE.EventDispatcher<PhotosManagerEventMap> 
     this.destoryChip();
   }
 }
-
-const thumbVertexShader = /*glsl */ `
-  #include <logdepthbuf_pars_vertex>
-
-  uniform sampler2D demTexture;
-  uniform vec2 demTileUv;
-  uniform float demAvg;
-  uniform float demMedian;
-  uniform float referenceDistance;
-  varying vec2 vUv;
-
-  ${__glsl_chunks_common__}
-
-  float decodeElevation(vec3 color) {
-    return color.r * 256.0 + color.g + color.b / 256.0 - 32768.0;
-  }
-
-  void main() {
-    vUv = uv;
-
-    vec3 demRgb = texture2D(demTexture, demTileUv).rgb * 255.0;
-    float elevation = decodeElevation(demRgb);
-    float raise = elevation - demMedian;
-
-    vec4 worldCenter = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-    worldCenter.y += 40.0 + raise;
-
-    vec4 viewCenter = viewMatrix * worldCenter;
-    float distanceToCamera = max(-viewCenter.z, 1.0);
-    float scale = distanceToCamera / referenceDistance;
-
-    vec4 worldOffset = modelMatrix * vec4(position * scale, 0.0);
-    vec4 worldPosition = worldCenter + worldOffset;
-
-    gl_Position = projectionMatrix * viewMatrix * worldPosition;
-
-    #include <logdepthbuf_vertex>
-  }
-`;
-
-const thumbFragmentShader = /*glsl */ `
-      #include <logdepthbuf_pars_fragment>
-
-      uniform sampler2D thumbTexture;
-      uniform vec3 borderColor;
-      uniform float brightness;
-      uniform float saturation;
-      uniform float contrast;
-
-      varying vec2 vUv;
-
-      ${__glsl_chunks_cbs__}
-
-      void main() {
-        #include <logdepthbuf_fragment>
-
-        vec4 color = texture2D(thumbTexture, vUv);
-        float fill = step(abs(vUv.x - 0.5), 0.44);
-
-        fill += step(abs(vUv.y - 0.5), 0.44);
-        fill = 1.0 - step(fill, 1.0);
-
-        vec3 finalColor = applySaturation( color.rgb,  saturation);
-        finalColor = applyContrast( finalColor,  contrast);
-        finalColor = applyBrightness( finalColor,  brightness);
-
-        finalColor = mix(borderColor, finalColor.rgb, fill);
-
-        gl_FragColor = vec4(finalColor, 1.0);
-      }
-    `;
 
 export type ExifData = {
   filePath: string;
