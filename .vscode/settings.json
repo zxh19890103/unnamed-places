@@ -1,12 +1,12 @@
 {
   "editor.fontFamily": "Ubuntu Mono",
   "editor.fontSize": 14,
-  // "workbench.fontAliasing": "antialiased",
+  "workbench.fontAliasing": "antialiased",
   "editor.fontLigatures": true,
   "editor.fontWeight": "400",
   "chat.fontSize": 16,
   "chat.fontFamily": "Ubuntu Mono",
-  "window.zoomLevel": 1.2,
+  "window.zoomLevel": 1,
   "editor.letterSpacing": 3,
   "files.exclude": {
     "**/.git": true,
