@@ -135,7 +135,7 @@ the selected footprint turns gold and grows to 24px by 36px without shifting its
 anchor. At 100 or more located photos, the map uses the previous canvas-rendered
 white rings with dark edging (12px overall, or 14px and gold when selected),
 avoiding a footprint DOM icon per photo. Change the code-level
-`PHOTO_FOOTPRINT_LIMIT` in `src/(experiments)/photoview-in-3d/_photoMapMarkers.ts`
+`PHOTO_FOOTPRINT_LIMIT` in `src/photoview-in-3d/_photoMapMarkers.ts`
 to configure this exclusive cutoff. The legend follows the current marker style.
 Both styles stay fully opaque for contrast against light and dark map tiles. Location markers
 remain drawn when cameras are grouped or spread, do not respond to hover or clicks,
@@ -239,7 +239,7 @@ On `/photoview-in-3d`, the **Open journey** button beside **Open map** opens a
 left panel that combines time and place. Map and Journey are mutually
 exclusive; clicking the active button closes that mode, while the other button
 switches modes. EXIF, the main photo, and the filmstrip remain independent.
-Journey components live in `src/(experiments)/photoview-in-3d/photo-journey/`;
+Journey components live in `src/photoview-in-3d/photo-journey/`;
 both map modes reuse OSM requests, styling, labels, and retry handling from
 `photo-map/usePhotoMapLayers.ts`.
 

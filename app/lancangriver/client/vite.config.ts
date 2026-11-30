@@ -15,7 +15,7 @@ const pagesCfg = {
   ['shanshui-shader']: `./src/(experiments)/shanshui-shader`,
   ['explore-controls']: `./src/(experiments)/explore-controls`,
   ['tile12-osm']: `./src/tile12-osm`,
-  ['photoview-in-3d']: `./src/(experiments)/photoview-in-3d`,
+  ['photoview-in-3d']: `./src/photoview-in-3d`,
   ['photos-on-map']: `./src/photos-on-map`,
   ['photo-settings']: `./src/photo-settings`,
 };
