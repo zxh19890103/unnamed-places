@@ -111,11 +111,6 @@ function LoadElevationButton({ sceneState }: { sceneState: SceneState }) {
           : 'Load elevation min/max';
 
   const handleLoadElevation = async () => {
-    if (sceneState.controls.liveState.mode === 'orbit') {
-      alert('noops');
-      return null;
-    }
-
     if (status === 'loaded') {
       sceneState.controls.setElevation(0, 0);
       setRangeLabel('');
