@@ -3,6 +3,7 @@ import { defineConfig } from 'vite';
 import tailwindcss from '@tailwindcss/vite';
 
 const pagesCfg = {
+  about: `./src/about`,
   portal: `./src/portal`,
   jobs: `./src/jobs`,
   flat: `./src/flat`,
@@ -72,6 +73,12 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
+        about: fileURLToPath(new URL('./src/about/index.html', import.meta.url)),
+        'photoview-in-3d': fileURLToPath(
+          new URL('./src/photoview-in-3d/index.html', import.meta.url),
+        ),
+        jobs: fileURLToPath(new URL('./src/jobs/index.html', import.meta.url)),
+        'jobs-create': fileURLToPath(new URL('./src/jobs-create/index.html', import.meta.url)),
         'photo-settings': fileURLToPath(
           new URL('./src/photo-settings/index.html', import.meta.url),
         ),

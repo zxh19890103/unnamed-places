@@ -1,5 +1,14 @@
 @import 'tailwindcss';
 
+.desktop-page .h-screen {
+  height: 100%;
+}
+
+.desktop-page .min-h-screen,
+.desktop-page .min-h-dvh {
+  min-height: 100%;
+}
+
 :root {
   color-scheme: light;
   --jade-foundation: #eaf2f7;

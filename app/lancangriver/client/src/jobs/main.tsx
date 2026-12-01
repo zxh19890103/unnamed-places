@@ -2,12 +2,15 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 
 import App from './App';
+import { DesktopNavigation } from '../_components/DesktopNavigation';
 import '../styles.css';
 
 const rootElement = document.getElementById('App') ?? document.body;
 
 createRoot(rootElement).render(
   <React.StrictMode>
-    <App />
+    <DesktopNavigation page="jobs">
+      <App />
+    </DesktopNavigation>
   </React.StrictMode>,
 );

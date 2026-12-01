@@ -143,7 +143,7 @@ export const TileMaterialModeSelect = memo(
 
     return (
       <div
-        className="pointer-events-auto flex max-w-full flex-nowrap gap-1 overflow-x-auto rounded-xl p-1 shadow-[0_8px_24px_rgba(24,42,54,0.12)] backdrop-blur-md"
+        className="pointer-events-auto flex max-w-full flex-nowrap gap-2 overflow-x-auto rounded-xl p-1 shadow-[0_8px_24px_rgba(24,42,54,0.12)] backdrop-blur-md"
         role="group"
         aria-label="Terrain material"
       >

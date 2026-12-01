@@ -8,7 +8,6 @@ import { OpsPanel } from './explore/dom/OpsPanel';
 import type { LatLng } from './calc/types';
 import { SphereTile } from './explore/SphereTile.class';
 import { FLAT_CENTER_CONFIRMED } from './flat/protocol';
-import { JourneyPanel } from './photos/JourneyPanel';
 import { MiniMap } from './explore/dom/MiniMap';
 import { ChildWindow } from './_components';
 
@@ -167,19 +166,6 @@ const CreateScene = memo(({ sceneState }: { sceneState: SceneState; host: HTMLDi
         <TileMaterialModeSelect
           controls={sceneState.controls}
           tileManager={sceneState.tileManager}
-        />
-      </div>
-
-      <div className="pointer-events-none fixed lg:left-2 lg:top-2 z-40 sm:left-3 sm:top-20">
-        <JourneyPanel
-          capacities={{
-            scene: sceneState.scene,
-            onDaySelect: () => {},
-            onGeoOpen: () => {},
-            onGeoClose: () => {},
-            onPhotoSelect: () => {},
-            onLoaded: () => {},
-          }}
         />
       </div>
 

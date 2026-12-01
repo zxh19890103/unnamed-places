@@ -71,6 +71,11 @@ const pages = [
     href: '/photos-on-map',
     description: 'Leaflet map that listens for a photos-loaded message and plots photo markers.',
   },
+  {
+    title: 'About',
+    href: '/about',
+    description: 'Discover Unamed Places, its map and photo workspace, and the tools behind it.',
+  },
 ];
 
 export default function App() {

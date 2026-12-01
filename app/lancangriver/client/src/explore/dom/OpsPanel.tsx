@@ -27,7 +27,6 @@ export const OpsPanel = ({ sceneState, tileManager }: OpsPanelProps) => {
         <DescendToAltitudeButton sceneState={sceneState} />
         <LoadElevationButton sceneState={sceneState} />
         <OpenFlatMapButton />
-        <JobsManagerButton />
         <CreateTileJobButton />
       </div>
     </>
@@ -188,41 +187,6 @@ const OpenFlatMapButton = memo(() => {
   );
 });
 
-const JobsManagerButton = memo(() => {
-  const [isJobsManageModalOpen, setIsJobsManageModalOpen] = useState(false);
-  const [jobsManageFrameUrl, setJobsManageFrameUrl] = useState('./jobs');
-
-  const openJobsManageModal = () => {
-    setJobsManageFrameUrl('./jobs');
-    setIsJobsManageModalOpen(true);
-  };
-
-  return (
-    <>
-      <SceneControlTooltip label="Open jobs manager">
-        <IconButton
-          type="button"
-          aria-label="Open jobs manager"
-          onClick={openJobsManageModal}
-          className="pointer-events-auto"
-        >
-          <JobsManageIcon />
-        </IconButton>
-      </SceneControlTooltip>
-      {isJobsManageModalOpen && (
-        <ChildWindow.Modal onClose={setIsJobsManageModalOpen}>
-          <ChildWindow
-            title="Jobs manager"
-            winRole="manage jobs"
-            pageUrl={jobsManageFrameUrl}
-            onOpenStateChange={setIsJobsManageModalOpen}
-          />
-        </ChildWindow.Modal>
-      )}
-    </>
-  );
-});
-
 const CreateTileJobButton = () => {
   const [isCreateJobModalOpen, setIsCreateJobModalOpen] = useState(false);
   const [createJobFrameUrl, setCreateJobFrameUrl] = useState('./jobs-create');
@@ -376,22 +340,4 @@ function CreateTileJobIcon() {
   );
 }
 
-function JobsManageIcon() {
-  return (
-    <svg aria-hidden="true" className={iconClass} viewBox="0 0 24 24">
-      <g
-        fill="none"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth="1.75"
-      >
-        <rect x="4" y="4" width="16" height="16" rx="2" />
-        <path d="M8 8h8" />
-        <path d="M8 12h8" />
-        <path d="M8 16h5" />
-      </g>
-    </svg>
-  );
-}
 //#endregion

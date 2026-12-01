@@ -39,6 +39,12 @@ From `app/lancangriver/client`:
 npm run dev
 ```
 
+For Electron development, run `npm run dev` from the repository root to start
+the client, service, and Electron together. Electron waits up to 15 seconds for
+the client at `http://localhost:5173` before reporting a startup error.
+`npm start` and `npm run dev:electron` require the client to be started separately.
+If using a different client URL, set `ELECTRON_RENDERER_URL` when launching Electron.
+
 ## Build
 
 ```bash
@@ -83,8 +89,10 @@ locations require Files and Folders access for the application launching Node
 (for example VS Code or Terminal) in System Settings > Privacy & Security.
 Folder selection does not bypass OS permissions.
 
-The production build includes the main HTML entry and
-`dist/src/photo-settings/index.html` with relative assets for packaged Electron.
+Electron's in-window navigation bar opens Home, Photos, Settings, and About directly;
+the Jobs menu opens the Jobs and Create Jobs pages. The production build includes
+these pages with relative assets for packaged Electron.
+The standalone `/about` page introduces the app, its features, and its technology.
 Browser uploads, remote-machine photo selection and automatic filesystem watching
 are not supported.
 
