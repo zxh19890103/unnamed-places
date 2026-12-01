@@ -1,12 +1,19 @@
-import { app, BrowserWindow, dialog, ipcMain } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu } from 'electron';
 import { spawn } from 'node:child_process';
 import { readdir, realpath } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { setTimeout as delay } from 'node:timers/promises';
 
 import path, { extname, join } from 'node:path';
 import exifr from 'exifr';
 
 import { __dirname } from './context.js';
+
+const userDataPath = app.getPath('userData');
+const sessionDataPath = app.getPath('sessionData');
+app.setName('Unamed Places');
+app.setPath('userData', userDataPath);
+app.setPath('sessionData', sessionDataPath);
 
 const DEV_CLIENT_URL = process.env.ELECTRON_RENDERER_URL || 'http://localhost:5173';
 const SERVICE_PORT = process.env.PORT || '4050';
@@ -77,8 +84,31 @@ const stopBundledService = () => {
   }
 };
 
+const waitForDevClient = async () => {
+  const deadline = Date.now() + 15_000;
+  let lastError;
+
+  while (Date.now() < deadline) {
+    try {
+      const response = await fetch(DEV_CLIENT_URL, { signal: AbortSignal.timeout(1_000) });
+      await response.body?.cancel();
+      if (response.ok) return;
+      lastError = new Error(`HTTP ${response.status}`);
+    } catch (error) {
+      lastError = error;
+    }
+    await delay(250);
+  }
+
+  throw new Error(
+    `Client server is not ready at ${DEV_CLIENT_URL}. Run npm run dev from the repository root, ` +
+      `or start npm run dev:client before Electron. Last error: ${lastError?.message}`,
+  );
+};
+
 const createWindow = async () => {
   const win = new BrowserWindow({
+    title: app.getName(),
     width: 1280,
     height: 800,
     webPreferences: {
@@ -87,17 +117,33 @@ const createWindow = async () => {
     },
   });
 
-  if (!app.isPackaged) {
-    console.log('Loading development client URL...');
-    await win.loadURL(DEV_CLIENT_URL);
-    // win.webContents.openDevTools();
-    return;
-  }
+  win.on('page-title-updated', (event) => {
+    event.preventDefault();
+  });
 
-  await win.loadFile(join(__dirname, 'lancangriver', 'client', 'dist', 'index.html'));
+  try {
+    if (!app.isPackaged) {
+      await waitForDevClient();
+      if (!win.isDestroyed()) await win.loadURL(DEV_CLIENT_URL);
+    } else {
+      await win.loadFile(join(__dirname, 'lancangriver', 'client', 'dist', 'index.html'));
+    }
+  } catch (error) {
+    console.error('Failed to open application window:', error);
+    dialog.showErrorBox('Unable to start Unamed Places', error.message);
+    if (!win.isDestroyed()) win.destroy();
+  }
 };
 
 app.whenReady().then(() => {
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate([
+      ...(process.platform === 'darwin' ? [{ role: 'appMenu', label: app.getName() }] : []),
+      { role: 'viewMenu' },
+      { role: 'windowMenu' },
+    ]),
+  );
+
   ipcMain.handle('photos:pick-directories', async (event) => {
     const senderUrl = new URL(event.senderFrame.url);
     const clientDist = join(__dirname, 'lancangriver', 'client', 'dist');
