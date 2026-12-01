@@ -17,7 +17,8 @@
     "**/node_modules": false,
   },
   "markdown.preview.fontFamily": "Ubuntu Mono",
-  "js/ts.tsdk.path": "./app/__deprecated/serve/node_modules/typescript/lib",
+  "js/ts.tsdk.path": "./app/lancangriver/client/node_modules/typescript/lib",
+  "js/ts.tsdk.promptToUseWorkspaceVersion": true,
   "webgl-glsl-editor.diagnostics": false,
   "css.lint.unknownAtRules": "ignore",
 }
