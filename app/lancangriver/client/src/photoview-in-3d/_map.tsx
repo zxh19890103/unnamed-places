@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { memo, useEffect, useRef, useState } from 'react';
+import { Crosshair2Icon } from '@radix-ui/react-icons';
 import { ChildWindow } from '@/_components/Window';
 import { IconButton } from '@/_components/Button';
 import { Tooltip } from '@/_components/Tooltip';
@@ -64,8 +65,8 @@ export const LoadFlatMap = memo(({ data, onChipKeySelect, onPhotoChipSelect }: P
 
   return (
     <>
-      <Tooltip label="Open photo map" side="right">
-        <IconButton size="lg" aria-label="Open photo map" onClick={() => setIsOpen(true)}>
+      <Tooltip label="Open photo overview map" side="right">
+        <IconButton size="lg" aria-label="Open photo overview map" onClick={() => setIsOpen(true)}>
           <MapIcon />
         </IconButton>
       </Tooltip>
@@ -74,8 +75,8 @@ export const LoadFlatMap = memo(({ data, onChipKeySelect, onPhotoChipSelect }: P
         <ChildWindow.Modal onClose={setIsOpen}>
           <ChildWindow
             iframeElementRef={iframeRef}
-            title="Photo map"
-            winRole="photo map"
+            title="Photo overview map"
+            winRole="photo overview map"
             pageUrl="/photos-on-map"
             onOpenStateChange={setIsOpen}
           />
@@ -123,20 +124,17 @@ export const LoadLatlngSyncMap = memo(
 
     return (
       <>
-        <Tooltip label="Open photo map">
-          {/* <button className=" rounded-full bg-jade-100 p-2" onClick={() => setIsOpen(true)}>
-            <MapIcon />
-          </button> */}
-          <AButton className="" onClick={() => setIsOpen(true)}>
-            <MapIcon />
+        <Tooltip label="Open terrain location map">
+          <AButton aria-label="Open terrain location map" onClick={() => setIsOpen(true)}>
+            <Crosshair2Icon className="size-5" aria-hidden="true" />
           </AButton>
         </Tooltip>
         {isOpen && (
           <div className=" fixed left-4 top-4 w-96 h-96">
             <ChildWindow
               iframeElementRef={iframeRef}
-              title="Photo map"
-              winRole="photo map"
+              title="Terrain location map"
+              winRole="terrain location map"
               border
               pageUrl="/static-leaflet-map?zoom=14"
               onOpenStateChange={setIsOpen}

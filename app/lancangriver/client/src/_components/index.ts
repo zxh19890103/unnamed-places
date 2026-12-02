@@ -9,6 +9,7 @@ import { Tab } from './Tab';
 import { Tag } from './Tag';
 import { Alert, AlertProvider, useAlert } from './Alert';
 import { DataList } from './DataList';
+import { Popover } from './Popover';
 
 const meta = JSON.stringify(import.meta);
 
@@ -28,4 +29,5 @@ export {
   AlertProvider,
   useAlert,
   DataList,
+  Popover,
 };

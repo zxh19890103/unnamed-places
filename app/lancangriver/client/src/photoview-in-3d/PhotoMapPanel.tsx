@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Cross1Icon } from '@radix-ui/react-icons';
+import { Cross1Icon, InfoCircledIcon } from '@radix-ui/react-icons';
 import * as L from 'leaflet';
 import type { PhotoRecord } from '@/photos/types';
 import type { BBox } from './_tile';
@@ -13,6 +13,8 @@ import { usePhotoMapLayers } from './photo-map/usePhotoMapLayers';
 import { usePhotoMapTiles } from './photo-map/usePhotoMapTiles';
 import { Tooltip } from '@/_components/Tooltip';
 import { ToggleSwitch } from '@/_components/ToggleSwitch';
+import { IconButton } from '@/_components/Button';
+import { Popover } from '@/_components/Popover';
 import 'leaflet/dist/leaflet.css';
 
 interface PhotoMapPanelProps {
@@ -113,7 +115,30 @@ export function PhotoMapPanel({
       className="flex w-150 shrink-0 flex-col border-r border-white/10 bg-stone-800/80 text-xs text-jade-text"
     >
       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 p-3">
-        <h3 className="font-semibold text-white">Photo map</h3>
+        <div className="flex items-center gap-2">
+          <h3 className="font-semibold text-white">Photo map</h3>
+          <Popover
+            title="Photo map guide"
+            content={
+              <>
+                <p>
+                  Hover or focus filled dots to reveal cameras. Click a group count to zoom in.
+                  Only groups of up to {MAX_SPREAD_PHOTOS} photos can spread. Click the expanded
+                  group count to collapse it.
+                </p>
+                <p>
+                  Hollow {locatedPhotos.length < PHOTO_FOOTPRINT_LIMIT ? 'footprints' : 'rings'}:
+                  exact locations (not clickable). Solid dots: selectable photos. Violet fills
+                  and dashed connector lines: spread photos.
+                </p>
+              </>
+            }
+          >
+            <IconButton size="xs" variant="secondary" aria-label="Photo map guide">
+              <InfoCircledIcon aria-hidden="true" />
+            </IconButton>
+          </Popover>
+        </div>
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -158,16 +183,7 @@ export function PhotoMapPanel({
         className="max-h-44 shrink-0 space-y-1 overflow-y-auto border-t border-white/10 p-3 text-white/70"
         aria-live="polite"
       >
-        <p>
-          {locatedPhotos.length} photo locations. Hover or focus filled dots to reveal cameras.
-          Click a group count to zoom in. Only groups of up to {MAX_SPREAD_PHOTOS} photos can
-          spread. Click the expanded group count to collapse it.
-        </p>
-        <p>
-          Hollow {locatedPhotos.length < PHOTO_FOOTPRINT_LIMIT ? 'footprints' : 'rings'}: exact
-          locations (not clickable). Solid dots: selectable photos. Violet fills and dashed
-          connector lines: spread photos.
-        </p>
+        <p>{locatedPhotos.length} photo locations.</p>
         {blockedSpreadCount !== null && (
           <p role="status" className="text-amber-200">
             Zoom limit reached for {blockedSpreadCount} overlapping photos. Groups above{' '}
