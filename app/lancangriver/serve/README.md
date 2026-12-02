@@ -27,6 +27,11 @@ npm run dev
 
 Default listen port is `4050`.
 
+The service starts a supervised raster child process on a private loopback port and
+proxies `/raster` requests to it. The public API and tile cache locations remain
+unchanged. If the child exits unexpectedly, the service shuts down with an error;
+restart the service to recover. Stopping the service also stops the child.
+
 One-shot vector ingest job by canonical zoom-12 key:
 
 ```bash
@@ -101,6 +106,10 @@ This applies SQL files in `src/sql/migrations/` and creates the service tables a
   metadata concurrency, skips symlinks, and returns `photos`, up to 50 `warnings`,
   and the full `warningCount`. Omitting `recursive=true` preserves shallow scanning
   and the existing response shape. Client disconnection cancels further scan work.
+- Each scanned photo also includes `captureTimeLocal` (`HH:mm:ss` or `null`), read
+  from the original EXIF `DateTimeOriginal` camera clock without timezone conversion.
+  `captureDateTimeLocal` retains the full local date and time, and `captureOffset`
+  contains `OffsetTimeOriginal` when available. The existing `takenAt` field is unchanged.
 - Missing or unreadable selected roots return an error. Unreadable nested
   directories and corrupt image metadata generate warnings while valid photos
   continue loading. Source files are never modified.

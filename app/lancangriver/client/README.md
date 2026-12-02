@@ -98,6 +98,14 @@ are not supported.
 
 ## Original photo viewer
 
+In `/photoview-in-3d`, photo marker centers follow a rainbow from local sunrise
+to sunset, calculated from each photo's capture date and coordinates. The EXIF
+timezone offset is used when present; otherwise the timezone is estimated from
+the location. Slate blue marks photos outside daylight, while gray marks missing
+or invalid data and dates without sunrise or sunset, including polar day/night.
+Timezone estimates assume the camera clock matched the photo location; daylight
+saving transitions can make some local times ambiguous or nonexistent.
+
 On `/photoview-in-3d`, **View Original Photo** browses the selected chip's photos
 or, when no chip is selected, all loaded `records` from the existing geotagged-photo
 source. It does not fetch additional records or scan ungeotagged images. The

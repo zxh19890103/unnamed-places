@@ -20,6 +20,7 @@ import { createCesiumRouter } from './routes/cesium.js';
 import { createHealthRouter } from './routes/health.js';
 import { createNominatimRouter } from './routes/nominatim.js';
 import { createRasterRouter } from './routes/raster.js';
+import { startRasterProcess } from './rasterProcess.js';
 import { createStatsRouter } from './routes/stats.js';
 import { createVectorRouter } from './routes/vector.js';
 import { createVectorTilesRouter } from './routes/vectorTiles.js';
@@ -201,7 +202,7 @@ export function createApp(options = {}) {
   app.use(createCesiumRouter(options));
   app.use(createNominatimRouter(options));
   app.use(createZ12GeoInfoRouter({ z12GeoInfoStore }));
-  app.use(createRasterRouter(options));
+  app.use(options.rasterRouter ?? createRasterRouter(options));
   app.use(createStatsRouter(options));
   app.use(createVectorRouter(options));
   app.use(
@@ -270,38 +271,57 @@ export function createApp(options = {}) {
 }
 
 if (process.env.NODE_ENV !== 'test') {
-  const { port } = getConfig();
-  const jobsStore = createDefaultJobsStore();
-  const highwayJobsStore = createHighwayJobsStore();
-  const watersJobsStore = createWatersJobsStore();
-  const placesJobsStore = createPlacesJobsStore();
-  const naturalWaterJobsStore = createNaturalWaterJobsStore();
-  const runner = createDefaultRunner(jobsStore);
-  const highwayRunner = createHighwayRunner(highwayJobsStore);
-  const watersRunner = createWaterRunner(watersJobsStore);
-  const placeRunner = createPlaceRunner(placesJobsStore);
-  const naturalWaterRunner = createNaturalWaterRunner(naturalWaterJobsStore);
+  let rasterService;
+  let server;
+  let runners = [];
+  let shuttingDown = false;
 
-  runner.start();
-  highwayRunner.start();
-  watersRunner.start();
-  placeRunner.start();
-  naturalWaterRunner.start();
-
-  const app = createApp();
-  const server = app.listen(port, () => {
-    console.log(`lancangriver service listening on ${port}`);
-  });
-
-  const shutdown = () => {
-    runner.stop();
-    highwayRunner.stop();
-    watersRunner.stop();
-    placeRunner.stop();
-    naturalWaterRunner.stop();
-    server.close(() => process.exit(0));
+  const shutdown = async (exitCode) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    for (const runner of runners) runner.stop();
+    const serverClosed = server
+      ? new Promise((resolve) => server.close(resolve))
+      : Promise.resolve();
+    if (rasterService) await rasterService.stop();
+    await serverClosed;
+    process.exit(exitCode);
   };
 
-  process.on('SIGINT', shutdown);
-  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', () => shutdown(0));
+  process.on('SIGTERM', () => shutdown(0));
+
+  try {
+    rasterService = await startRasterProcess({
+      onUnexpectedExit: (error) => {
+        console.error(error);
+        shutdown(1);
+      },
+    });
+    const jobsStore = createDefaultJobsStore();
+    const highwayJobsStore = createHighwayJobsStore();
+    const watersJobsStore = createWatersJobsStore();
+    const placesJobsStore = createPlacesJobsStore();
+    const naturalWaterJobsStore = createNaturalWaterJobsStore();
+    runners = [
+      createDefaultRunner(jobsStore),
+      createHighwayRunner(highwayJobsStore),
+      createWaterRunner(watersJobsStore),
+      createPlaceRunner(placesJobsStore),
+      createNaturalWaterRunner(naturalWaterJobsStore),
+    ];
+    for (const runner of runners) runner.start();
+
+    const app = createApp({ rasterRouter: rasterService.router });
+    server = app.listen(getConfig().port, () => {
+      console.log(`lancangriver service listening on ${getConfig().port}`);
+    });
+    server.on('error', (error) => {
+      console.error('Lancangriver service failed:', error);
+      shutdown(1);
+    });
+  } catch (error) {
+    console.error('Failed to start Lancangriver service:', error);
+    await shutdown(1);
+  }
 }

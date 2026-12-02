@@ -16,7 +16,11 @@ export function normalizePhotoRecords(raw: RawPhotoRecord[]): PhotoRecord[] {
         lat,
         lng,
         takenAt: item.takenAt ?? null,
+        captureTimeLocal: typeof item.captureTimeLocal === 'string' ? item.captureTimeLocal : null,
+        captureDateTimeLocal:
+          typeof item.captureDateTimeLocal === 'string' ? item.captureDateTimeLocal : null,
+        captureOffset: typeof item.captureOffset === 'string' ? item.captureOffset : null,
       };
     })
-    .filter((item): item is PhotoRecord => item !== null);
+    .filter((item): item is NonNullable<typeof item> => item !== null);
 }

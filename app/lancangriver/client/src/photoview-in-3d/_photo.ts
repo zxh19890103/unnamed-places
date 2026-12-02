@@ -10,6 +10,7 @@ import {
 } from './_fns';
 import { DEG_TO_RAD } from '@/_3dtiles';
 import { BASE_URL } from '@/calc/constants';
+import { photoMarkerColor } from './_photoMarkerColors';
 
 function computeVerticalFov(
   focalLength35mm: number | null,
@@ -26,7 +27,7 @@ const CAMERA_ALTITUDE_DEG = 12 * DEG_TO_RAD;
 const CAMERA_DISTANCE = 3800;
 const MARKER_LIFT = 8;
 
-function createMarkerTexture(): THREE.CanvasTexture {
+function createMarkerTexture(color: string): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 64;
   canvas.height = 96;
@@ -54,7 +55,7 @@ function createMarkerTexture(): THREE.CanvasTexture {
   context.fill();
   context.beginPath();
   context.arc(32, 31, 12, 0, Math.PI * 2);
-  context.fillStyle = '#eb6c95';
+  context.fillStyle = color;
   context.fill();
 
   const texture = new THREE.CanvasTexture(canvas);
@@ -353,8 +354,7 @@ class ChipView {
   readonly photos: PhotoView[] = [];
 
   markers: THREE.Group;
-  private markerTexture: THREE.CanvasTexture;
-  private markerMaterial: THREE.SpriteMaterial;
+  private readonly markerMaterials = new Map<string, THREE.SpriteMaterial>();
   private isDisposed = false;
 
   readonly lat: number;
@@ -408,14 +408,6 @@ class ChipView {
     if (this.isDisposed) return;
 
     const elevationImages = new Map(images);
-    this.markerTexture = createMarkerTexture();
-    this.markerMaterial = new THREE.SpriteMaterial({
-      map: this.markerTexture,
-      sizeAttenuation: false,
-      depthTest: true,
-      depthWrite: false,
-      toneMapped: false,
-    });
     this.markers = new THREE.Group();
     this.scene.add(this.markers);
 
@@ -433,7 +425,19 @@ class ChipView {
         this,
         this.worldCenterLatlng,
       );
-      pv.buildMarker(this.markerMaterial, sampleElevation(image, uv.u, uv.v) - centerAltitude.median);
+      const color = photoMarkerColor(photo);
+      let material = this.markerMaterials.get(color);
+      if (!material) {
+        material = new THREE.SpriteMaterial({
+          map: createMarkerTexture(color),
+          sizeAttenuation: false,
+          depthTest: true,
+          depthWrite: false,
+          toneMapped: false,
+        });
+        this.markerMaterials.set(color, material);
+      }
+      pv.buildMarker(material, sampleElevation(image, uv.u, uv.v) - centerAltitude.median);
       this.markers.add(pv.marker);
       this.photos.push(pv);
     }
@@ -472,8 +476,11 @@ class ChipView {
       pv.dispose();
     }
 
-    this.markerMaterial?.dispose();
-    this.markerTexture?.dispose();
+    for (const material of this.markerMaterials.values()) {
+      material.map?.dispose();
+      material.dispose();
+    }
+    this.markerMaterials.clear();
   }
 }
 

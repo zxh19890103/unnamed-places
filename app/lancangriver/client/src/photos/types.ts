@@ -9,6 +9,9 @@ export type PhotoRecord = {
   lat: number;
   lng: number;
   takenAt: string | null;
+  captureTimeLocal?: string | null;
+  captureDateTimeLocal?: string | null;
+  captureOffset?: string | null;
 };
 
 export type RawPhotoRecord = {
@@ -19,6 +22,9 @@ export type RawPhotoRecord = {
   latitude?: number;
   longitude?: number;
   takenAt?: string | null;
+  captureTimeLocal?: string | null;
+  captureDateTimeLocal?: string | null;
+  captureOffset?: string | null;
 };
 
 export type JourneyDayNode = {

@@ -161,6 +161,76 @@ describe('photo directory browsing and recursive scanning', () => {
     expect(recursive[0]).toMatchObject({ lat: 0, lng: 0, takenAt: '2024-01-02T03:04:05.000Z' });
   });
 
+  it('preserves the original EXIF camera clock independently of the server timezone', async () => {
+    const root = join(temporaryRoot, 'camera-clock');
+    await mkdir(root);
+    await sharp({
+      create: { width: 10, height: 10, channels: 3, background: '#333333' },
+    })
+      .jpeg()
+      .withExif({
+        IFD2: { DateTimeOriginal: '2024:07:01 06:30:45', OffsetTimeOriginal: '+08:00' },
+        IFD3: {
+          GPSLatitudeRef: 'N',
+          GPSLatitude: '23/1 0/1 0/1',
+          GPSLongitudeRef: 'E',
+          GPSLongitude: '102/1 0/1 0/1',
+        },
+      })
+      .toFile(join(root, 'photo.jpg'));
+
+    const [photo] = await scanGeotaggedPhotos(root);
+    expect(photo).toMatchObject({
+      lat: 23,
+      lng: 102,
+      takenAt: new Date(2024, 6, 1, 6, 30, 45).toISOString(),
+      captureTimeLocal: '06:30:45',
+      captureDateTimeLocal: '2024-07-01T06:30:45',
+      captureOffset: '+08:00',
+    });
+  });
+
+  it('keeps the photo and warns if the raw camera clock cannot be read', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(exifr, 'parse').mockImplementation(async (_filePath, options) => {
+      if (options.reviveValues === false) throw new Error('Bad EXIF');
+      return { latitude: 23, longitude: 102, DateTimeOriginal: new Date('2024-01-02T03:04:05Z') };
+    });
+    const onWarning = vi.fn();
+    const [photo] = await scanGeotaggedPhotos(browseRoot, { onWarning });
+    expect(photo.captureTimeLocal).toBeNull();
+    expect(photo.captureDateTimeLocal).toBeNull();
+    expect(onWarning).toHaveBeenCalledWith({
+      path: join(browseRoot, 'first.jpg'),
+      reason: 'Photo capture time could not be read',
+    });
+  });
+
+  it('preserves the local date when the EXIF timezone offset is missing', async () => {
+    vi.spyOn(exifr, 'parse').mockImplementation(async (_filePath, options) => ({
+      latitude: 23,
+      longitude: 102,
+      DateTimeOriginal:
+        options.reviveValues === false ? '2024:07:01 06:30:45' : new Date('2024-07-01T06:30:45Z'),
+    }));
+    const [photo] = await scanGeotaggedPhotos(browseRoot);
+    expect(photo).toMatchObject({
+      captureDateTimeLocal: '2024-07-01T06:30:45',
+      captureOffset: null,
+    });
+  });
+
+  it('marks malformed EXIF dates as unavailable instead of using a guessed time', async () => {
+    vi.spyOn(exifr, 'parse').mockImplementation(async (_filePath, options) => ({
+      latitude: 23,
+      longitude: 102,
+      DateTimeOriginal:
+        options.reviveValues === false ? '2024:02:30 12:00:00' : new Date('2024-03-01T12:00:00Z'),
+    }));
+    const [photo] = await scanGeotaggedPhotos(browseRoot);
+    expect(photo.captureTimeLocal).toBeNull();
+  });
+
   it('keeps valid photos when another photo has unreadable metadata', async () => {
     vi.spyOn(exifr, 'parse').mockImplementation(async (filePath) => {
       if (filePath.endsWith('first.jpg')) throw new Error('Bad EXIF');

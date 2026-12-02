@@ -62,6 +62,43 @@ function getTimeZoneOffsetMs(date: Date, timeZone: string) {
   return utcTimestamp - date.getTime();
 }
 
+export function getDateForLocalDateTimeAtLatLng(
+  latlng: LatLng,
+  localDateTime: string,
+): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})$/.exec(localDateTime);
+  if (!match) return null;
+  const [, year, month, day, hour, minute, second] = match.map(Number);
+  const localTimestamp = Date.UTC(year, month - 1, day, hour, minute, second);
+  const normalized = new Date(localTimestamp);
+  if (
+    normalized.getUTCFullYear() !== year ||
+    normalized.getUTCMonth() !== month - 1 ||
+    normalized.getUTCDate() !== day ||
+    hour > 23 ||
+    minute > 59 ||
+    second > 59
+  )
+    return null;
+
+  const timeZone = tzLookup(latlng.lat, latlng.lng);
+  const firstOffset = getTimeZoneOffsetMs(new Date(localTimestamp), timeZone);
+  const firstPass = localTimestamp - firstOffset;
+  const secondOffset = getTimeZoneOffsetMs(new Date(firstPass), timeZone);
+  const result = new Date(localTimestamp - secondOffset);
+  const parts = getParts(result, timeZone);
+  if (
+    parts.year !== year ||
+    parts.month !== month ||
+    parts.day !== day ||
+    parts.hour !== hour ||
+    parts.minute !== minute ||
+    parts.second !== second
+  )
+    return null;
+  return result;
+}
+
 export function getDateForLocalTimeAtLatLng(
   latlng: LatLng,
   localTime: string,

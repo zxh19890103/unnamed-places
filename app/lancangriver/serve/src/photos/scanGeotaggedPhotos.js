@@ -4,6 +4,24 @@ import exifr from 'exifr';
 
 const IMAGE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.heic', '.webp']);
 
+function localCaptureDateTime(value) {
+  if (typeof value !== 'string') return null;
+  const match =
+    /^(\d{4})[:-](\d{2})[:-](\d{2})[ T](\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$/.exec(
+      value.trim(),
+    );
+  if (!match) return null;
+  const [, yearText, monthText, dayText, hours, minutes, seconds] = match;
+  const year = Number(yearText);
+  const month = Number(monthText);
+  const day = Number(dayText);
+  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const daysPerMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  if (year < 1 || month < 1 || month > 12 || day < 1 || day > daysPerMonth[month - 1]) return null;
+  if (Number(hours) > 23 || Number(minutes) > 59 || Number(seconds) > 59) return null;
+  return `${yearText}-${monthText}-${dayText}T${hours}:${minutes}:${seconds}`;
+}
+
 export async function scanGeotaggedPhotos(root, options = {}) {
   const canonicalRoot = await realpath(root);
   const directories = [canonicalRoot];
@@ -51,7 +69,37 @@ export async function scanGeotaggedPhotos(root, options = {}) {
               ? exif.DateTimeOriginal.toISOString()
               : null;
 
-          return { id: filePath, filePath, lat: exif.latitude, lng: exif.longitude, takenAt };
+          let captureTimeLocal = null;
+          let captureDateTimeLocal = null;
+          let captureOffset = null;
+          if (exif.DateTimeOriginal) {
+            try {
+              const rawExif = await exifr.parse(filePath, {
+                pick: ['DateTimeOriginal', 'OffsetTimeOriginal'],
+                reviveValues: false,
+              });
+              captureDateTimeLocal = localCaptureDateTime(rawExif?.DateTimeOriginal);
+              captureTimeLocal = captureDateTimeLocal?.slice(11) ?? null;
+              captureOffset =
+                typeof rawExif?.OffsetTimeOriginal === 'string'
+                  ? rawExif.OffsetTimeOriginal.trim()
+                  : null;
+            } catch (error) {
+              console.error('Failed to read photo capture time:', error);
+              warn(filePath, 'Photo capture time could not be read');
+            }
+          }
+
+          return {
+            id: filePath,
+            filePath,
+            lat: exif.latitude,
+            lng: exif.longitude,
+            takenAt,
+            captureTimeLocal,
+            captureDateTimeLocal,
+            captureOffset,
+          };
         }),
       );
       checkCancelled();
