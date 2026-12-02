@@ -91,7 +91,7 @@ export const LoadLatlngSyncMap = memo(
     controls,
     latlngReader,
   }: {
-    latlngReader: (mouse: THREE.Vector2) => LatLng;
+    latlngReader: (mouse: THREE.Vector2) => LatLng | null;
     controls: THREE.Controls;
   }) => {
     const [isOpen, setIsOpen] = useState(false);
@@ -100,7 +100,8 @@ export const LoadLatlngSyncMap = memo(
     useEffect(() => {
       const domElement = controls.domElement;
 
-      const click = (event) => {
+      const click = (event: Event) => {
+        if (!(event instanceof MouseEvent)) return;
         const clientWidth = domElement.clientWidth;
         const clientHeight = domElement.clientHeight;
 
@@ -110,6 +111,7 @@ export const LoadLatlngSyncMap = memo(
 
         mouse.set(-1 + 2 * u, -1 + 2 * t);
         const latlng = latlngReader(mouse);
+        if (!latlng) return;
         const locate = iframeRef.current?.contentWindow['__setLatlng__'];
         if (!locate) return;
         locate(latlng.lat, latlng.lng);

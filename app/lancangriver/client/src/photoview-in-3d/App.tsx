@@ -380,7 +380,7 @@ export default function App() {
           </div>
         )}
 
-        <div className="fixed left-4 top-4">
+        <div className="fixed left-4 top-4 z-30">
           {viewer && (
             <LoadLatlngSyncMap latlngReader={viewer.readLatLng} controls={viewer.currentControls} />
           )}

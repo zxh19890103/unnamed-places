@@ -102,6 +102,9 @@ The left-side PhotoView toolbar provides icon buttons for the current location,
 original photos, PNG export, the photo map, and creating OSM jobs. Hover or
 focus an available button to see its label.
 
+The top-left mini-map follows clicks on the 3D terrain. Terrain picking excludes
+debug helpers; clicks that miss the terrain leave the map and marker unchanged.
+
 In `/photoview-in-3d`, photo marker centers follow a rainbow from local sunrise
 to sunset, calculated from each photo's capture date and coordinates. The EXIF
 timezone offset is used when present; otherwise the timezone is estimated from

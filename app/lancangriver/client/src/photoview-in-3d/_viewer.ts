@@ -8,7 +8,7 @@ import type { JourneyGeoNode, PhotoRecord } from '@/photos/types';
 import { Sky } from './Sky.js';
 import { buildHighwaysGroup, disposeHighwaysGroup } from './_highways.js';
 import { PhotosManager } from './_photo.js';
-import { disposeGridTile, type LatLng, TileGrid } from './_tile.js';
+import { disposeGridTile, type LatLng, TileGeometry, TileGrid } from './_tile.js';
 import { buildWatersGroup, disposeWatersGroup, updateWatersAnimation } from './_waters.js';
 import {
   buildNaturalWatersGroup,
@@ -360,17 +360,33 @@ export class PhotoviewViewer {
     return this.cloudSystem;
   }
 
-  readLatLng = (mouse: THREE.Vector2): LatLng => {
+  readLatLng = (mouse: THREE.Vector2): LatLng | null => {
     if (!this.camera || !this._tileGrid) {
-      return { lat: 0, lng: 0 };
+      return null;
     }
 
     const raycaster = new THREE.Raycaster();
     raycaster.setFromCamera(mouse, this.camera);
 
-    const hit = raycaster.intersectObject(this._tileGrid, true)[0];
+    const terrainMeshes: THREE.Mesh<TileGeometry>[] = [];
+    this._tileGrid.traverse((object) => {
+      if (object instanceof THREE.Mesh && object.geometry instanceof TileGeometry) {
+        terrainMeshes.push(object);
+      }
+    });
+
+    // Debug box helpers can produce NaN intersections when their height is zero.
+    const hit = raycaster
+      .intersectObjects(terrainMeshes, false)
+      .find(
+        ({ distance, point }) =>
+          Number.isFinite(distance) &&
+          Number.isFinite(point.x) &&
+          Number.isFinite(point.y) &&
+          Number.isFinite(point.z),
+      );
     if (!hit) {
-      return { lat: 0, lng: 0 };
+      return null;
     }
 
     const center = this._tileGrid.chip;
