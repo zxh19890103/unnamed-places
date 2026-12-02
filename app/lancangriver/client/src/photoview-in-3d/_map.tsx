@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { memo, useEffect, useRef, useState } from 'react';
 import { ChildWindow } from '@/_components/Window';
-import { Button } from '@/_components/Button';
+import { IconButton } from '@/_components/Button';
 import { Tooltip } from '@/_components/Tooltip';
 import type { JourneyBuildResult, PhotoChipSelection } from '@/photos/types';
 import { LatLng } from './_tile';
@@ -64,9 +64,11 @@ export const LoadFlatMap = memo(({ data, onChipKeySelect, onPhotoChipSelect }: P
 
   return (
     <>
-      <AButton className="" onClick={() => setIsOpen(true)}>
-        Open photo map
-      </AButton>
+      <Tooltip label="Open photo map" side="right">
+        <IconButton size="lg" aria-label="Open photo map" onClick={() => setIsOpen(true)}>
+          <MapIcon />
+        </IconButton>
+      </Tooltip>
 
       {isOpen && (
         <ChildWindow.Modal onClose={setIsOpen}>

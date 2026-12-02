@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { DownloadIcon, ImageIcon, TargetIcon } from '@radix-ui/react-icons';
 import type {
   JourneyBuildResult,
   JourneyDayNode,
@@ -14,7 +15,7 @@ import '@/styles.css';
 import { PhotoviewViewer } from './_viewer.js';
 import { LoadFlatMap, LoadLatlngSyncMap } from './_map.js';
 import { OsmJobsCreate } from './_osm.js';
-import { AButton } from '@/_components';
+import { AButton, IconButton, Tooltip } from '@/_components';
 import { downloadScenePng } from './print';
 import { PhotoModal } from './PhotoModal';
 import { sortPhotosByTime } from './_photoTime';
@@ -283,7 +284,54 @@ export default function App() {
           </button>
         </div>
 
-        <div className="fixed bottom-20 left-4 flex items-center gap-2 sm:bottom-4">
+        <div
+          role="group"
+          aria-label="Photo view actions"
+          className="fixed left-4 top-1/2 z-20 flex -translate-y-1/2 flex-col items-center gap-3"
+        >
+          <Tooltip label={isLocating ? 'Locating...' : 'Current location'} side="right">
+            <span className="inline-flex">
+              <IconButton
+                size="lg"
+                aria-label={isLocating ? 'Locating...' : 'Current location'}
+                disabled={!viewer || isLocating}
+                onClick={handleCurrentGeo}
+              >
+                <TargetIcon className="size-5" aria-hidden="true" />
+              </IconButton>
+            </span>
+          </Tooltip>
+          <Tooltip
+            label={
+              hasAvailablePhotos
+                ? `View Original Photo (${availablePhotos.length}) — ${currentGeoNode ? 'Selected chip' : 'All loaded photos'}`
+                : 'View Original Photo — No photos available'
+            }
+            side="right"
+          >
+            <span className="inline-flex">
+              <IconButton
+                size="lg"
+                aria-label="View Original Photo"
+                disabled={!hasAvailablePhotos}
+                onClick={handleOpenPhotoModal}
+              >
+                <ImageIcon className="size-5" aria-hidden="true" />
+              </IconButton>
+            </span>
+          </Tooltip>
+          <Tooltip label="Export A2 PNG" side="right">
+            <span className="inline-flex">
+              <IconButton
+                size="lg"
+                aria-label="Export A2 PNG"
+                disabled={!viewer || printProgress !== null}
+                onClick={handlePrint}
+              >
+                <DownloadIcon className="size-5" aria-hidden="true" />
+              </IconButton>
+            </span>
+          </Tooltip>
           {result && (
             <LoadFlatMap
               data={result}
@@ -291,14 +339,12 @@ export default function App() {
               onPhotoChipSelect={handlePhotoChipSelect}
             />
           )}
-          <AButton disabled={!viewer || isLocating} onClick={handleCurrentGeo}>
-            {isLocating ? 'Locating...' : 'Current location'}
-          </AButton>
+          {viewer && <OsmJobsCreate viewer={viewer} />}
         </div>
 
         {currentGeoNode && (
           <div
-            className="fixed bottom-36 left-4 z-10 w-64 rounded-xl border border-white/20 bg-slate-950/95 p-3 text-xs text-white shadow-xl sm:bottom-20"
+            className="fixed bottom-36 left-20 z-10 w-64 rounded-xl border border-white/20 bg-slate-950/95 p-3 text-xs text-white shadow-xl sm:bottom-20"
             role="group"
             aria-label="Photo marker capture time legend"
           >
@@ -340,35 +386,13 @@ export default function App() {
           )}
         </div>
 
-        <div className="fixed left-1/2 -translate-x-1/2 top-4">
-          {viewer && <OsmJobsCreate viewer={viewer} />}
-        </div>
-
-        <div className="fixed bottom-4 right-4 z-20 max-w-sm">
-          <div className="flex items-center justify-end gap-2">
-            <AButton
-              disabled={!hasAvailablePhotos}
-              onClick={handleOpenPhotoModal}
-              title={
-                hasAvailablePhotos
-                  ? `${currentGeoNode ? 'Selected chip' : 'All loaded photos'}: view original photos (${availablePhotos.length})`
-                  : currentGeoNode
-                    ? 'Selected chip has no photos'
-                    : 'No photo records loaded yet'
-              }
-            >
-              View Original Photo{hasAvailablePhotos && ` (${availablePhotos.length})`}
-            </AButton>
-            <AButton disabled={!viewer || printProgress !== null} onClick={handlePrint}>
-              Export A2 PNG
-            </AButton>
-          </div>
-          {printError && (
-            <p role="alert" className="mt-3 rounded-lg bg-jade-panel p-3 text-sm text-jade-error">
+        {printError && (
+          <div className="fixed bottom-4 right-4 z-20 max-w-sm">
+            <p role="alert" className="rounded-lg bg-jade-panel p-3 text-sm text-jade-error">
               {printError}
             </p>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {printProgress !== null && (

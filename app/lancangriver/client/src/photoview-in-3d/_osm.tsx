@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
+import { CardStackPlusIcon } from '@radix-ui/react-icons';
 import { ChildWindow } from '@/_components/Window';
-import { Button } from '@/_components/Button';
+import { IconButton } from '@/_components/Button';
+import { Tooltip } from '@/_components/Tooltip';
 import type { PhotoviewViewer } from './_viewer';
-import { AButton } from '@/_components';
 
 type Props = {
   viewer?: PhotoviewViewer | null;
@@ -22,13 +23,11 @@ export const OsmJobsCreate = ({ viewer }: Props) => {
 
   return (
     <>
-      <AButton
-        type="button"
-        className=""
-        onClick={() => setIsOpen(true)}
-      >
-        Create OSM Job
-      </AButton>
+      <Tooltip label="Create OSM Job" side="right">
+        <IconButton size="lg" aria-label="Create OSM Job" onClick={() => setIsOpen(true)}>
+          <CardStackPlusIcon className="size-5" aria-hidden="true" />
+        </IconButton>
+      </Tooltip>
 
       {isOpen && (
         <ChildWindow.Modal onClose={setIsOpen}>

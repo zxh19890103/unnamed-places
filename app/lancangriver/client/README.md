@@ -98,6 +98,10 @@ are not supported.
 
 ## Original photo viewer
 
+The left-side PhotoView toolbar provides icon buttons for the current location,
+original photos, PNG export, the photo map, and creating OSM jobs. Hover or
+focus an available button to see its label.
+
 In `/photoview-in-3d`, photo marker centers follow a rainbow from local sunrise
 to sunset, calculated from each photo's capture date and coordinates. The EXIF
 timezone offset is used when present; otherwise the timezone is estimated from
