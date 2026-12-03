@@ -44,6 +44,8 @@ const CAMERA_ALTITUDE_DEG = 12 * DEG_TO_RAD;
 const CAMERA_DISTANCE = 3800;
 const DEFAULT_INITIAL_CHIP: LatLng = { lat: 23.1831, lng: 113.3268 };
 
+export type VectorLayerName = 'roads' | 'waterways' | 'naturalWater' | 'places';
+
 export interface PhotoviewViewerOptions {
   initialChip?: LatLng;
   onTileGridEyesMove?: (camera: THREE.PerspectiveCamera) => void;
@@ -87,6 +89,12 @@ export class PhotoviewViewer {
   private printActive = false;
   private texturesLoading = false;
   private vectorLoad: Promise<void> = Promise.resolve();
+  private vectorLayerVisibility: Record<VectorLayerName, boolean> = {
+    roads: true,
+    waterways: true,
+    naturalWater: true,
+    places: true,
+  };
 
   constructor(
     private readonly mountEl: HTMLDivElement,
@@ -335,6 +343,28 @@ export class PhotoviewViewer {
     }
   }
 
+  setVectorLayerVisible(layer: VectorLayerName, visible: boolean): void {
+    this.vectorLayerVisibility[layer] = visible;
+
+    switch (layer) {
+      case 'roads':
+        if (this.highwaysGroup) this.highwaysGroup.visible = visible;
+        if (this.roadLabelsGroup) this.roadLabelsGroup.visible = visible;
+        break;
+      case 'waterways':
+        if (this.watersGroup) this.watersGroup.visible = visible;
+        if (this.waterwayLabelsGroup) this.waterwayLabelsGroup.visible = visible;
+        break;
+      case 'naturalWater':
+        if (this.naturalWatersGroup) this.naturalWatersGroup.visible = visible;
+        if (this.naturalWaterLabelsGroup) this.naturalWaterLabelsGroup.visible = visible;
+        break;
+      case 'places':
+        if (this.placesGroup) this.placesGroup.visible = visible;
+        break;
+    }
+  }
+
   /**
    * Add a multi-layer atmospheric cloud system (valley mist, mid cumulus, high cirrus) to the scene.
    */
@@ -533,6 +563,7 @@ export class PhotoviewViewer {
             tileGrid.demAtlas,
             -0.0,
           );
+          this.highwaysGroup.visible = this.vectorLayerVisibility.roads;
 
           this.scene.add(this.highwaysGroup);
 
@@ -550,6 +581,7 @@ export class PhotoviewViewer {
               label_roads: this.options.label_roads ?? this.options.labelRoads,
             },
           );
+          this.roadLabelsGroup.visible = this.vectorLayerVisibility.roads;
           this.scene.add(this.roadLabelsGroup);
         }
       }
@@ -578,6 +610,7 @@ export class PhotoviewViewer {
             1.0,
             naturalWatersData,
           );
+          this.watersGroup.visible = this.vectorLayerVisibility.waterways;
 
           this.scene.add(this.watersGroup);
 
@@ -596,6 +629,7 @@ export class PhotoviewViewer {
               label_waterways: this.options.label_waterways ?? this.options.labelWaterways,
             },
           );
+          this.waterwayLabelsGroup.visible = this.vectorLayerVisibility.waterways;
           this.scene.add(this.waterwayLabelsGroup);
         }
       }
@@ -613,6 +647,7 @@ export class PhotoviewViewer {
             tileGrid.satelliteAtlas,
             3.0,
           );
+          this.naturalWatersGroup.visible = this.vectorLayerVisibility.naturalWater;
           this.scene.add(this.naturalWatersGroup);
 
           if (this.naturalWaterLabelsGroup) {
@@ -626,6 +661,7 @@ export class PhotoviewViewer {
             0.5,
             { value: new THREE.Vector2(this.mountEl.clientWidth, this.mountEl.clientHeight) },
           );
+          this.naturalWaterLabelsGroup.visible = this.vectorLayerVisibility.naturalWater;
           this.scene.add(this.naturalWaterLabelsGroup);
         }
       }
@@ -644,6 +680,7 @@ export class PhotoviewViewer {
             0.5,
             { value: new THREE.Vector2(this.mountEl.clientWidth, this.mountEl.clientHeight) },
           );
+          this.placesGroup.visible = this.vectorLayerVisibility.places;
           this.scene.add(this.placesGroup);
         }
       }
