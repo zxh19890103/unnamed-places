@@ -207,15 +207,13 @@ export default function App() {
 
   const [cloudsVisible, setCloudsVisible] = useState(true);
 
+  useEffect(() => {
+    viewer?.setCloudsEnabled(cloudsVisible);
+  }, [viewer, cloudsVisible]);
+
   const toggleClouds = () => {
     if (!viewer) return;
-    if (viewer.clouds) {
-      viewer.removeClouds();
-      setCloudsVisible(false);
-    } else {
-      viewer.addClouds();
-      setCloudsVisible(true);
-    }
+    setCloudsVisible((previous) => !previous);
   };
 
   const switchToOrbitCtrls = () => {

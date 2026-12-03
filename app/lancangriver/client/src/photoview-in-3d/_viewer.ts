@@ -75,6 +75,8 @@ export class PhotoviewViewer {
   private roadLabelsGroup: RoadLabelsGroup | null = null;
   private waterwayLabelsGroup: WaterwayLabelsGroup | null = null;
   private cloudSystem: CloudSystem | null = null;
+  private cloudsEnabled = true;
+  private tileGridReady = false;
   private sky: Sky | null = null;
 
   private animationId = 0;
@@ -323,6 +325,16 @@ export class PhotoviewViewer {
     this.photosManager.select(photo);
   }
 
+  setCloudsEnabled(enabled: boolean): void {
+    if (this.isDisposed) return;
+    this.cloudsEnabled = enabled;
+    if (!enabled) {
+      this.removeClouds();
+    } else if (this.tileGridReady && !this.cloudSystem) {
+      this.addClouds();
+    }
+  }
+
   /**
    * Add a multi-layer atmospheric cloud system (valley mist, mid cumulus, high cirrus) to the scene.
    */
@@ -401,6 +413,7 @@ export class PhotoviewViewer {
 
   private setupTileGrid(chip: LatLng): TileGrid {
     this.cleanupVectors();
+    this.tileGridReady = false;
     this.removeClouds();
 
     const previousTileGrid = this._tileGrid;
@@ -413,14 +426,15 @@ export class PhotoviewViewer {
     this._tileGrid = tileGrid;
 
     tileGrid.onReady = () => {
-      if (this.isDisposed) return;
+      if (this.isDisposed || this._tileGrid !== tileGrid) return;
+      this.tileGridReady = true;
       this.removeSky();
       const sky = new Sky({ DAYTIME: DEFAULT_DAYTIME, r: tileGrid.loadedWorldSizeMeters * 0.6 });
       this.sky = sky;
       this.scene.add(sky);
       tileGrid.box.getCenter(sky.position);
 
-      this.addClouds();
+      this.setCloudsEnabled(this.cloudsEnabled);
     };
 
     this.vectorLoad = this.fetchVectors(tileGrid);

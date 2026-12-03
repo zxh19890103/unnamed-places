@@ -105,6 +105,10 @@ focus an available button to see its label.
 The top-left mini-map follows clicks on the 3D terrain. Terrain picking excludes
 debug helpers; clicks that miss the terrain leave the map and marker unchanged.
 
+The Clouds ON/OFF control preserves your preference across terrain reloads.
+Clouds are created only after the current terrain is ready and clouds are enabled;
+repeated clicks apply the latest preference without recreating an existing system.
+
 In `/photoview-in-3d`, photo marker centers follow a rainbow from local sunrise
 to sunset, calculated from each photo's capture date and coordinates. The EXIF
 timezone offset is used when present; otherwise the timezone is estimated from
