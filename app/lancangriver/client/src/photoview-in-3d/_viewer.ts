@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { MapControls } from 'three/examples/jsm/controls/MapControls.js';
 
 import { DEG_TO_RAD } from '@/_3dtiles';
-import { BASE_URL } from '@/calc/constants.js';
+import { BASE_URL, EARTH_RADIUS } from '@/calc/constants.js';
 import type { JourneyGeoNode, PhotoRecord } from '@/photos/types';
 import { Sky } from './Sky.js';
 import { buildHighwaysGroup, disposeHighwaysGroup } from './_highways.js';
@@ -401,8 +401,8 @@ export class PhotoviewViewer {
       return null;
     }
 
-    const center = this._tileGrid.chip;
-    const metersPerDegLat = (Math.PI / 180) * 6371000;
+    const center = this._tileGrid.worldCenterLatlng;
+    const metersPerDegLat = (Math.PI / 180) * EARTH_RADIUS;
     const metersPerDegLng = metersPerDegLat * Math.cos((center.lat * Math.PI) / 180);
 
     const lat = center.lat - hit.point.z / metersPerDegLat;

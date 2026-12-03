@@ -104,6 +104,9 @@ focus an available button to see its label.
 
 The top-left mini-map follows clicks on the 3D terrain. Terrain picking excludes
 debug helpers; clicks that miss the terrain leave the map and marker unchanged.
+Click coordinates use the same tile-center geographic origin as terrain and photo
+markers, rather than the requested chip location. Picking still intersects the
+CPU mesh, not the elevation displaced by the terrain shader.
 
 The Clouds ON/OFF control preserves your preference across terrain reloads.
 Clouds are created only after the current terrain is ready and clouds are enabled;
