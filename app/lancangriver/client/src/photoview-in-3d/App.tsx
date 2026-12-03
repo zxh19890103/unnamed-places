@@ -12,7 +12,7 @@ import { createGeoNodeFromChip } from '@/photos/chips';
 import { JourneyPanel } from '@/photos/JourneyPanel';
 import '@/styles.css';
 
-import { PhotoviewViewer } from './_viewer.js';
+import { PhotoviewViewer, type VectorLayerName } from './_viewer.js';
 import { LoadFlatMap, LoadLatlngSyncMap } from './_map.js';
 import { OsmJobsCreate } from './_osm.js';
 import { AButton, IconButton, Tooltip } from '@/_components';
@@ -211,10 +211,34 @@ export default function App() {
     viewer?.setCloudsEnabled(cloudsVisible);
   }, [viewer, cloudsVisible]);
 
+  const [vectorLayersVisible, setVectorLayersVisible] = useState<
+    Record<VectorLayerName, boolean>
+  >({
+    roads: true,
+    waterways: true,
+    naturalWater: true,
+    places: true,
+  });
+
   const toggleClouds = () => {
     if (!viewer) return;
     setCloudsVisible((previous) => !previous);
   };
+
+  const toggleVectorLayer = (layer: VectorLayerName) => {
+    setVectorLayersVisible((previous) => {
+      const nextVisible = !previous[layer];
+      viewer?.setVectorLayerVisible(layer, nextVisible);
+      return { ...previous, [layer]: nextVisible };
+    });
+  };
+
+  useEffect(() => {
+    if (!viewer) return;
+    (Object.keys(vectorLayersVisible) as VectorLayerName[]).forEach((layer) => {
+      viewer.setVectorLayerVisible(layer, vectorLayersVisible[layer]);
+    });
+  }, [viewer]);
 
   const switchToOrbitCtrls = () => {
     viewer?.switchControls('orbit');
@@ -254,7 +278,7 @@ export default function App() {
         <div
           role="group"
           aria-label="3D map controls"
-          className="fixed bottom-36 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-2xl border border-white/20 bg-slate-950/95 p-1.5 shadow-2xl backdrop-blur-md sm:bottom-20 xl:bottom-4"
+          className="fixed bottom-36 left-1/2 z-20 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-1 rounded-2xl border border-white/20 bg-slate-950/95 p-1.5 shadow-2xl backdrop-blur-md sm:bottom-20 xl:bottom-4"
         >
           <button
             type="button"
@@ -280,6 +304,24 @@ export default function App() {
           >
             Clouds {cloudsVisible ? 'ON' : 'OFF'}
           </button>
+          {(
+            [
+              ['roads', 'Roads'],
+              ['waterways', 'Waterways'],
+              ['naturalWater', 'Natural water'],
+              ['places', 'Places'],
+            ] as const
+          ).map(([layer, label]) => (
+            <button
+              key={layer}
+              type="button"
+              onClick={() => toggleVectorLayer(layer)}
+              aria-pressed={vectorLayersVisible[layer]}
+              className={`cursor-pointer rounded-xl px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${vectorLayersVisible[layer] ? 'bg-emerald-300 text-slate-950' : 'text-white hover:bg-white/15'}`}
+            >
+              {label} {vectorLayersVisible[layer] ? 'ON' : 'OFF'}
+            </button>
+          ))}
         </div>
 
         <div
