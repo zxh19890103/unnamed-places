@@ -25,7 +25,7 @@ import '@/styles.css';
 import { PhotoviewViewer, type VectorLayerName } from './_viewer.js';
 import { LoadFlatMap, LoadLatlngSyncMap } from './_map.js';
 import { OsmJobsCreate } from './_osm.js';
-import { AButton, IconButton, Popover, ToggleSwitch, Tooltip } from '@/_components';
+import { Button, IconButton, Popover, ToggleSwitch, Tooltip } from '@/_components';
 import { downloadScenePng } from './print';
 import { PhotoModal } from './PhotoModal';
 import { sortPhotosByTime } from './_photoTime';
@@ -489,9 +489,9 @@ export default function App() {
             <p role="status" className="text-sm">
               {printProgress}
             </p>
-            <AButton autoFocus onClick={() => printAbortRef.current?.abort()}>
+            <Button autoFocus onClick={() => printAbortRef.current?.abort()}>
               Cancel
-            </AButton>
+            </Button>
           </div>
         </div>
       )}

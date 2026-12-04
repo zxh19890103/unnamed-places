@@ -6,7 +6,7 @@ import { IconButton } from '@/_components/Button';
 import { Tooltip } from '@/_components/Tooltip';
 import type { JourneyBuildResult, PhotoChipSelection } from '@/photos/types';
 import { LatLng } from './_tile';
-import { AButton } from '@/_components';
+import { Button } from '@/_components';
 
 type Props = {
   data: JourneyBuildResult;
@@ -127,9 +127,9 @@ export const LoadLatlngSyncMap = memo(
     return (
       <>
         <Tooltip label="Open terrain location map">
-          <AButton aria-label="Open terrain location map" onClick={() => setIsOpen(true)}>
+          <Button aria-label="Open terrain location map" onClick={() => setIsOpen(true)}>
             <Crosshair2Icon className="size-5" aria-hidden="true" />
-          </AButton>
+          </Button>
         </Tooltip>
         {isOpen && (
           <div className=" fixed left-4 top-4 w-96 h-96">
