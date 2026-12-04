@@ -90,10 +90,10 @@ export class PhotoviewViewer {
   private texturesLoading = false;
   private vectorLoad: Promise<void> = Promise.resolve();
   private vectorLayerVisibility: Record<VectorLayerName, boolean> = {
-    roads: true,
-    waterways: true,
-    naturalWater: true,
-    places: true,
+    roads: false,
+    waterways: false,
+    naturalWater: false,
+    places: false,
   };
 
   constructor(
@@ -344,6 +344,7 @@ export class PhotoviewViewer {
   }
 
   setVectorLayerVisible(layer: VectorLayerName, visible: boolean): void {
+    if (this.vectorLayerVisibility[layer] === visible) return;
     this.vectorLayerVisibility[layer] = visible;
 
     switch (layer) {
@@ -363,6 +364,7 @@ export class PhotoviewViewer {
         if (this.placesGroup) this.placesGroup.visible = visible;
         break;
     }
+    this.renderScene();
   }
 
   /**
@@ -720,8 +722,17 @@ export class PhotoviewViewer {
         return;
       }
       console.error('Failed to fetch vectors:', error);
+    } finally {
+      if (!signal.aborted && this._tileGrid === tileGrid) {
+        this.renderScene();
+      }
     }
   }
+
+  private renderScene = () => {
+    if (this.printActive || this.isDisposed) return;
+    this.renderer.render(this.scene, this.camera);
+  };
 
   private startAnimationLoop() {
     const animate = () => {
@@ -743,13 +754,8 @@ export class PhotoviewViewer {
       this.timer.update();
     };
 
-    const render = () => {
-      if (this.printActive || this.isDisposed) return;
-      this.renderer.render(this.scene, this.camera);
-    };
-
-    this.mapControls.addEventListener('change', render);
-    this.orbitControls.addEventListener('change', render);
+    this.mapControls.addEventListener('change', this.renderScene);
+    this.orbitControls.addEventListener('change', this.renderScene);
     animate();
   }
 

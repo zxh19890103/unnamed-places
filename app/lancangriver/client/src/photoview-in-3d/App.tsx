@@ -214,10 +214,10 @@ export default function App() {
   const [vectorLayersVisible, setVectorLayersVisible] = useState<
     Record<VectorLayerName, boolean>
   >({
-    roads: true,
-    waterways: true,
-    naturalWater: true,
-    places: true,
+    roads: false,
+    waterways: false,
+    naturalWater: false,
+    places: false,
   });
 
   const toggleClouds = () => {
@@ -226,11 +226,7 @@ export default function App() {
   };
 
   const toggleVectorLayer = (layer: VectorLayerName) => {
-    setVectorLayersVisible((previous) => {
-      const nextVisible = !previous[layer];
-      viewer?.setVectorLayerVisible(layer, nextVisible);
-      return { ...previous, [layer]: nextVisible };
-    });
+    setVectorLayersVisible((previous) => ({ ...previous, [layer]: !previous[layer] }));
   };
 
   useEffect(() => {
@@ -238,7 +234,7 @@ export default function App() {
     (Object.keys(vectorLayersVisible) as VectorLayerName[]).forEach((layer) => {
       viewer.setVectorLayerVisible(layer, vectorLayersVisible[layer]);
     });
-  }, [viewer]);
+  }, [viewer, vectorLayersVisible]);
 
   const switchToOrbitCtrls = () => {
     viewer?.switchControls('orbit');
