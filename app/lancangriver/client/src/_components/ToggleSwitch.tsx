@@ -1,15 +1,17 @@
-import { useState, type ComponentPropsWithRef } from 'react';
+import { useState, type ComponentPropsWithRef, type ReactNode } from 'react';
 import clsx from 'clsx';
 import type { ComponentStoryBook } from './_types';
 
 type Props = Omit<ComponentPropsWithRef<'button'>, 'children' | 'role' | 'aria-checked'> & {
   label: string;
+  icon?: ReactNode;
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
 };
 
 export const ToggleSwitch = ({
   label,
+  icon,
   checked,
   onCheckedChange,
   onClick,
@@ -18,6 +20,7 @@ export const ToggleSwitch = ({
 }: Props) => (
   <button
     {...props}
+    aria-label={props['aria-label'] ?? (icon ? label : undefined)}
     type="button"
     role="switch"
     aria-checked={checked}
@@ -31,10 +34,13 @@ export const ToggleSwitch = ({
       className,
     )}
   >
-    <span className={clsx(
-      'transition-opacity duration-150 motion-reduce:transition-none',
-      checked ? 'opacity-100' : 'opacity-60 group-hover:opacity-90',
-    )}>
+    <span
+      className={clsx(
+        'flex items-center gap-1 transition-opacity duration-150 motion-reduce:transition-none',
+        checked ? 'opacity-100' : 'opacity-60 group-hover:opacity-90',
+      )}
+    >
+      {icon && <span aria-hidden="true">{icon}</span>}
       {label}
     </span>
     <span
@@ -44,10 +50,12 @@ export const ToggleSwitch = ({
         checked ? 'bg-jade-river' : 'bg-stone-600',
       )}
     >
-      <span className={clsx(
-        'absolute left-0.5 top-0.5 h-3 w-3 rounded-full shadow-sm transition-transform duration-150 motion-reduce:transition-none',
-        checked ? 'translate-x-3 bg-jade-panel-raised' : 'translate-x-0 bg-stone-300',
-      )} />
+      <span
+        className={clsx(
+          'absolute left-0.5 top-0.5 h-3 w-3 rounded-full shadow-sm transition-transform duration-150 motion-reduce:transition-none',
+          checked ? 'translate-x-3 bg-jade-panel-raised' : 'translate-x-0 bg-stone-300',
+        )}
+      />
     </span>
   </button>
 );

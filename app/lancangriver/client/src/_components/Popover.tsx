@@ -11,9 +11,10 @@ type Props = {
   children: ReactElement;
   side?: 'top' | 'right' | 'bottom' | 'left';
   align?: 'start' | 'center' | 'end';
+  width?: number;
 };
 
-export function Popover({ title, content, children, side = 'bottom', align = 'start' }: Props) {
+export function Popover({ title, content, children, side = 'bottom', align = 'start', width = 320 }: Props) {
   const titleId = useId();
 
   return (
@@ -28,7 +29,8 @@ export function Popover({ title, content, children, side = 'bottom', align = 'st
           sideOffset={8}
           collisionPadding={12}
           aria-labelledby={titleId}
-          className="z-2000 max-h-[var(--radix-popover-content-available-height)] w-80 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-xl border border-jade-border bg-jade-panel p-3 font-suse-mono text-xs text-jade-text shadow-lg shadow-jade-text/10 outline-none"
+          style={{ width }}
+          className="z-2000 max-h-(--radix-popover-content-available-height) max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-xl border border-jade-border bg-jade-panel p-3 font-suse-mono text-xs text-jade-text shadow-lg shadow-jade-text/10 outline-none"
         >
           <div className="mb-2 flex items-center justify-between gap-3">
             <h3 id={titleId} className="font-semibold">
