@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import {
   DownloadIcon,
   EnterFullScreenIcon,
+  EyeClosedIcon,
+  EyeOpenIcon,
   GlobeIcon,
   ImageIcon,
   LayersIcon,
@@ -41,7 +43,12 @@ export default function App() {
   const [printProgress, setPrintProgress] = useState<string | null>(null);
   const [printError, setPrintError] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
-  const [photoStatus, setPhotoStatus] = useState<'idle' | 'loading' | 'visible'>('idle');
+  const [photoState, setPhotoState] = useState({
+    selected: false,
+    requested: false,
+    loading: false,
+    visible: false,
+  });
 
   const [currentGeoNode, setCurrentGeoNode] = useState<JourneyGeoNode>(null);
   const [currentPhoto, setCurrentPhoto] = useState<PhotoRecord>(null);
@@ -59,28 +66,31 @@ export default function App() {
     const instance = new PhotoviewViewer(mountEl);
     setViewer(instance);
 
-    const handleArrived = (e: { photo: PhotoRecord }) => {
+    const handleSelected = (e: { photo: PhotoRecord | null }) => {
       setCurrentPhoto(e.photo);
       setPhotoError(null);
     };
     const handlePhotoFailed = (e: { message: string }) => setPhotoError(e.message);
     const handlePhotoLoading = (e: { photo: PhotoRecord | null }) => {
-      setPhotoStatus(e.photo ? 'loading' :
-        instance.photosManager.selected?.original?.visible ? 'visible' : 'idle');
       if (e.photo) setPhotoError(null);
     };
     const handlePhotoUpdate = () => {
-      setPhotoStatus((status) => status === 'loading' ? status :
-        instance.photosManager.selected?.original?.visible ? 'visible' : 'idle');
+      const manager = instance.photosManager;
+      setPhotoState({
+        selected: !!manager.selectedPhoto,
+        requested: manager.photoRequested,
+        loading: manager.photoLoading,
+        visible: !!manager.selected?.original?.visible,
+      });
     };
 
-    instance.photosManager.addEventListener('photoArrived', handleArrived);
+    instance.photosManager.addEventListener('photoSelected', handleSelected);
     instance.photosManager.addEventListener('photoFailed', handlePhotoFailed);
     instance.photosManager.addEventListener('photoLoadingChanged', handlePhotoLoading);
     instance.photosManager.addEventListener('update', handlePhotoUpdate);
 
     return () => {
-      instance.photosManager.removeEventListener('photoArrived', handleArrived);
+      instance.photosManager.removeEventListener('photoSelected', handleSelected);
       instance.photosManager.removeEventListener('photoFailed', handlePhotoFailed);
       instance.photosManager.removeEventListener('photoLoadingChanged', handlePhotoLoading);
       instance.photosManager.removeEventListener('update', handlePhotoUpdate);
@@ -300,7 +310,7 @@ export default function App() {
       <div className="contents" inert={printProgress !== null}>
         <div ref={mountRef} className="h-full w-full" aria-label="Photo view in 3D scene" />
 
-        {photoStatus === 'loading' && (
+        {photoState.loading && (
           <div
             role="status"
             aria-live="polite"
@@ -418,12 +428,30 @@ export default function App() {
               </IconButton>
             </span>
           </Tooltip>
+          <Tooltip label={photoState.requested ? 'Hide photo' : 'Show photo'} side="right">
+            <span className="inline-flex">
+              <IconButton
+                size="lg"
+                aria-label="Photo visibility"
+                aria-pressed={photoState.requested}
+                disabled={!viewer || !photoState.selected}
+                onClick={() => {
+                  if (photoState.requested) viewer?.photosManager.hidePhoto();
+                  else void viewer?.photosManager.showPhoto();
+                }}
+              >
+                {photoState.requested
+                  ? <EyeOpenIcon className="size-5" aria-hidden="true" />
+                  : <EyeClosedIcon className="size-5" aria-hidden="true" />}
+              </IconButton>
+            </span>
+          </Tooltip>
           <Tooltip label="Focus photo" side="right">
             <span className="inline-flex">
               <IconButton
                 size="lg"
                 aria-label="Focus photo"
-                disabled={!viewer || photoStatus !== 'visible'}
+                disabled={!viewer || !photoState.visible}
                 onClick={() => viewer?.focusPhoto()}
               >
                 <EnterFullScreenIcon className="size-5" aria-hidden="true" />

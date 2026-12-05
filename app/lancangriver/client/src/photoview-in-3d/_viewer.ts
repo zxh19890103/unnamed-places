@@ -99,7 +99,6 @@ export class PhotoviewViewer {
   private photoPointer: { id: number; x: number; y: number; dragged: boolean } | null = null;
   private photoHoverPointer: { x: number; y: number } | null = null;
   private photoHoverFrame = 0;
-  private autoFocusPhoto = true;
 
   constructor(
     private readonly mountEl: HTMLDivElement,
@@ -174,7 +173,6 @@ export class PhotoviewViewer {
     );
     this.photosManager.addEventListener('update', this.renderScene);
     this.photosManager.addEventListener('update', this.schedulePhotoHover);
-    this.photosManager.addEventListener('photoDisplayed', this.onPhotoDisplayed);
     this.orbitControls.addEventListener('change', this.schedulePhotoHover);
     this.mapControls.addEventListener('change', this.schedulePhotoHover);
     this.renderer.domElement.addEventListener('pointerdown', this.onPhotoPointerDown);
@@ -359,17 +357,17 @@ export class PhotoviewViewer {
   }
 
   selectPhoto(photo: PhotoRecord, source: 'timeline' | 'marker' = 'timeline') {
-    this.autoFocusPhoto = source === 'timeline';
-    void this.photosManager.select(photo);
+    if (source === 'timeline' || this.photosManager.selectedPhoto?.id !== photo.id) {
+      this.photosManager.selectMarker(photo);
+    }
+    if (source === 'marker' && this.photosManager.selectedPhoto?.id === photo.id) {
+      void this.photosManager.showPhoto();
+    }
   }
 
   focusPhoto() {
     this.focusSelectedPhoto();
   }
-
-  private onPhotoDisplayed = () => {
-    if (this.autoFocusPhoto) this.focusSelectedPhoto();
-  };
 
   private focusSelectedPhoto = () => {
     const plane = this.photosManager.selected?.original;
@@ -439,7 +437,7 @@ export class PhotoviewViewer {
     if (photo) {
       this.selectPhoto(photo, 'marker');
     } else if (!this.photosManager.photoContainsPointer(mouse)) {
-      this.photosManager.dismissPhoto();
+      this.photosManager.hidePhoto();
     }
   };
 
@@ -920,7 +918,6 @@ export class PhotoviewViewer {
     this.photosManager.closeChip();
     this.photosManager.removeEventListener('update', this.renderScene);
     this.photosManager.removeEventListener('update', this.schedulePhotoHover);
-    this.photosManager.removeEventListener('photoDisplayed', this.onPhotoDisplayed);
 
     this.orbitControls.dispose();
     this.mapControls.dispose();

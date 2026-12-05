@@ -22,7 +22,7 @@ type MarkerState = 'normal' | 'hover' | 'selected';
 const MARKER_STATE_STYLES: Record<MarkerState, { scale: number; accent: string }> = {
   normal: { scale: 1, accent: '#f6f5e9' },
   hover: { scale: 1.15, accent: '#a7f3d0' },
-  selected: { scale: 1.3, accent: '#2e9b66' },
+  selected: { scale: 1.3, accent: '#d94f83' },
 };
 const PHOTO_HEIGHT_METERS = 128;
 const PHOTO_BORDER_METERS = 1;
@@ -363,6 +363,7 @@ class ChipView {
 
 export type PhotosManagerEventMap = {
   update: {};
+  photoSelected: { photo: PhotoRecord | null };
   photoArrived: { photo: PhotoRecord };
   photoDisplayed: { photo: PhotoRecord };
   photoDeparted: { photo?: PhotoRecord };
@@ -372,9 +373,10 @@ export type PhotosManagerEventMap = {
 
 export class PhotosManager extends THREE.EventDispatcher<PhotosManagerEventMap> {
   selected: PhotoView | null = null;
+  selectedPhoto: PhotoRecord | null = null;
   chip: ChipView | null = null;
   private selectionRevision = 0;
-  private pendingPhotoId: string | null = null;
+  photoRequested = false;
   private selectedPhotoDisplayed = false;
   private hoveredPhotoId: string | null = null;
 
@@ -390,16 +392,34 @@ export class PhotosManager extends THREE.EventDispatcher<PhotosManagerEventMap> 
 
   get readyForPrint(): boolean {
     return (!this.chip || !!this.chip.markers) &&
-      this.pendingPhotoId === null &&
-      (!this.selected || !!this.selected.original?.visible);
+      (!this.photoRequested || !!this.selected?.original?.visible);
   }
 
-  async select(rec: PhotoRecord): Promise<void> {
+  get photoLoading(): boolean {
+    return this.photoRequested && !this.selectedPhotoDisplayed;
+  }
+
+  selectMarker(rec: PhotoRecord): void {
     const chip = this.chip;
-    if (!chip || this.pendingPhotoId === rec.id || this.selected?.rec.id === rec.id) return;
-    this.clearSelection();
+    const photo = chip?.geoNode.photos.find((item) => item.id === rec.id);
+    if (!photo) {
+      const message = 'The selected photo is not in the current location.';
+      console.error(message);
+      this.dispatchEvent({ type: 'photoFailed', message });
+      return;
+    }
+    this.hidePhoto();
+    this.selectedPhoto = photo;
+    this.updateMarkerStates();
+    this.dispatchEvent({ type: 'photoSelected', photo });
+  }
+
+  async showPhoto(): Promise<void> {
+    const chip = this.chip;
+    const rec = this.selectedPhoto;
+    if (!chip || !rec || this.photoRequested) return;
     const revision = this.selectionRevision;
-    this.pendingPhotoId = rec.id;
+    this.photoRequested = true;
     try {
       this.dispatchEvent({ type: 'photoLoadingChanged', photo: rec });
       this.updateMarkerStates();
@@ -421,13 +441,11 @@ export class PhotosManager extends THREE.EventDispatcher<PhotosManagerEventMap> 
     } catch (error) {
       if (revision !== this.selectionRevision || chip !== this.chip) return;
       console.error('Failed to display original photo:', error);
-      this.clearSelection();
+      this.hidePhoto();
       this.dispatchEvent({
         type: 'photoFailed',
         message: error instanceof Error ? error.message : 'Failed to display original photo.',
       });
-    } finally {
-      if (revision === this.selectionRevision) this.pendingPhotoId = null;
     }
   }
 
@@ -469,10 +487,6 @@ export class PhotosManager extends THREE.EventDispatcher<PhotosManagerEventMap> 
     return photos.find((photo) => photo.marker === hit.object)?.rec ?? null;
   }
 
-  dismissPhoto(): void {
-    this.clearSelection();
-  }
-
   setHoveredPhoto(photo: PhotoRecord | null): void {
     const id = photo?.id ?? null;
     if (this.hoveredPhotoId === id) return;
@@ -483,7 +497,7 @@ export class PhotosManager extends THREE.EventDispatcher<PhotosManagerEventMap> 
   private updateMarkerStates(): void {
     this.chip?.updateMarkerStates(
       this.hoveredPhotoId,
-      this.pendingPhotoId ?? this.selected?.rec.id ?? null,
+      this.selectedPhoto?.id ?? null,
     );
     this.dispatchEvent({ type: 'update' });
   }
@@ -511,9 +525,10 @@ export class PhotosManager extends THREE.EventDispatcher<PhotosManagerEventMap> 
     return distance < 0 ? hit : null;
   }
 
-  private clearSelection(): void {
+  hidePhoto(): void {
+    if (!this.photoRequested && !this.selected) return;
     this.selectionRevision += 1;
-    this.pendingPhotoId = null;
+    this.photoRequested = false;
     this.selectedPhotoDisplayed = false;
     const photo = this.selected?.rec;
     this.selected?.dispose();
@@ -538,9 +553,11 @@ export class PhotosManager extends THREE.EventDispatcher<PhotosManagerEventMap> 
 
   closeChip(): void {
     this.hoveredPhotoId = null;
-    this.clearSelection();
+    this.hidePhoto();
+    this.selectedPhoto = null;
     this.chip?.dispose();
     this.chip = null;
+    this.dispatchEvent({ type: 'photoSelected', photo: null });
     this.dispatchEvent({ type: 'update' });
   }
 }

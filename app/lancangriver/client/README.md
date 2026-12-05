@@ -98,9 +98,12 @@ are not supported.
 
 ## Original photo viewer
 
-In the 3D photo view, clicking a timeline thumbnail or a photo-location marker
-shows one original photo as a horizontal, north-up card centered at its GPS
-location. The image preserves its aspect ratio. Its base dimensions use a
+In the 3D photo view, clicking a timeline thumbnail selects its photo-location
+marker without loading the original; clicking a marker selects it and shows its
+original photo. The left-side Photo visibility button shows or hides the
+selected marker's photo, and is disabled when no marker is selected. Showing
+the photo renders a horizontal, north-up card centered at its GPS location.
+The image preserves its aspect ratio. Its base dimensions use a
 128-metre image height, with a GLSL 1-metre white border and rounded corners
 with a 4-metre outer radius (clamped for narrow images). The full card, including
 the border and corners, is uniformly scaled when first displayed to fit within
@@ -111,34 +114,34 @@ height beneath its footprint, including neighboring terrain vertices, and update
 its clearance when terrain detail changes. On slopes it can float above lower
 ground. It is not a georeferenced aerial overlay.
 
-Selection does not animate the photo or change the field of view. Marker clicks
-leave camera position, orientation, zoom, and controls targets unchanged.
-Timeline selection still instantly moves above a newly displayed card to a
-north-up, nearly vertical view while preserving the current camera-to-target
-distance, including zoom adjustments made with either Orbit or Map controls.
-The "Focus photo" toolbar action performs the same move explicitly for a
-displayed card. It is disabled while loading or when no card is visible.
+Selection and showing the photo leave camera position, orientation, zoom, and
+controls targets unchanged. The "Focus photo" toolbar action explicitly moves
+above a displayed card to a north-up, nearly vertical view, preserving the
+current camera-to-target distance, including zoom adjustments made with either
+Orbit or Map controls. It is disabled while loading or when no card is visible.
 Without focusing, a ground photo may appear tilted or partly off-screen.
 Before any zoom interaction, the initial map-view distance is preserved.
 After display, the card's world size stays fixed: later zooming changes its
 screen size normally. Both Orbit and Map controls target the card when focused.
 Later terrain updates do not rescale the card or refocus the camera.
-Selecting another photo replaces the card; selecting the same photo keeps it
-displayed without refocusing. Clicking the photo or its border keeps it visible;
+Selecting a timeline thumbnail hides any displayed photo, even when it selects
+the same marker. Clicking another marker replaces the card; clicking the same
+marker keeps its displayed card without refocusing. Clicking the photo or its border keeps it visible;
 photo-location markers render over terrain, but the displayed card covers them.
 Covered markers do not intercept photo clicks; markers outside the card or
 visible through its transparent rounded corners remain clickable.
 Markers retain their capture-time center color. Hover adds a mint ring and
 1.15x scale; selection adds a jade ring and 1.30x scale, taking priority over
-hover. Selection is highlighted while loading, whether started from a marker
-or the timeline. Hover uses a pointer cursor, follows camera movement, and
+hover. Selection is highlighted immediately, including while its photo loads.
+Hover uses a pointer cursor, follows camera movement, and
 clears during dragging or when leaving the canvas. Covered markers do not hover.
 Clicking another visible marker replaces the card. Clicking elsewhere on the 3D canvas,
-including empty sky or a transparent rounded corner, dismisses the card without
-moving the camera. Dragging and clicking UI controls do not dismiss it.
-Closing or changing the selected location also removes the card. Dismissal
-invalidates pending image loads, so a late-loading photo cannot reappear.
-Image-loading errors are displayed on the page. The card waits for terrain
+including empty sky or a transparent rounded corner, hides the card without
+moving the camera or clearing the marker selection. Dragging and clicking other
+UI controls do not hide it. Closing or changing the selected location clears the
+selection and removes the card. Hiding invalidates pending image loads, so a
+late-loading photo cannot reappear. Image-loading errors are displayed on the
+page and leave the marker selected for retry. The card waits for terrain
 elevation data before becoming visible.
 A non-blocking "Loading photo..." indicator appears at the top center until
 the selected card is first visible, including terrain preparation. It clears on
@@ -146,7 +149,7 @@ failure, dismissal, or location changes. Superseded image loads cannot clear
 the indicator for a newer selection.
 
 The left-side PhotoView toolbar provides icon buttons for the current location,
-focusing the displayed photo, original photos, PNG export, the photo map, and
+showing or hiding and focusing the displayed photo, original photos, PNG export, the photo map, and
 creating OSM jobs. Hover or focus an available button to see its label.
 
 The top-left mini-map follows clicks on the 3D terrain. Terrain picking excludes
