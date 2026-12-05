@@ -43,6 +43,7 @@ import {
 const CAMERA_ALTITUDE_DEG = 12 * DEG_TO_RAD;
 const CAMERA_DISTANCE = 3800;
 const DEFAULT_INITIAL_CHIP: LatLng = { lat: 23.1831, lng: 113.3268 };
+const PHOTO_VIEWPORT_FRACTION = 0.6;
 
 export type VectorLayerName = 'roads' | 'waterways' | 'naturalWater' | 'places';
 
@@ -95,6 +96,10 @@ export class PhotoviewViewer {
     naturalWater: false,
     places: false,
   };
+  private photoPointer: { id: number; x: number; y: number; dragged: boolean } | null = null;
+  private photoHoverPointer: { x: number; y: number } | null = null;
+  private photoHoverFrame = 0;
+  private autoFocusPhoto = true;
 
   constructor(
     private readonly mountEl: HTMLDivElement,
@@ -154,7 +159,29 @@ export class PhotoviewViewer {
 
     this._currentControls = this.orbitControls;
 
-    this.photosManager = new PhotosManager(this.textureLoader, this.scene, this.camera);
+    this.photosManager = new PhotosManager(
+      this.textureLoader,
+      this.scene,
+      this.camera,
+      (bounds) => this._tileGrid?.getMaximumGroundElevation(bounds) ?? null,
+      (plane) => {
+        const distance = this.camera.position.distanceTo(this._currentControls.target);
+        const viewport = this.camera.getViewSize(distance, new THREE.Vector2());
+        const { width, height } = plane.geometry.parameters;
+        const scale = PHOTO_VIEWPORT_FRACTION * Math.min(viewport.x / width, viewport.y / height);
+        plane.scale.setScalar(scale);
+      },
+    );
+    this.photosManager.addEventListener('update', this.renderScene);
+    this.photosManager.addEventListener('update', this.schedulePhotoHover);
+    this.photosManager.addEventListener('photoDisplayed', this.onPhotoDisplayed);
+    this.orbitControls.addEventListener('change', this.schedulePhotoHover);
+    this.mapControls.addEventListener('change', this.schedulePhotoHover);
+    this.renderer.domElement.addEventListener('pointerdown', this.onPhotoPointerDown);
+    this.renderer.domElement.addEventListener('pointermove', this.onPhotoPointerMove);
+    this.renderer.domElement.addEventListener('pointerup', this.onPhotoPointerUp);
+    this.renderer.domElement.addEventListener('pointercancel', this.onPhotoPointerCancel);
+    this.renderer.domElement.addEventListener('pointerleave', this.clearPhotoHover);
 
     this.scene.add(new THREE.AxesHelper(20_000));
 
@@ -179,6 +206,7 @@ export class PhotoviewViewer {
       this.naturalWaterLabelsGroup?.updateViewport(width, height);
       this.roadLabelsGroup?.updateViewport(width, height);
       this.waterwayLabelsGroup?.updateViewport(width, height);
+      this.schedulePhotoHover();
     };
     window.addEventListener('resize', this.resizeHandler);
 
@@ -229,6 +257,7 @@ export class PhotoviewViewer {
     if (this.isDisposed) throw new Error('The viewer has been closed.');
     if (this.printActive) throw new Error('An image export is already running.');
     this.printActive = true;
+    this.clearPhotoHover();
     const orbitEnabled = this.orbitControls.enabled;
     const mapEnabled = this.mapControls.enabled;
     this.orbitControls.enabled = false;
@@ -329,9 +358,121 @@ export class PhotoviewViewer {
     this.photosManager.closeChip();
   }
 
-  selectPhoto(photo: PhotoRecord) {
-    this.photosManager.select(photo);
+  selectPhoto(photo: PhotoRecord, source: 'timeline' | 'marker' = 'timeline') {
+    this.autoFocusPhoto = source === 'timeline';
+    void this.photosManager.select(photo);
   }
+
+  focusPhoto() {
+    this.focusSelectedPhoto();
+  }
+
+  private onPhotoDisplayed = () => {
+    if (this.autoFocusPhoto) this.focusSelectedPhoto();
+  };
+
+  private focusSelectedPhoto = () => {
+    const plane = this.photosManager.selected?.original;
+    if (this.isDisposed || !plane?.visible) return;
+    const distance = this.camera.position.distanceTo(this._currentControls.target);
+
+    for (const controls of [this.orbitControls, this.mapControls]) {
+      const damping = controls.enableDamping;
+      controls.enableDamping = false;
+      try {
+        controls.update(0);
+      } finally {
+        controls.enableDamping = damping;
+      }
+      controls.target.copy(plane.position);
+    }
+
+    this.camera.position.copy(plane.position);
+    this.camera.position.y += distance;
+    // Keep north at screen top without placing Y-up controls exactly at their pole.
+    this.camera.position.z += distance * 0.00001;
+    this.camera.lookAt(plane.position);
+    this._currentControls.update(0);
+    this._tileGrid?.onEyesMove(this.camera);
+    this.options.onTileGridEyesMove?.(this.camera);
+    this.renderScene();
+  };
+
+  private onPhotoPointerDown = (event: PointerEvent) => {
+    this.clearPhotoHover();
+    if (this.printActive || !event.isPrimary || event.button !== 0) {
+      this.photoPointer = null;
+      return;
+    }
+    this.photoPointer = { id: event.pointerId, x: event.clientX, y: event.clientY, dragged: false };
+  };
+
+  private onPhotoPointerMove = (event: PointerEvent) => {
+    const pointer = this.photoPointer;
+    if (pointer?.id === event.pointerId &&
+      Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) > 5) {
+      pointer.dragged = true;
+    }
+    if (event.buttons !== 0) {
+      this.clearPhotoHover();
+      return;
+    }
+    if (!event.isPrimary || event.pointerType === 'touch') return;
+    this.photoHoverPointer = { x: event.clientX, y: event.clientY };
+    this.schedulePhotoHover();
+  };
+
+  private onPhotoPointerUp = (event: PointerEvent) => {
+    const pointer = this.photoPointer;
+    this.photoPointer = null;
+    if (event.isPrimary && event.pointerType !== 'touch') {
+      this.photoHoverPointer = { x: event.clientX, y: event.clientY };
+    }
+    this.schedulePhotoHover();
+    if (
+      !pointer || pointer.id !== event.pointerId || pointer.dragged ||
+      this.printActive || this.isDisposed ||
+      Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) > 5
+    ) return;
+    const mouse = this.photoPointerNdc(event.clientX, event.clientY);
+    const photo = this.photosManager.photoAtPointer(mouse);
+    if (photo) {
+      this.selectPhoto(photo, 'marker');
+    } else if (!this.photosManager.photoContainsPointer(mouse)) {
+      this.photosManager.dismissPhoto();
+    }
+  };
+
+  private onPhotoPointerCancel = () => {
+    this.photoPointer = null;
+    this.clearPhotoHover();
+  };
+
+  private photoPointerNdc(x: number, y: number): THREE.Vector2 {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    return new THREE.Vector2((x - rect.left) / rect.width * 2 - 1, -(y - rect.top) / rect.height * 2 + 1);
+  }
+
+  private schedulePhotoHover = () => {
+    if (this.isDisposed || this.photoHoverFrame || !this.photoHoverPointer) return;
+    this.photoHoverFrame = requestAnimationFrame(() => {
+      this.photoHoverFrame = 0;
+      const pointer = this.photoHoverPointer;
+      const mouse = pointer ? this.photoPointerNdc(pointer.x, pointer.y) : null;
+      const photo = mouse && Math.abs(mouse.x) <= 1 && Math.abs(mouse.y) <= 1 &&
+        !this.photoPointer && !this.printActive ? this.photosManager.photoAtPointer(mouse) : null;
+      this.photosManager.setHoveredPhoto(photo);
+      this.renderer.domElement.style.cursor = photo ? 'pointer' : '';
+    });
+  };
+
+  private clearPhotoHover = () => {
+    this.photoHoverPointer = null;
+    cancelAnimationFrame(this.photoHoverFrame);
+    this.photoHoverFrame = 0;
+    this.photosManager.setHoveredPhoto(null);
+    this.renderer.domElement.style.cursor = '';
+  };
 
   setCloudsEnabled(enabled: boolean): void {
     if (this.isDisposed) return;
@@ -456,7 +597,11 @@ export class PhotoviewViewer {
       disposeGridTile(previousTileGrid);
     }
     this._tileGrid = tileGrid;
-
+    tileGrid.addEventListener('terrainChanged', () => {
+      if (this.isDisposed || this._tileGrid !== tileGrid) return;
+      this.photosManager.updateGroundPlacement();
+      this.renderScene();
+    });
     tileGrid.onReady = () => {
       if (this.isDisposed || this._tileGrid !== tileGrid) return;
       this.tileGridReady = true;
@@ -741,8 +886,6 @@ export class PhotoviewViewer {
       if (this.printActive) return;
 
       const deltaTime = this.timer.getDelta();
-      this.photosManager.playAnimation(deltaTime);
-
       updateWatersAnimation(this.watersGroup, deltaTime);
       updateNaturalWatersAnimation(this.naturalWatersGroup, deltaTime);
 
@@ -761,6 +904,7 @@ export class PhotoviewViewer {
 
   dispose() {
     this.isDisposed = true;
+    this.clearPhotoHover();
     cancelAnimationFrame(this.animationId);
 
     if (this.vectorAbortController) {
@@ -768,9 +912,20 @@ export class PhotoviewViewer {
     }
 
     window.removeEventListener('resize', this.resizeHandler);
+    this.renderer.domElement.removeEventListener('pointerdown', this.onPhotoPointerDown);
+    this.renderer.domElement.removeEventListener('pointermove', this.onPhotoPointerMove);
+    this.renderer.domElement.removeEventListener('pointerup', this.onPhotoPointerUp);
+    this.renderer.domElement.removeEventListener('pointercancel', this.onPhotoPointerCancel);
+    this.renderer.domElement.removeEventListener('pointerleave', this.clearPhotoHover);
+    this.photosManager.closeChip();
+    this.photosManager.removeEventListener('update', this.renderScene);
+    this.photosManager.removeEventListener('update', this.schedulePhotoHover);
+    this.photosManager.removeEventListener('photoDisplayed', this.onPhotoDisplayed);
 
     this.orbitControls.dispose();
     this.mapControls.dispose();
+    this.orbitControls.removeEventListener('change', this.schedulePhotoHover);
+    this.mapControls.removeEventListener('change', this.schedulePhotoHover);
 
     if (this._tileGrid) {
       disposeGridTile(this._tileGrid);

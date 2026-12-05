@@ -26,6 +26,7 @@ import { CloudShadowUniforms } from './_cloud.js';
 
 type TileEvents = THREE.Object3DEventMap & {
   terrianReady: {};
+  terrainChanged: {};
 };
 
 const MAX_ZOOM = 20;
@@ -399,6 +400,36 @@ class TileGridCell extends THREE.Group {
     return this.demTextureOwner ? this.demTextureOwner.demReady : this._demReady;
   }
 
+  getMaximumGroundElevation(bounds: THREE.Box2): number | null {
+    if (!this.demReady) return null;
+    const texture = this.demTextureUniform.value;
+    if (!(texture instanceof THREE.DataTexture) || !this.tileMesh) return null;
+    const { data, width, height } = texture.image;
+    if (!(data instanceof Float32Array)) return null;
+
+    // Include neighboring mesh vertices and bilinear texels contributing to the footprint.
+    const padding = this.tileSizeMeters / 128;
+    const minX = Math.max(this.volume.min.x, bounds.min.x - padding);
+    const maxX = Math.min(this.volume.max.x, bounds.max.x + padding);
+    const minZ = Math.max(this.volume.min.z, bounds.min.y - padding);
+    const maxZ = Math.min(this.volume.max.z, bounds.max.y + padding);
+    const minU = (minX - this.volume.min.x) / this.tileSizeMeters;
+    const maxU = (maxX - this.volume.min.x) / this.tileSizeMeters;
+    const minV = (this.volume.max.z - maxZ) / this.tileSizeMeters;
+    const maxV = (this.volume.max.z - minZ) / this.tileSizeMeters;
+    const startX = Math.max(0, Math.floor((minU * this.demUvScale.x + this.demUvOffset.x) * width - 0.5));
+    const endX = Math.min(width - 1, Math.ceil((maxU * this.demUvScale.x + this.demUvOffset.x) * width - 0.5));
+    const startY = Math.max(0, Math.floor((minV * this.demUvScale.y + this.demUvOffset.y) * height - 0.5));
+    const endY = Math.min(height - 1, Math.ceil((maxV * this.demUvScale.y + this.demUvOffset.y) * height - 0.5));
+    let maximum = -Infinity;
+    for (let y = startY; y <= endY; y += 1) {
+      for (let x = startX; x <= endX; x += 1) {
+        maximum = Math.max(maximum, data[y * width + x] - this.demMedian);
+      }
+    }
+    return Number.isFinite(maximum) ? maximum : null;
+  }
+
   /** A cell can be displayed once both its DEM and its satellite image have settled. */
   private get ready(): boolean {
     return this.demReady && !!this.tileMesh?.satelliteSettled;
@@ -717,6 +748,7 @@ export class TileGrid extends THREE.Group<TileEvents> {
         const xyMax = 2 ** zoom - 1;
         const onTextureReady = () => {
           if (this.latestCamera) this.scheduleLodUpdate(this.latestCamera, 0);
+          else this.dispatchEvent({ type: 'terrainChanged' });
         };
 
         for (let row = -expand; row <= expand; row += 1) {
@@ -754,6 +786,7 @@ export class TileGrid extends THREE.Group<TileEvents> {
 
         this.add(new THREE.Box3Helper(this.box));
         this.onReady?.();
+        this.dispatchEvent({ type: 'terrainChanged' });
       });
   }
 
@@ -764,6 +797,23 @@ export class TileGrid extends THREE.Group<TileEvents> {
   get readyForPrint(): boolean {
     const cells = this.children.filter((child) => child instanceof TileGridCell);
     return this.timer === null && cells.length > 0 && cells.every((cell) => cell.readyForPrint);
+  }
+
+  getMaximumGroundElevation(bounds: THREE.Box2): number | null {
+    let maximum = -Infinity;
+    let pending = false;
+    this.traverseVisible((child) => {
+      if (!(child instanceof TileGridCell) || !child.tileMesh?.visible) return;
+      const footprint = new THREE.Box2(
+        new THREE.Vector2(child.volume.min.x, child.volume.min.z),
+        new THREE.Vector2(child.volume.max.x, child.volume.max.z),
+      );
+      if (!footprint.intersectsBox(bounds)) return;
+      const elevation = child.getMaximumGroundElevation(bounds);
+      if (elevation === null) pending = true;
+      else maximum = Math.max(maximum, elevation);
+    });
+    return !pending && Number.isFinite(maximum) ? maximum : null;
   }
 
   private scheduleLodUpdate(camera: THREE.PerspectiveCamera, delay = 600) {
@@ -785,6 +835,7 @@ export class TileGrid extends THREE.Group<TileEvents> {
           child.reconcile(currentCamera);
         }
       }
+      this.dispatchEvent({ type: 'terrainChanged' });
     }, delay);
   }
 

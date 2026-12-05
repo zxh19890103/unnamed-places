@@ -1,6 +1,6 @@
-import { JourneyGeoNode, PhotoRecord } from '@/photos/types';
+import type { JourneyGeoNode, PhotoRecord } from '@/photos/types';
 import * as THREE from 'three';
-import { LatLng, THUMB_ELEVATION_ZOOM } from './_tile';
+import { type LatLng, THUMB_ELEVATION_ZOOM } from './_tile';
 import {
   fetchTileAltitude,
   getPhotoUrl,
@@ -12,27 +12,102 @@ import { DEG_TO_RAD } from '@/_3dtiles';
 import { BASE_URL } from '@/calc/constants';
 import { photoMarkerColor } from './_photoMarkerColors';
 
-function computeVerticalFov(
-  focalLength35mm: number | null,
-  focalLength: number | null,
-  fallback = 45,
-): number {
-  const fl = focalLength35mm ?? focalLength;
-  if (!fl) return fallback;
-  const rad = 2 * Math.atan(12 / fl);
-  return (rad * 180) / Math.PI;
-}
-
 const CAMERA_ALTITUDE_DEG = 12 * DEG_TO_RAD;
 const CAMERA_DISTANCE = 3800;
 const MARKER_LIFT = 8;
+const MARKER_RENDER_ORDER = 99999;
+const MARKER_WIDTH = 0.045;
+const MARKER_HEIGHT = 0.0675;
+type MarkerState = 'normal' | 'hover' | 'selected';
+const MARKER_STATE_STYLES: Record<MarkerState, { scale: number; accent: string }> = {
+  normal: { scale: 1, accent: '#f6f5e9' },
+  hover: { scale: 1.15, accent: '#a7f3d0' },
+  selected: { scale: 1.3, accent: '#2e9b66' },
+};
+const PHOTO_HEIGHT_METERS = 128;
+const PHOTO_BORDER_METERS = 1;
+const PHOTO_OUTER_RADIUS_METERS = 4;
+const PHOTO_GROUND_LIFT = 30;
 
-function createMarkerTexture(color: string): THREE.CanvasTexture {
+const photoVertexShader = /* glsl */ `
+  #include <common>
+  #include <fog_pars_vertex>
+  #include <logdepthbuf_pars_vertex>
+
+  varying vec2 vPhotoUv;
+
+  void main() {
+    vPhotoUv = uv;
+    vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+    gl_Position = projectionMatrix * mvPosition;
+    #include <logdepthbuf_vertex>
+    #include <fog_vertex>
+  }
+`;
+
+const photoFragmentShader = /* glsl */ `
+  #include <fog_pars_fragment>
+  #include <logdepthbuf_pars_fragment>
+
+  uniform sampler2D uPhotoTexture;
+  uniform vec2 uOuterSize;
+  uniform float uBorderWidth;
+  uniform float uOuterRadius;
+  varying vec2 vPhotoUv;
+
+  float roundedRectangleDistance(vec2 point, vec2 halfSize, float radius) {
+    vec2 offset = abs(point) - halfSize + radius;
+    return length(max(offset, 0.0)) + min(max(offset.x, offset.y), 0.0) - radius;
+  }
+
+  void main() {
+    #include <logdepthbuf_fragment>
+
+    vec2 point = (vPhotoUv - 0.5) * uOuterSize;
+    float outerDistance = roundedRectangleDistance(point, uOuterSize * 0.5, uOuterRadius);
+
+    vec2 innerSize = max(uOuterSize - 2.0 * uBorderWidth, vec2(0.00001));
+    float innerRadius = min(max(uOuterRadius - uBorderWidth, 0.0), min(innerSize.x, innerSize.y) * 0.5);
+    float innerDistance = roundedRectangleDistance(point, innerSize * 0.5, innerRadius);
+    float innerAA = max(fwidth(innerDistance), 0.00001);
+    float imageCoverage = 1.0 - smoothstep(-innerAA, innerAA, innerDistance);
+    vec2 imageUv = clamp(point / innerSize + 0.5, 0.0, 1.0);
+    // Match the previous opaque photo material; only the outer edge uses alpha.
+    vec3 imageColor = texture2D(uPhotoTexture, imageUv).rgb;
+    float outerAA = max(fwidth(outerDistance), 0.00001);
+    float outerCoverage = 1.0 - smoothstep(-outerAA, 0.0, outerDistance);
+    if (outerDistance >= 0.0) discard;
+
+    gl_FragColor = vec4(mix(vec3(1.0), imageColor, imageCoverage), outerCoverage);
+    #include <colorspace_fragment>
+    #include <fog_fragment>
+  }
+`;
+
+type PhotoUniforms = {
+  uPhotoTexture: THREE.IUniform<THREE.Texture>;
+  uOuterSize: THREE.IUniform<THREE.Vector2>;
+  uBorderWidth: THREE.IUniform<number>;
+  uOuterRadius: THREE.IUniform<number>;
+};
+
+class PhotoPlane extends THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial> {
+  constructor(
+    geometry: THREE.PlaneGeometry,
+    material: THREE.ShaderMaterial,
+    readonly photoUniforms: PhotoUniforms,
+  ) {
+    super(geometry, material);
+  }
+}
+
+function createMarkerTexture(color: string, state: MarkerState): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 64;
   canvas.height = 96;
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Failed to create photo marker canvas');
+  const accent = MARKER_STATE_STYLES[state].accent;
 
   context.lineCap = 'round';
   context.beginPath();
@@ -42,7 +117,7 @@ function createMarkerTexture(color: string): THREE.CanvasTexture {
   context.strokeStyle = '#172d29';
   context.stroke();
   context.lineWidth = 3;
-  context.strokeStyle = '#f6f5e9';
+  context.strokeStyle = accent;
   context.stroke();
 
   context.beginPath();
@@ -51,7 +126,7 @@ function createMarkerTexture(color: string): THREE.CanvasTexture {
   context.fill();
   context.beginPath();
   context.arc(32, 31, 17, 0, Math.PI * 2);
-  context.fillStyle = '#f6f5e9';
+  context.fillStyle = accent;
   context.fill();
   context.beginPath();
   context.arc(32, 31, 12, 0, Math.PI * 2);
@@ -70,295 +145,99 @@ function sampleElevation(image: ImageData, u: number, v: number): number {
   return image.data[index] * 256 + image.data[index + 1] + image.data[index + 2] / 256 - 32768;
 }
 
-type PhotoViewMovingState = 'noops' | 'there' | 'coming' | 'going';
-
-type AnimationFuncState = 'alive' | 'killed' | 'dead';
-type AnimationFunc = (delta: number, elapsedMs: number, durationMs: number) => AnimationFuncState;
-
-type AnimationCallbacks = {
-  onStart: () => void;
-  onComplete: () => void;
-};
-
-type Animation = {
-  id: number;
-  func: AnimationFunc;
-  state: AnimationFuncState;
-  startMs: number;
-  elapsedMs: number;
-  durationMs: number;
-  callbacks: AnimationCallbacks;
-};
+function disposePhotoPlane(plane: PhotoPlane): void {
+  plane.removeFromParent();
+  plane.geometry.dispose();
+  plane.photoUniforms.uPhotoTexture.value.dispose();
+  plane.material.dispose();
+}
 
 class PhotoView {
-  exifr: ExifData;
-
-  fov: number;
-  aspect: number;
-  photoHeight: number;
-
-  animationId: number;
-
-  original: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
-  private texture01: THREE.Texture;
-
+  original: PhotoPlane | null = null;
   marker: THREE.Sprite;
-
-  movingState: PhotoViewMovingState = 'noops';
-
-  get isComing() {
-    return this.original && this.movingState === 'coming';
-  }
-
-  get isGoing() {
-    return this.original && this.movingState === 'going';
-  }
-
-  setMovingState(state: PhotoViewMovingState, animationId: number) {
-    switch (state) {
-      case 'coming': {
-        this.movingState = state;
-        this.animationId = animationId;
-        break;
-      }
-      case 'going': {
-        this.movingState = state;
-        this.animationId = animationId;
-        break;
-      }
-      case 'noops': {
-        this.movingState = state;
-        this.animationId = -1;
-        break;
-      }
-      case 'there': {
-        this.movingState = state;
-        this.animationId = -1;
-        break;
-      }
-    }
-  }
+  readonly markerColor: string;
 
   constructor(
     readonly textureLoader: THREE.TextureLoader,
-    readonly camera: THREE.PerspectiveCamera,
     readonly rec: PhotoRecord,
-    readonly chip: ChipView,
     readonly worldCenterLatlng: LatLng,
-  ) {}
-
-  createComingAnimation(): AnimationFunc {
-    const { fov, photoHeight, camera } = this;
-
-    const startPosition = new THREE.Vector3();
-    const startQuaternion = new THREE.Quaternion();
-
-    this.marker.getWorldPosition(startPosition);
-    camera.getWorldQuaternion(startQuaternion);
-
-    const startFov = camera.fov;
-
-    const fovRad = (fov * Math.PI) / 180;
-    const distance = photoHeight / 2 / Math.tan(fovRad / 2);
-
-    const direction = new THREE.Vector3();
-    camera.getWorldDirection(direction);
-    const endPosition = camera.position.clone().add(direction.multiplyScalar(distance));
-
-    const endQuaternion = new THREE.Quaternion().setFromRotationMatrix(
-      new THREE.Matrix4().lookAt(camera.position, endPosition, new THREE.Vector3(0, 1, 0)),
-    );
-
-    const lerp = (alpha: number) => {
-      const _fov = THREE.MathUtils.lerp(startFov, fov, alpha);
-
-      this.original.position.lerpVectors(startPosition, endPosition, alpha);
-      this.original.quaternion.slerpQuaternions(startQuaternion, endQuaternion, alpha);
-
-      camera.fov = _fov;
-      camera.updateProjectionMatrix();
-    };
-
-    return (delta: number, elapsed: number, duration: number) => {
-      const t = Math.min(elapsed / duration, 1);
-      const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-
-      lerp(eased);
-
-      if (eased >= 1) {
-        return 'dead';
-      }
-
-      return 'alive';
-    };
-  }
-
-  createGoingAnimation(): AnimationFunc {
-    const { camera } = this;
-
-    const startPosition = new THREE.Vector3();
-    const startQuaternion = new THREE.Quaternion();
-
-    this.original.getWorldPosition(startPosition);
-    this.original.getWorldQuaternion(startQuaternion);
-
-    const startFov = camera.fov;
-    const fov = 53.1;
-
-    const endPosition = new THREE.Vector3();
-    const endQuaternion = new THREE.Quaternion();
-
-    this.marker.getWorldPosition(endPosition);
-    camera.getWorldQuaternion(endQuaternion);
-
-    const lerp = (alpha: number) => {
-      const _fov = THREE.MathUtils.lerp(startFov, fov, alpha);
-
-      this.original.position.lerpVectors(startPosition, endPosition, alpha);
-      this.original.quaternion.slerpQuaternions(startQuaternion, endQuaternion, alpha);
-
-      camera.fov = _fov;
-      camera.updateProjectionMatrix();
-    };
-
-    return (delta: number, elapsed: number, duration: number) => {
-      const t = Math.min(elapsed / duration, 1);
-      const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-
-      lerp(eased);
-
-      if (eased >= 1) {
-        return 'dead';
-      }
-
-      return 'alive';
-    };
+  ) {
+    this.markerColor = photoMarkerColor(rec);
   }
 
   buildMarker(material: THREE.SpriteMaterial, elevation: number) {
-    const photo = this.rec;
     const offset = latLngToMetersOffset(
-      photo.lat,
-      photo.lng,
+      this.rec.lat,
+      this.rec.lng,
       this.worldCenterLatlng.lat,
       this.worldCenterLatlng.lng,
     );
 
     const marker = new THREE.Sprite(material);
     marker.center.set(0.5, 0);
-    marker.scale.set(0.045, 0.0675, 1);
+    marker.scale.set(MARKER_WIDTH, MARKER_HEIGHT, 1);
     marker.position.set(offset.x, elevation + MARKER_LIFT, offset.z);
-    marker.renderOrder = 99999;
+    marker.renderOrder = MARKER_RENDER_ORDER;
     this.marker = marker;
   }
 
-  async buildOriginal() {
-    try {
-      if (this.original) {
-        console.log(`Original is already created!`);
-        return;
-      }
-      await this._buildOrignal();
-    } catch (err_) {
-      console.log(err_);
-    }
-  }
-
-  private async _buildOrignal() {
-    const filePath = this.rec.filePath;
-
-    const encodedPath = encodeURIComponent(filePath);
-    const exifResponse = await fetch(`${BASE_URL}/photos/exif/${encodedPath}`);
-
-    if (!exifResponse.ok) {
-      const body = (await exifResponse.json().catch(() => ({}))) as {
-        error?: { reason?: string };
-      };
-      throw new Error(body.error?.reason ?? `HTTP ${exifResponse.status} for ${filePath}`);
-    }
-
-    const { exif } = (await exifResponse.json()) as { exif: ExifData };
-    this.exifr = exif;
-
-    const textureLoader = this.textureLoader;
-    const texture = await new Promise<THREE.Texture>((resolve, reject) => {
-      textureLoader.load(
-        getPhotoUrl('original', filePath),
-        (tex) => resolve(tex),
-        undefined,
-        (err) => reject(err),
-      );
-    });
-
-    texture.colorSpace = THREE.SRGBColorSpace;
-    this.texture01 = texture;
-
+  async buildOriginal(): Promise<PhotoPlane> {
+    const texture = await this.textureLoader.loadAsync(getPhotoUrl('original', this.rec.filePath));
     const image = texture.image as { width: number; height: number };
-    const width = exif.imageWidth ?? image.width ?? 1;
-    const height = exif.imageHeight ?? image.height ?? 1;
-    const aspect = width / height;
+    if (!(image.width > 0 && image.height > 0)) {
+      texture.dispose();
+      throw new Error('The original photo has invalid image dimensions.');
+    }
+    texture.colorSpace = THREE.SRGBColorSpace;
 
-    const fov = computeVerticalFov(exif.focalLengthIn35mmFormat, exif.focalLength);
-
-    const meshHeight = 128;
-    const meshWidth = meshHeight * aspect;
-    const geometry = new THREE.PlaneGeometry(meshWidth, meshHeight);
-    const material = new THREE.MeshBasicMaterial({
-      map: texture,
+    const outerSize = new THREE.Vector2(
+      PHOTO_HEIGHT_METERS * image.width / image.height + 2 * PHOTO_BORDER_METERS,
+      PHOTO_HEIGHT_METERS + 2 * PHOTO_BORDER_METERS,
+    );
+    const uniforms: PhotoUniforms = {
+      uPhotoTexture: { value: texture },
+      uOuterSize: { value: outerSize },
+      uBorderWidth: { value: PHOTO_BORDER_METERS },
+      uOuterRadius: { value: Math.min(PHOTO_OUTER_RADIUS_METERS, outerSize.x / 2, outerSize.y / 2) },
+    };
+    const geometry = new THREE.PlaneGeometry(outerSize.x, outerSize.y);
+    const material = new THREE.ShaderMaterial({
+      uniforms: { ...THREE.UniformsUtils.merge([THREE.UniformsLib.fog]), ...uniforms },
+      vertexShader: photoVertexShader,
+      fragmentShader: photoFragmentShader,
       side: THREE.DoubleSide,
+      toneMapped: false,
+      fog: true,
+      transparent: true,
+      depthWrite: true,
     });
-
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.renderOrder = 999999;
-
-    const photo = this.rec;
-    const chip = this.chip;
-
-    const offset = latLngToMetersOffset(photo.lat, photo.lng, chip.lat, chip.lng);
-
-    mesh.position.set(offset.x, meshHeight / 2, offset.z);
-
-    this.original = mesh;
-    this.fov = fov;
-    this.aspect = aspect;
-    this.photoHeight = meshHeight;
-
-    return { fov, aspect, exif, planeHeight: meshHeight };
+    const mesh = new PhotoPlane(geometry, material, uniforms);
+    mesh.name = 'ground-photo';
+    mesh.renderOrder = MARKER_RENDER_ORDER + 1;
+    const offset = latLngToMetersOffset(
+      this.rec.lat,
+      this.rec.lng,
+      this.worldCenterLatlng.lat,
+      this.worldCenterLatlng.lng,
+    );
+    mesh.position.set(offset.x, 0, offset.z);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.visible = false;
+    return mesh;
   }
 
   dispose() {
-    this.disposeOrignal();
-  }
-
-  disposeOrignal() {
-    if (this.original) {
-      this.original.geometry.dispose();
-      this.original.material.dispose();
-
-      this.original = null;
-    }
-
-    this.texture01?.dispose();
-
-    this.exifr = null;
-    this.aspect = 1;
-    this.fov = 45;
-    this.photoHeight = 1;
-
-    this.movingState = 'noops';
-    this.animationId = -1;
+    if (this.original) disposePhotoPlane(this.original);
+    this.original = null;
   }
 }
 
 class ChipView {
   readonly photos: PhotoView[] = [];
-
-  markers: THREE.Group;
+  readonly ready: Promise<void>;
+  markers: THREE.Group | null = null;
   private readonly markerMaterials = new Map<string, THREE.SpriteMaterial>();
   private isDisposed = false;
-
-  readonly lat: number;
-  readonly lng: number;
 
   constructor(
     readonly scene: THREE.Scene,
@@ -366,23 +245,22 @@ class ChipView {
     readonly textureLoader: THREE.TextureLoader,
     readonly geoNode: JourneyGeoNode,
     readonly worldCenterLatlng: LatLng,
+    onReady: () => void,
   ) {
-    this.lat = geoNode.representativeLat;
-    this.lng = geoNode.representativeLng;
-
-    void this.ini().catch((error) => {
-      console.error('Failed to load photo marker elevations:', error);
+    this.ready = this.ini();
+    void this.ready.then(() => {
+      if (!this.isDisposed) onReady();
+    }).catch((error) => {
+      if (!this.isDisposed) console.error('Failed to load photo marker elevations:', error);
     });
   }
 
   private async ini() {
-    const { geoNode, camera } = this;
-
     const altitude = CAMERA_DISTANCE * Math.sin(CAMERA_ALTITUDE_DEG);
     const forward = CAMERA_DISTANCE * Math.cos(CAMERA_ALTITUDE_DEG);
-    camera.position.set(0, altitude, forward);
-    camera.lookAt(0, 0, 0);
-    camera.updateProjectionMatrix();
+    this.camera.position.set(0, altitude, forward);
+    this.camera.lookAt(0, 0, 0);
+    this.camera.updateProjectionMatrix();
 
     const centerTile = latLngToTileXY(
       this.worldCenterLatlng.lat,
@@ -390,7 +268,7 @@ class ChipView {
       THUMB_ELEVATION_ZOOM,
     );
     const tiles = new Map<string, { x: number; y: number }>();
-    for (const photo of geoNode.photos) {
+    for (const photo of this.geoNode.photos) {
       const tile = latLngToTileXY(photo.lat, photo.lng, THUMB_ELEVATION_ZOOM);
       const x = Math.floor(tile.x);
       const y = Math.floor(tile.y);
@@ -411,44 +289,47 @@ class ChipView {
     this.markers = new THREE.Group();
     this.scene.add(this.markers);
 
-    for (const photo of geoNode.photos) {
+    for (const photo of this.geoNode.photos) {
       const tile = latLngToTileXY(photo.lat, photo.lng, THUMB_ELEVATION_ZOOM);
       const x = Math.floor(tile.x);
       const y = Math.floor(tile.y);
       const image = elevationImages.get(`${x}/${y}`);
       if (!image) throw new Error(`Missing photo elevation tile ${x}/${y}`);
       const uv = latLngToTileUv(photo.lat, photo.lng, THUMB_ELEVATION_ZOOM, x, y);
-      const pv = new PhotoView(
-        this.textureLoader,
-        this.camera,
-        photo,
-        this,
-        this.worldCenterLatlng,
-      );
-      const color = photoMarkerColor(photo);
-      let material = this.markerMaterials.get(color);
-      if (!material) {
-        material = new THREE.SpriteMaterial({
-          map: createMarkerTexture(color),
-          sizeAttenuation: false,
-          depthTest: true,
-          depthWrite: false,
-          toneMapped: false,
-        });
-        this.markerMaterials.set(color, material);
-      }
+      const pv = new PhotoView(this.textureLoader, photo, this.worldCenterLatlng);
+      const material = this.getMarkerMaterial(pv.markerColor, 'normal');
       pv.buildMarker(material, sampleElevation(image, uv.u, uv.v) - centerAltitude.median);
       this.markers.add(pv.marker);
       this.photos.push(pv);
     }
   }
 
-  public findPvById(id: string) {
-    return this.photos.find((p) => p.rec.id === id) ?? null;
+  private getMarkerMaterial(color: string, state: MarkerState): THREE.SpriteMaterial {
+    const key = `${color}:${state}`;
+    let material = this.markerMaterials.get(key);
+    if (!material) {
+      material = new THREE.SpriteMaterial({
+        map: createMarkerTexture(color, state),
+        sizeAttenuation: false,
+        depthTest: false,
+        depthWrite: false,
+        toneMapped: false,
+      });
+      this.markerMaterials.set(key, material);
+    }
+    return material;
   }
 
-  public getPv(rec: PhotoRecord) {
-    return this.photos.find((p) => p.rec === rec) ?? null;
+  updateMarkerStates(hoveredId: string | null, selectedId: string | null): void {
+    for (const photo of this.photos) {
+      const state: MarkerState = photo.rec.id === selectedId ? 'selected' :
+        photo.rec.id === hoveredId ? 'hover' : 'normal';
+      const material = this.getMarkerMaterial(photo.markerColor, state);
+      if (photo.marker.material === material) continue;
+      photo.marker.material = material;
+      const scale = MARKER_STATE_STYLES[state].scale;
+      photo.marker.scale.set(MARKER_WIDTH * scale, MARKER_HEIGHT * scale, 1);
+    }
   }
 
   private async loadElevationImage(x: number, y: number): Promise<ImageData> {
@@ -470,12 +351,8 @@ class ChipView {
 
   dispose() {
     this.isDisposed = true;
-    if (this.markers) this.scene.remove(this.markers);
-
-    for (const pv of this.photos) {
-      pv.dispose();
-    }
-
+    this.markers?.removeFromParent();
+    for (const pv of this.photos) pv.dispose();
     for (const material of this.markerMaterials.values()) {
       material.map?.dispose();
       material.dispose();
@@ -487,258 +364,184 @@ class ChipView {
 export type PhotosManagerEventMap = {
   update: {};
   photoArrived: { photo: PhotoRecord };
+  photoDisplayed: { photo: PhotoRecord };
   photoDeparted: { photo?: PhotoRecord };
+  photoFailed: { message: string };
+  photoLoadingChanged: { photo: PhotoRecord | null };
 };
 
 export class PhotosManager extends THREE.EventDispatcher<PhotosManagerEventMap> {
-  private animations: Animation[] = [];
-
-  get readyForPrint(): boolean {
-    return (!this.chip || !!this.chip.markers) && (!this.selected || !!this.selected.original);
-  }
-
-  readonly worldCenterLatlng: LatLng;
-
-  selected: PhotoView;
-
-  /**
-   * chip is geo node;
-   */
-  chip: ChipView;
-  tile: { x: number; y: number };
-  elevation: number;
+  selected: PhotoView | null = null;
+  chip: ChipView | null = null;
+  private selectionRevision = 0;
+  private pendingPhotoId: string | null = null;
+  private selectedPhotoDisplayed = false;
+  private hoveredPhotoId: string | null = null;
 
   constructor(
     readonly textureLoader: THREE.TextureLoader,
     readonly scene: THREE.Scene,
     readonly camera: THREE.PerspectiveCamera,
+    private readonly groundElevation: (bounds: THREE.Box2) => number | null,
+    private readonly preparePhotoDisplay: (plane: PhotoPlane) => void,
   ) {
     super();
   }
 
-  select(rec: PhotoRecord) {
-    // remove the last selected
-    if (this.selected) {
-      if (this.selected.rec === rec) {
-        switch (this.selected.movingState) {
-          case 'going': {
-            this.stopAnimation(this.selected.animationId);
-            this.selected.animationId = -1;
-            break;
-          }
-          case 'coming':
-            return;
-          case 'there': {
-            this.movePhotoToThumbnail(this.selected);
-            return;
-          }
-          case 'noops':
-            break;
-        }
-      } else {
-        switch (this.selected.movingState) {
-          case 'going': {
-            break;
-          }
-          case 'coming': {
-            this.movePhotoToThumbnail(this.selected);
-            break;
-          }
-          case 'there': {
-            this.movePhotoToThumbnail(this.selected);
-            break;
-          }
-          case 'noops': {
-            break;
-          }
-        }
+  get readyForPrint(): boolean {
+    return (!this.chip || !!this.chip.markers) &&
+      this.pendingPhotoId === null &&
+      (!this.selected || !!this.selected.original?.visible);
+  }
+
+  async select(rec: PhotoRecord): Promise<void> {
+    const chip = this.chip;
+    if (!chip || this.pendingPhotoId === rec.id || this.selected?.rec.id === rec.id) return;
+    this.clearSelection();
+    const revision = this.selectionRevision;
+    this.pendingPhotoId = rec.id;
+    try {
+      this.dispatchEvent({ type: 'photoLoadingChanged', photo: rec });
+      this.updateMarkerStates();
+      await chip.ready;
+      if (revision !== this.selectionRevision || chip !== this.chip) return;
+      const pv = chip.photos.find((photo) => photo.rec.id === rec.id);
+      if (!pv) throw new Error('The selected photo is not in the current location.');
+      const plane = await pv.buildOriginal();
+      if (revision !== this.selectionRevision || chip !== this.chip) {
+        disposePhotoPlane(plane);
+        return;
+      }
+      pv.original = plane;
+      this.selected = pv;
+      this.scene.add(plane);
+      this.updateGroundPlacement();
+      this.dispatchEvent({ type: 'photoArrived', photo: pv.rec });
+      this.dispatchEvent({ type: 'update' });
+    } catch (error) {
+      if (revision !== this.selectionRevision || chip !== this.chip) return;
+      console.error('Failed to display original photo:', error);
+      this.clearSelection();
+      this.dispatchEvent({
+        type: 'photoFailed',
+        message: error instanceof Error ? error.message : 'Failed to display original photo.',
+      });
+    } finally {
+      if (revision === this.selectionRevision) this.pendingPhotoId = null;
+    }
+  }
+
+  updateGroundPlacement(): void {
+    const plane = this.selected?.original;
+    if (!plane) return;
+    const wasVisible = plane.visible;
+    if (!this.selectedPhotoDisplayed) this.preparePhotoDisplay(plane);
+    const { width, height } = plane.geometry.parameters;
+    const scaledWidth = width * plane.scale.x;
+    const scaledHeight = height * plane.scale.y;
+    const bounds = new THREE.Box2(
+      new THREE.Vector2(plane.position.x - scaledWidth / 2, plane.position.z - scaledHeight / 2),
+      new THREE.Vector2(plane.position.x + scaledWidth / 2, plane.position.z + scaledHeight / 2),
+    );
+    const elevation = this.groundElevation(bounds);
+    plane.visible = elevation !== null;
+    if (elevation !== null) {
+      plane.position.y = elevation + PHOTO_GROUND_LIFT;
+      if (!this.selectedPhotoDisplayed) {
+        this.selectedPhotoDisplayed = true;
+        this.dispatchEvent({ type: 'photoLoadingChanged', photo: null });
+        this.dispatchEvent({ type: 'photoDisplayed', photo: this.selected.rec });
       }
     }
+    if (plane.visible !== wasVisible) this.dispatchEvent({ type: 'update' });
+  }
 
-    const pv = this.chip.getPv(rec);
-    if (!pv) return;
+  photoAtPointer(mouse: THREE.Vector2): PhotoRecord | null {
+    const photos = this.chip?.photos;
+    if (!photos?.length) return null;
+    this.camera.updateWorldMatrix(true, false);
+    this.scene.updateMatrixWorld(true);
+    const raycaster = new THREE.Raycaster();
+    raycaster.setFromCamera(mouse, this.camera);
+    const hit = raycaster.intersectObjects(photos.map((photo) => photo.marker), false)[0];
+    if (!hit) return null;
+    if (this.photoIntersection(raycaster)) return null;
+    return photos.find((photo) => photo.marker === hit.object)?.rec ?? null;
+  }
 
-    this.selected = pv;
+  dismissPhoto(): void {
+    this.clearSelection();
+  }
+
+  setHoveredPhoto(photo: PhotoRecord | null): void {
+    const id = photo?.id ?? null;
+    if (this.hoveredPhotoId === id) return;
+    this.hoveredPhotoId = id;
+    this.updateMarkerStates();
+  }
+
+  private updateMarkerStates(): void {
+    this.chip?.updateMarkerStates(
+      this.hoveredPhotoId,
+      this.pendingPhotoId ?? this.selected?.rec.id ?? null,
+    );
     this.dispatchEvent({ type: 'update' });
-
-    pv.buildOriginal().then(() => {
-      if (pv.original) {
-        this.scene.add(pv.original);
-
-        if (pv.isComing) return;
-
-        this.movePhotoToCamera(pv);
-      } else {
-        console.log('no?');
-      }
-    });
   }
 
-  private destoryPv(pv: PhotoView) {
-    if (pv.animationId > -1) {
-      this.stopAnimation(pv.animationId);
-      pv.animationId = -1;
-    }
-
-    if (pv.original) {
-      this.scene.remove(pv.original);
-      pv.disposeOrignal();
-    }
+  photoContainsPointer(mouse: THREE.Vector2): boolean {
+    this.camera.updateWorldMatrix(true, false);
+    const raycaster = new THREE.Raycaster();
+    raycaster.setFromCamera(mouse, this.camera);
+    return this.photoIntersection(raycaster) !== null;
   }
 
-  private destorySelected() {
-    if (!this.selected) return;
+  private photoIntersection(raycaster: THREE.Raycaster): THREE.Intersection<PhotoPlane> | null {
+    const plane = this.selected?.original;
+    if (!plane?.visible) return null;
+    plane.updateWorldMatrix(true, false);
+    const hit = raycaster.intersectObject<PhotoPlane>(plane, false)[0];
+    const uv = hit?.uv;
+    if (!uv) return null;
+    const size = plane.photoUniforms.uOuterSize.value;
+    const radius = plane.photoUniforms.uOuterRadius.value;
+    const x = Math.abs((uv.x - 0.5) * size.x) - size.x / 2 + radius;
+    const y = Math.abs((uv.y - 0.5) * size.y) - size.y / 2 + radius;
+    const distance = Math.hypot(Math.max(x, 0), Math.max(y, 0)) +
+      Math.min(Math.max(x, y), 0) - radius;
+    return distance < 0 ? hit : null;
+  }
 
-    const departedPhoto = this.selected.rec;
-    this.destoryPv(this.selected);
+  private clearSelection(): void {
+    this.selectionRevision += 1;
+    this.pendingPhotoId = null;
+    this.selectedPhotoDisplayed = false;
+    const photo = this.selected?.rec;
+    this.selected?.dispose();
     this.selected = null;
-    this.dispatchEvent({ type: 'photoDeparted', photo: departedPhoto });
+    this.dispatchEvent({ type: 'photoLoadingChanged', photo: null });
+    this.updateMarkerStates();
+    if (photo) this.dispatchEvent({ type: 'photoDeparted', photo });
   }
 
-  playAnimation(delta: number) {
-    const animations: Animation[] = [];
-
-    for (const animation of this.animations) {
-      if (!animation) continue;
-      if (typeof animation.func !== 'function') continue;
-
-      if (animation.state === 'dead') {
-        if (animation.callbacks.onComplete) {
-          setTimeout(animation.callbacks.onComplete);
-        }
-        continue;
-      }
-
-      if (animation.state === 'killed') {
-        continue;
-      }
-
-      if (animation.startMs === null) {
-        animation.startMs = performance.now();
-        if (animation.callbacks.onStart) {
-          setTimeout(animation.callbacks.onStart);
-        }
-      }
-
-      const deltaMs = delta * 1000;
-      animation.elapsedMs += deltaMs;
-
-      const state = animation.func(deltaMs, animation.elapsedMs, animation.durationMs);
-      animation.state = state;
-      animations.push(animation);
-    }
-
-    this.animations = animations;
-  }
-
-  /**
-   * @param func
-   * @param duration in sec
-   * @returns
-   */
-  private createAnimation(func: AnimationFunc, duration = 3, options?: AnimationCallbacks) {
-    const animtion: Animation = {
-      id: this.globalAnimationId++,
-      durationMs: duration * 1000,
-      func,
-      startMs: null,
-      elapsedMs: 0,
-      state: 'alive',
-      callbacks: {
-        ...options,
-      },
-    };
-
-    return animtion;
-  }
-
-  private stopAnimation(id: number) {
-    if (id === -1) return;
-    const animtion = this.animations.find((a) => a.id === id);
-    if (!animtion) return;
-    animtion.state = 'killed';
-  }
-
-  private globalAnimationId = 0;
-
-  private movePhotoToCamera(pv: PhotoView) {
-    if (!pv.original) return;
-
-    this.stopAnimation(pv.animationId);
-
-    const animation = this.createAnimation(pv.createComingAnimation(), 3, {
-      onStart: () => {
-        if (pv.animationId === animation.id) {
-          throw new Error(`animation id ${animation.id} already in array.`);
-        }
-
-        pv.setMovingState('coming', animation.id);
-      },
-      onComplete: () => {
-        pv.setMovingState('there', animation.id);
-        this.dispatchEvent({ type: 'photoArrived', photo: pv.rec });
-      },
-    });
-
-    this.animations.push(animation);
-  }
-
-  private movePhotoToThumbnail(pv: PhotoView) {
-    if (!pv.original) return;
-
-    this.stopAnimation(pv.animationId);
-
-    const animation = this.createAnimation(pv.createGoingAnimation(), 1, {
-      onStart: () => {
-        if (pv.animationId === animation.id) {
-          throw new Error(`animation id ${animation.id} already in array.`);
-        }
-
-        pv.setMovingState('going', animation.id);
-        this.dispatchEvent({ type: 'photoDeparted', photo: pv.rec });
-      },
-      onComplete: () => {
-        pv.setMovingState('noops', animation.id);
-        this.destoryPv(pv);
-      },
-    });
-
-    this.animations.push(animation);
-  }
-
-  private loadChip(geoNode: JourneyGeoNode) {
+  openChip(geoNode: JourneyGeoNode, center: LatLng): void {
+    this.closeChip();
     this.chip = new ChipView(
       this.scene,
       this.camera,
       this.textureLoader,
       geoNode,
-      this.worldCenterLatlng,
+      center,
+      () => this.updateMarkerStates(),
     );
-  }
-
-  private destoryChip() {
-    this.chip?.dispose();
-    this.chip = null;
-  }
-
-  async openChip(geoNode: JourneyGeoNode, center: LatLng) {
-    if (this.chip?.geoNode === geoNode) {
-      return;
-    }
-
-    // @ts-ignore
-    this.worldCenterLatlng = center;
-
-    this.destorySelected();
-    this.destoryChip();
-    this.loadChip(geoNode);
-
     this.dispatchEvent({ type: 'update' });
   }
 
-  closeChip() {
-    this.destorySelected();
-    this.destoryChip();
+  closeChip(): void {
+    this.hoveredPhotoId = null;
+    this.clearSelection();
+    this.chip?.dispose();
+    this.chip = null;
+    this.dispatchEvent({ type: 'update' });
   }
 }
 

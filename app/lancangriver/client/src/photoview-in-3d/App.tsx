@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   DownloadIcon,
+  EnterFullScreenIcon,
   GlobeIcon,
   ImageIcon,
   LayersIcon,
@@ -39,6 +40,8 @@ export default function App() {
   const printAbortRef = useRef<AbortController | null>(null);
   const [printProgress, setPrintProgress] = useState<string | null>(null);
   const [printError, setPrintError] = useState<string | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const [photoStatus, setPhotoStatus] = useState<'idle' | 'loading' | 'visible'>('idle');
 
   const [currentGeoNode, setCurrentGeoNode] = useState<JourneyGeoNode>(null);
   const [currentPhoto, setCurrentPhoto] = useState<PhotoRecord>(null);
@@ -58,12 +61,29 @@ export default function App() {
 
     const handleArrived = (e: { photo: PhotoRecord }) => {
       setCurrentPhoto(e.photo);
+      setPhotoError(null);
+    };
+    const handlePhotoFailed = (e: { message: string }) => setPhotoError(e.message);
+    const handlePhotoLoading = (e: { photo: PhotoRecord | null }) => {
+      setPhotoStatus(e.photo ? 'loading' :
+        instance.photosManager.selected?.original?.visible ? 'visible' : 'idle');
+      if (e.photo) setPhotoError(null);
+    };
+    const handlePhotoUpdate = () => {
+      setPhotoStatus((status) => status === 'loading' ? status :
+        instance.photosManager.selected?.original?.visible ? 'visible' : 'idle');
     };
 
     instance.photosManager.addEventListener('photoArrived', handleArrived);
+    instance.photosManager.addEventListener('photoFailed', handlePhotoFailed);
+    instance.photosManager.addEventListener('photoLoadingChanged', handlePhotoLoading);
+    instance.photosManager.addEventListener('update', handlePhotoUpdate);
 
     return () => {
       instance.photosManager.removeEventListener('photoArrived', handleArrived);
+      instance.photosManager.removeEventListener('photoFailed', handlePhotoFailed);
+      instance.photosManager.removeEventListener('photoLoadingChanged', handlePhotoLoading);
+      instance.photosManager.removeEventListener('update', handlePhotoUpdate);
       printAbortRef.current?.abort();
       instance.dispose();
       setViewer(null);
@@ -90,11 +110,13 @@ export default function App() {
   };
 
   const handlePhotoSelect = (photo: PhotoRecord, _geoNode: JourneyGeoNode) => {
+    setPhotoError(null);
     setCurrentPhoto(photo);
     viewer?.selectPhoto(photo);
   };
 
   const handleGeoOpen = async (geoNode: JourneyGeoNode) => {
+    setPhotoError(null);
     setCurrentGeoNode(geoNode);
     await viewer?.openGeoNode(geoNode);
   };
@@ -161,6 +183,7 @@ export default function App() {
   };
 
   const handleGeoClose = () => {
+    setPhotoError(null);
     setIsModalOpen(false);
     setModalActivePhoto(null);
     setModalPhotos([]);
@@ -277,6 +300,21 @@ export default function App() {
       <div className="contents" inert={printProgress !== null}>
         <div ref={mountRef} className="h-full w-full" aria-label="Photo view in 3D scene" />
 
+        {photoStatus === 'loading' && (
+          <div
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+            className="pointer-events-none fixed left-1/2 top-4 z-20 flex -translate-x-1/2 items-center gap-2 rounded-lg border border-jade-border-soft bg-jade-panel px-3 py-2 text-sm text-jade-text shadow-lg"
+          >
+            <span
+              aria-hidden="true"
+              className="size-4 shrink-0 animate-spin rounded-full border-2 border-jade-border-soft border-t-jade-river motion-reduce:animate-none"
+            />
+            Loading photo...
+          </div>
+        )}
+
         <div className="pointer-events-auto fixed right-4 top-4 z-20">
           <JourneyPanel motions={false} byDay={false} capacities={capacities} />
         </div>
@@ -380,6 +418,18 @@ export default function App() {
               </IconButton>
             </span>
           </Tooltip>
+          <Tooltip label="Focus photo" side="right">
+            <span className="inline-flex">
+              <IconButton
+                size="lg"
+                aria-label="Focus photo"
+                disabled={!viewer || photoStatus !== 'visible'}
+                onClick={() => viewer?.focusPhoto()}
+              >
+                <EnterFullScreenIcon className="size-5" aria-hidden="true" />
+              </IconButton>
+            </span>
+          </Tooltip>
           <Tooltip
             label={
               hasAvailablePhotos
@@ -465,11 +515,18 @@ export default function App() {
           )}
         </div>
 
-        {printError && (
-          <div className="fixed bottom-4 right-4 z-20 max-w-sm">
-            <p role="alert" className="rounded-lg bg-jade-panel p-3 text-sm text-jade-error">
-              {printError}
-            </p>
+        {(printError || photoError) && (
+          <div className="fixed bottom-4 right-4 z-20 max-w-sm space-y-2">
+            {printError && (
+              <p role="alert" className="rounded-lg bg-jade-panel p-3 text-sm text-jade-error">
+                {printError}
+              </p>
+            )}
+            {photoError && (
+              <p role="alert" className="rounded-lg bg-jade-panel p-3 text-sm text-jade-error">
+                {photoError}
+              </p>
+            )}
           </div>
         )}
       </div>
