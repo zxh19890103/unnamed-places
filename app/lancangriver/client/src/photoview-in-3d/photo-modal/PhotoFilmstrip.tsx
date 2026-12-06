@@ -3,8 +3,8 @@ import type { PhotoRecord } from '@/photos/types';
 import { Tooltip } from '@/_components/Tooltip';
 import { getPhotoUrl } from '../_fns';
 import { PhotoTimeline } from './PhotoTimeline';
-import { buildPhotoDaylight } from '../_photoDaylight';
-import { photoDisplayTime } from '../_photoTime';
+import { buildPhotoDaylight } from '../photo-utils/_photoDaylight';
+import { photoDisplayTime } from '../photo-utils/_photoTime';
 
 const ITEM_STRIDE = 104;
 const MAX_VISIBLE_ITEMS = 10;

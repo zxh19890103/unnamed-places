@@ -69,6 +69,7 @@ map controls.
 The photo modal and its filmstrip, timeline, and viewport are grouped in
 `photo-modal/`. Its map panel, layers, markers, and shared map utilities are
 grouped in `photo-map/`.
+Shared photo-time and daylight utilities are grouped in `photo-utils/`.
 The 3D vector-layer builders and labels are grouped in `vectors/`. Terrain
 tiles, DEM processing, and imagery atlases are grouped in `terrain/`; shared
 shader utilities remain in the page directory.

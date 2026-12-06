@@ -1,7 +1,7 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PhotoRecord } from '@/photos/types';
 import { Tooltip } from '@/_components/Tooltip';
-import { buildCalendarRuler, buildPhotoDays, photoDisplayTime } from '../_photoTime';
+import { buildCalendarRuler, buildPhotoDays, photoDisplayTime } from '../photo-utils/_photoTime';
 
 interface PhotoTimelineProps {
   photos: PhotoRecord[];

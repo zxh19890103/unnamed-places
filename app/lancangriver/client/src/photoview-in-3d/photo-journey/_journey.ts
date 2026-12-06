@@ -1,8 +1,8 @@
 import type { PhotoRecord } from '@/photos/types';
 import { hasPhotoLocation } from '../photo-map/_photoMap';
-import { captureTime } from '../_photoDaylight';
+import { captureTime } from '../photo-utils/_photoDaylight';
 
-export { captureTime } from '../_photoDaylight';
+export { captureTime } from '../photo-utils/_photoDaylight';
 
 const BURST_GAP_MS = 30 * 60 * 1000;
 const SEQUENCE_GAP_MS = 6 * 60 * 60 * 1000;
