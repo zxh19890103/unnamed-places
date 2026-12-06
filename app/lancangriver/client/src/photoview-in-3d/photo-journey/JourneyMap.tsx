@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as L from 'leaflet';
 import type { PhotoRecord } from '@/photos/types';
-import type { BBox } from '../_tile';
+import type { BBox } from '../terrain/_tile';
 import { hasPhotoLocation, MAP_CATEGORIES, MAP_CATEGORY_LABELS } from '../photo-map/_photoMap';
 import { usePhotoMapLayers } from '../photo-map/usePhotoMapLayers';
 import { usePhotoMapTiles } from '../photo-map/usePhotoMapTiles';

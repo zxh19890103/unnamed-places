@@ -18,7 +18,7 @@ import { PhotoViewport, type PhotoViewportHandle } from './PhotoViewport';
 import { PhotoMapPanel } from './photo-map/PhotoMapPanel';
 import { PhotoJourneyPanel } from './photo-journey/PhotoJourneyPanel';
 import { Tooltip } from '@/_components/Tooltip';
-import type { BBox } from './_tile';
+import type { BBox } from './terrain/_tile';
 import { sortPhotosByTime } from './_photoTime';
 
 export interface PhotoModalProps {

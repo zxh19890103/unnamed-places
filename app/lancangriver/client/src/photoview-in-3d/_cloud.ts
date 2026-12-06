@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DemAtlas } from './_demAtlas';
+import { DemAtlas } from './terrain/_demAtlas';
 import { SolarUniforms } from './_solar.js';
 import { __glsl_chunks_common__, __glsl_chunks_noise__ } from './_glsl';
 

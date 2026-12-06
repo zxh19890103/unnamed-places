@@ -8,7 +8,7 @@ import { Button } from '@/_components';
 import { downloadScenePng } from './print';
 import { PhotoModal } from './PhotoModal';
 import { sortPhotosByTime } from './_photoTime';
-import type { BBox } from './_tile';
+import type { BBox } from './terrain/_tile';
 import { MapControlsBar } from './controls/MapControlsBar';
 import { PhotoActions } from './controls/PhotoActions';
 import { CaptureTimeLegend } from './controls/CaptureTimeLegend';

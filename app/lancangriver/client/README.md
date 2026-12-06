@@ -67,8 +67,9 @@ The `controls/` folder contains the map controls, photo actions, and
 capture-time legend; layer visibility state stays with the map controls.
 The photo modal's map panel, layers, markers, and shared map utilities are
 grouped in `photo-map/`.
-The 3D vector-layer builders and labels are grouped in `vectors/`; shared
-terrain and shader utilities remain in the page directory.
+The 3D vector-layer builders and labels are grouped in `vectors/`. Terrain
+tiles, DEM processing, and imagery atlases are grouped in `terrain/`; shared
+shader utilities remain in the page directory.
 The 3D photo manager and its marker-color helper are grouped in `photos/`.
 
 ## Photo folders

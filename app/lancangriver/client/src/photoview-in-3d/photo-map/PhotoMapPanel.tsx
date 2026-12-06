@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Cross1Icon, InfoCircledIcon } from '@radix-ui/react-icons';
 import * as L from 'leaflet';
 import type { PhotoRecord } from '@/photos/types';
-import type { BBox } from '../_tile';
+import type { BBox } from '../terrain/_tile';
 import { MAP_CATEGORIES, MAP_CATEGORY_LABELS, hasPhotoLocation } from './_photoMap';
 import {
   createPhotoMapMarkers,

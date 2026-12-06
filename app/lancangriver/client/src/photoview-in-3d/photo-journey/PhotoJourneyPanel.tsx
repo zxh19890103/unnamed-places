@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { Cross1Icon } from '@radix-ui/react-icons';
 import type { PhotoRecord } from '@/photos/types';
 import { Tooltip } from '@/_components/Tooltip';
-import type { BBox } from '../_tile';
+import type { BBox } from '../terrain/_tile';
 import { buildPhotoDaylight } from '../_photoDaylight';
 import { JourneyMap } from './JourneyMap';
 import { buildJourneyMoments } from './_journey';

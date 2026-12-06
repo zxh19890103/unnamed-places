@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import * as L from 'leaflet';
-import type { BBox } from '../_tile';
+import type { BBox } from '../terrain/_tile';
 import {
   MAP_CATEGORIES, fetchPhotoMapLayer, getMapBboxKey, photoMapStyle, type MapCategory,
 } from './_photoMap';

@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { latLngToMetersOffset, LatLng } from '../_fns';
-import { DemAtlas } from '../_demAtlas';
+import { DemAtlas } from '../terrain/_demAtlas';
 import { SolarUniforms } from '../_solar.js';
-import { SatelliteAtlas } from '../_satelliteAtlas';
+import { SatelliteAtlas } from '../terrain/_satelliteAtlas';
 import { __glsl_chunks_common__ } from '../_glsl';
 
 const WATERWAY_WIDTHS: Record<string, number> = {

@@ -1,6 +1,6 @@
 import type { JourneyGeoNode, PhotoRecord } from '@/photos/types';
 import * as THREE from 'three';
-import { type LatLng, THUMB_ELEVATION_ZOOM } from '../_tile';
+import { type LatLng, THUMB_ELEVATION_ZOOM } from '../terrain/_tile';
 import {
   fetchTileAltitude,
   getPhotoUrl,

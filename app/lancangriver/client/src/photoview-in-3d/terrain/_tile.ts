@@ -10,8 +10,8 @@ import {
   latLngToTileXY,
   fetchTileAltitude,
   latLngToMetersOffset,
-} from './_fns';
-import { __glsl_chunks_common__, __glsl_chunks_cbs__ } from './_glsl';
+} from '../_fns';
+import { __glsl_chunks_common__, __glsl_chunks_cbs__ } from '../_glsl';
 import {
   loadProcessedDem,
   createDemDataTexture,
@@ -20,9 +20,9 @@ import {
 } from './_demDecode';
 import { DemAtlas } from './_demAtlas';
 import { SatelliteAtlas } from './_satelliteAtlas';
-import { BwOSMMaskAtlas } from './_bwOSMMaskAtlas';
-import { SolarUniforms } from './_solar.js';
-import { CloudShadowUniforms } from './_cloud.js';
+import { BwOSMMaskAtlas } from '../_bwOSMMaskAtlas';
+import { SolarUniforms } from '../_solar.js';
+import { CloudShadowUniforms } from '../_cloud.js';
 
 type TileEvents = THREE.Object3DEventMap & {
   terrianReady: {};

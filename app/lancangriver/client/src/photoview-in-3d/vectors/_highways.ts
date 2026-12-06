@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { latLngToMetersOffset, LatLng } from '../_fns';
-import { DemAtlas } from '../_demAtlas';
+import { DemAtlas } from '../terrain/_demAtlas';
 import { __glsl_chunks_common__ } from '../_glsl';
 
 const HIGHWAY_WIDTHS: Record<string, number> = {

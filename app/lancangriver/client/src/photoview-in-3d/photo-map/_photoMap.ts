@@ -1,7 +1,7 @@
 import type { PathOptions } from 'leaflet';
 import { BASE_URL } from '@/calc/constants';
 import type { PhotoRecord } from '@/photos/types';
-import type { BBox } from '../_tile';
+import type { BBox } from '../terrain/_tile';
 
 export const MAP_CATEGORIES = ['natural_water', 'waters', 'highways', 'places'] as const;
 export type MapCategory = (typeof MAP_CATEGORIES)[number];

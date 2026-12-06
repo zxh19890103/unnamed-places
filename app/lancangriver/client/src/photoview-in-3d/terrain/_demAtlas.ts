@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { EARTH_RADIUS } from '@/calc/constants';
-import { LatLng, latLngToTileXY } from './_fns';
+import { LatLng, latLngToTileXY } from '../_fns';
 import type { ProcessedDemResult } from './_demDecode';
 
 export type DemAtlasOptions = {

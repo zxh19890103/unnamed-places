@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DemAtlas } from '../_demAtlas';
+import { DemAtlas } from '../terrain/_demAtlas';
 import { __glsl_chunks_common__ } from '../_glsl';
 
 export interface LabelLodConfig {
