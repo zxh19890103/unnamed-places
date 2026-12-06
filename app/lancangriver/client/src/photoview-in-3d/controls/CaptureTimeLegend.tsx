@@ -1,4 +1,8 @@
-import { MARKER_TIME_COLORS, NIGHT_MARKER_COLOR, UNKNOWN_MARKER_COLOR } from '../_photoMarkerColors';
+import {
+  MARKER_TIME_COLORS,
+  NIGHT_MARKER_COLOR,
+  UNKNOWN_MARKER_COLOR,
+} from '../photos/_photoMarkerColors';
 
 export function CaptureTimeLegend() {
   return (

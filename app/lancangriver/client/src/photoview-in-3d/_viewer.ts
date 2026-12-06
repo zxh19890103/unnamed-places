@@ -7,7 +7,7 @@ import { BASE_URL, EARTH_RADIUS } from '@/calc/constants.js';
 import type { JourneyGeoNode, PhotoRecord } from '@/photos/types';
 import { Sky } from './Sky.js';
 import { buildHighwaysGroup, disposeHighwaysGroup } from './vectors/_highways.js';
-import { PhotosManager } from './_photo.js';
+import { PhotosManager } from './photos/_photo.js';
 import { disposeGridTile, type LatLng, TileGeometry, TileGrid } from './_tile.js';
 import { buildWatersGroup, disposeWatersGroup, updateWatersAnimation } from './vectors/_waters.js';
 import {

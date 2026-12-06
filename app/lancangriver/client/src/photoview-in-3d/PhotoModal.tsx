@@ -12,7 +12,7 @@ import {
 } from '@radix-ui/react-icons';
 import type { PhotoRecord } from '@/photos/types';
 import { BASE_URL } from '@/calc/constants';
-import type { ExifData } from './_photo';
+import type { ExifData } from './photos/_photo';
 import { PhotoFilmstrip } from './PhotoFilmstrip';
 import { PhotoViewport, type PhotoViewportHandle } from './PhotoViewport';
 import { PhotoMapPanel } from './photo-map/PhotoMapPanel';

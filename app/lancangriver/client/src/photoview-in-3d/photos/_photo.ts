@@ -1,13 +1,13 @@
 import type { JourneyGeoNode, PhotoRecord } from '@/photos/types';
 import * as THREE from 'three';
-import { type LatLng, THUMB_ELEVATION_ZOOM } from './_tile';
+import { type LatLng, THUMB_ELEVATION_ZOOM } from '../_tile';
 import {
   fetchTileAltitude,
   getPhotoUrl,
   latLngToMetersOffset,
   latLngToTileUv,
   latLngToTileXY,
-} from './_fns';
+} from '../_fns';
 import { DEG_TO_RAD } from '@/_3dtiles';
 import { BASE_URL } from '@/calc/constants';
 import { photoMarkerColor } from './_photoMarkerColors';
