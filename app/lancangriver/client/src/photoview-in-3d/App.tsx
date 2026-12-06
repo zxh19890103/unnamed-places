@@ -14,10 +14,11 @@ import { PhotoActions } from './controls/PhotoActions';
 import { CaptureTimeLegend } from './controls/CaptureTimeLegend';
 import { usePhotoViewer } from './viewer/usePhotoViewer';
 import { usePhotoJourney } from './usePhotoJourney';
+import { PhotoMarkerPreview } from './photos/PhotoMarkerPreview';
 
 export default function App() {
   const printAbortRef = useRef<AbortController | null>(null);
-  const { mountRef, viewer, currentPhoto, setCurrentPhoto, photoError, setPhotoError, photoState } =
+  const { mountRef, viewer, currentPhoto, setCurrentPhoto, photoError, setPhotoError, photoState, photoMarkerHover } =
     usePhotoViewer(printAbortRef);
   const [controlsMode, setControlsMode] = useState<'orbit' | 'map'>('orbit');
   const [printProgress, setPrintProgress] = useState<string | null>(null);
@@ -124,6 +125,10 @@ export default function App() {
     <div className="relative h-screen w-screen overflow-hidden bg-jade-foundation">
       <div className="contents" inert={printProgress !== null}>
         <div ref={mountRef} className="h-full w-full" aria-label="Photo view in 3D scene" />
+
+        {photoMarkerHover && (
+          <PhotoMarkerPreview key={photoMarkerHover.photo.id} hover={photoMarkerHover} />
+        )}
 
         {photoState.loading && (
           <div

@@ -47,9 +47,12 @@ const CAMERA_TRANSITION_MS = 700;
 
 export type VectorLayerName = 'roads' | 'waterways' | 'naturalWater' | 'places';
 
+export type PhotoMarkerHover = { photo: PhotoRecord; x: number; y: number };
+
 export interface PhotoviewViewerOptions {
   initialChip?: LatLng;
   onTileGridEyesMove?: (camera: THREE.PerspectiveCamera) => void;
+  onPhotoMarkerHover?: (hover: PhotoMarkerHover | null) => void;
   label_roads?: string[];
   labelRoads?: string[];
   label_waterways?: string[];
@@ -411,6 +414,7 @@ export class PhotoviewViewer {
   }
 
   async openGeoNode(geoNode: JourneyGeoNode): Promise<void> {
+    this.clearPhotoHover();
     const chip: LatLng = {
       lat: geoNode.representativeLat,
       lng: geoNode.representativeLng,
@@ -422,6 +426,7 @@ export class PhotoviewViewer {
   }
 
   renderAtLatLng(latlng: LatLng): void {
+    this.clearPhotoHover();
     this.photoSelectionRevision++;
     this.cancelCameraTransition();
     this.photosManager.closeChip();
@@ -435,6 +440,7 @@ export class PhotoviewViewer {
   }
 
   closeGeoNode() {
+    this.clearPhotoHover();
     this.photoSelectionRevision++;
     this.cancelCameraTransition();
     this.photosManager.closeChip();
@@ -442,11 +448,15 @@ export class PhotoviewViewer {
 
   selectPhoto(photo: PhotoRecord, source: 'timeline' | 'marker' | 'photo-map' = 'timeline') {
     const revision = ++this.photoSelectionRevision;
+    const showPhoto = source === 'marker' ||
+      (source === 'timeline' && this.photosManager.photoRequested);
+    const keepShownPhoto = source === 'timeline' && this.photosManager.photoRequested &&
+      this.photosManager.selectedPhoto?.id === photo.id;
     if (source === 'timeline') this.cancelCameraTransition();
-    if (source !== 'marker' || this.photosManager.selectedPhoto?.id !== photo.id) {
+    if (!keepShownPhoto && (source !== 'marker' || this.photosManager.selectedPhoto?.id !== photo.id)) {
       this.photosManager.selectMarker(photo);
     }
-    if (source === 'marker' && this.photosManager.selectedPhoto?.id === photo.id) {
+    if (showPhoto && this.photosManager.selectedPhoto?.id === photo.id) {
       void this.photosManager.showPhoto();
     }
     if (source === 'timeline' && this.photosManager.selectedPhoto?.id === photo.id) {
@@ -500,12 +510,18 @@ export class PhotoviewViewer {
     const plane = this.photosManager.selected?.original;
     if (this.isDisposed || this.printActive || !plane?.visible) return;
     this.photoSelectionRevision++;
-    const distance = this.camera.position.distanceTo(this._currentControls.target);
-    const target = plane.position.clone();
-    const position = target.clone();
-    position.y += distance;
+    const viewport = this.camera.getViewSize(1, new THREE.Vector2());
+    const { width, height } = plane.geometry.parameters;
+    const scaledWidth = width * plane.displayScale;
+    const scaledHeight = height * plane.displayScale;
     // Keep north at screen top without placing Y-up controls exactly at their pole.
-    position.z += distance * 0.00001;
+    const direction = new THREE.Vector3(0, 1, 0.00001).normalize();
+    const distance = Math.max(
+      scaledWidth / viewport.x,
+      scaledHeight * direction.y / viewport.y,
+    ) / PHOTO_VIEWPORT_FRACTION + scaledHeight * direction.z / 2;
+    const target = plane.position.clone();
+    const position = target.clone().addScaledVector(direction, distance);
     this.moveCamera(position, target, false);
   };
 
@@ -592,6 +608,23 @@ export class PhotoviewViewer {
         !this.photoPointer && !this.printActive ? this.photosManager.photoAtPointer(mouse) : null;
       this.photosManager.setHoveredPhoto(photo);
       this.renderer.domElement.style.cursor = photo ? 'pointer' : '';
+      const marker = photo
+        ? this.photosManager.chip?.photos.find((item) => item.rec.id === photo.id)?.marker
+        : null;
+      if (photo && marker) {
+        const rect = this.renderer.domElement.getBoundingClientRect();
+        const projected = marker.getWorldPosition(new THREE.Vector3()).project(this.camera);
+        const scale = marker.getWorldScale(new THREE.Vector3());
+        projected.x += (0.5 - marker.center.x) * scale.x * this.camera.projectionMatrix.elements[0];
+        projected.y += (0.5 - marker.center.y) * scale.y * this.camera.projectionMatrix.elements[5];
+        this.options.onPhotoMarkerHover?.({
+          photo,
+          x: rect.left + (projected.x + 1) * rect.width / 2,
+          y: rect.top + (1 - projected.y) * rect.height / 2,
+        });
+      } else {
+        this.options.onPhotoMarkerHover?.(null);
+      }
     });
   };
 
@@ -601,6 +634,7 @@ export class PhotoviewViewer {
     this.photoHoverFrame = 0;
     this.photosManager.setHoveredPhoto(null);
     this.renderer.domElement.style.cursor = '';
+    this.options.onPhotoMarkerHover?.(null);
   };
 
   setCloudsEnabled(enabled: boolean): void {

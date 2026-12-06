@@ -118,7 +118,9 @@ are not supported.
 ## Original photo viewer
 
 In the 3D photo view, clicking a timeline thumbnail selects its photo-location
-marker without loading the original; clicking a marker selects it and shows its
+marker without loading the original when photos are hidden. When a photo is
+shown or loading, a thumbnail click switches to that photo instead; clicking
+the same photo keeps it shown or loading without restarting. Clicking a marker selects it and shows its
 original photo. The left-side Photo visibility button shows or hides the
 selected marker's photo, and is disabled when no marker is selected. Showing
 the photo renders a horizontal, north-up card centered at its GPS location.
@@ -143,15 +145,15 @@ showing the photo otherwise leave the camera unchanged. Opening a photo location
 starts at the same 45-degree, 3,800-metre view as Reset camera.
 The "Focus photo" toolbar action explicitly moves
 above a displayed card to a north-up, nearly vertical view, preserving the
-current camera-to-target distance, including zoom adjustments made with either
+card's world size and adjusting the camera distance to fit the full card within
+60% of the viewport width and height, regardless of prior zoom adjustments with
 Orbit or Map controls. It is disabled while loading or when no card is visible.
 Without focusing, a ground photo may appear tilted or partly off-screen.
-Before any zoom interaction, the initial map-view distance is preserved.
 After display, the card's world size stays fixed: later zooming changes its
 screen size normally. Both Orbit and Map controls target the card when focused.
 Later terrain updates do not rescale the card or refocus the camera.
-Selecting a timeline thumbnail hides any displayed photo, even when it selects
-the same marker. Clicking another marker replaces the card; clicking the same
+Selecting a different timeline thumbnail replaces the displayed or loading photo
+while preserving the photo visibility mode. Clicking another marker replaces the card; clicking the same
 marker keeps its displayed card without refocusing. Clicking the photo or its border keeps it visible;
 photo-location markers render over terrain, but the displayed card covers them.
 Covered markers do not intercept photo clicks; markers outside the card or
@@ -161,6 +163,10 @@ Markers retain their capture-time center color. Hover adds a mint ring and
 hover. Selection is highlighted immediately, including while its photo loads.
 Hover uses a pointer cursor, follows camera movement, and
 clears during dragging or when leaving the canvas. Covered markers do not hover.
+Hovering a 3D photo-location marker also shows its complete thumbnail in an
+image-only preview with rounded corners, at most 240 by 180 pixels. The preview
+stays inside the viewport and does not intercept clicks. Hover never loads the
+original photo; clicking the marker still does. Touch remains click-only.
 Clicking another visible marker replaces the card. Clicking elsewhere on the 3D canvas,
 including empty sky or a transparent rounded corner, hides the card without
 moving the camera or clearing the marker selection. Dragging and clicking other
