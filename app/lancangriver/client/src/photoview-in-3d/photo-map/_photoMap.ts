@@ -111,14 +111,14 @@ export function placeLabelStyle(feature: GeoJSON.Feature): {
 
 export function photoMapStyle(category: MapCategory, feature?: GeoJSON.Feature): PathOptions {
   if (category === 'natural_water') {
-    return { color: '#397d91', weight: 1, fillColor: '#24586b', fillOpacity: 0.8 };
+    return { color: '#357f96', weight: 1, fillColor: '#add8e6', fillOpacity: 0.85 };
   }
-  if (category === 'waters') return { color: '#63adc0', weight: 2, opacity: 0.85 };
+  if (category === 'waters') return { color: '#297797', weight: 2, opacity: 0.9 };
   const kind = feature ? featureText(feature, 'highway') || featureText(feature, 'feature_type') : '';
-  if (/^(motorway|trunk|primary)/.test(kind)) return { color: '#e8b779', weight: 3 };
-  if (/^(secondary|tertiary)/.test(kind)) return { color: '#cabca0', weight: 2 };
+  if (/^(motorway|trunk|primary)/.test(kind)) return { color: '#565f66', weight: 3 };
+  if (/^(secondary|tertiary)/.test(kind)) return { color: '#747d82', weight: 2 };
   if (/^(path|footway|track|cycleway|steps)/.test(kind)) {
-    return { color: '#98a99c', weight: 1, dashArray: '3 4' };
+    return { color: '#6b7970', weight: 1, dashArray: '3 4' };
   }
-  return { color: '#aeb8af', weight: 1.5, opacity: 0.8 };
+  return { color: '#7a8380', weight: 1.5, opacity: 0.9 };
 }

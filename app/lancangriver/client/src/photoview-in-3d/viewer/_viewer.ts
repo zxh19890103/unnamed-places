@@ -40,7 +40,7 @@ import {
   WATERWAY_WIDTHS_METERS,
 } from '../terrain/osm-mask/_bwOSMMaskAtlas.js';
 
-const CAMERA_ALTITUDE_DEG = 12 * DEG_TO_RAD;
+const CAMERA_ALTITUDE_DEG = 45 * DEG_TO_RAD;
 const CAMERA_DISTANCE = 3800;
 const DEFAULT_INITIAL_CHIP: LatLng = { lat: 23.1831, lng: 113.3268 };
 const PHOTO_VIEWPORT_FRACTION = 0.6;
@@ -119,10 +119,7 @@ export class PhotoviewViewer {
 
     const aspect = mountEl.clientWidth / mountEl.clientHeight;
     this.camera = new THREE.PerspectiveCamera(53.1, aspect, 0.1, 100_000);
-    const initialAltitude = CAMERA_DISTANCE * Math.sin(CAMERA_ALTITUDE_DEG);
-    const initialForward = CAMERA_DISTANCE * Math.cos(CAMERA_ALTITUDE_DEG);
-    this.camera.position.set(0, initialAltitude, initialForward);
-    this.camera.lookAt(0, 0, 0);
+    this.setInitialCameraView();
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -322,6 +319,34 @@ export class PhotoviewViewer {
 
     this._currentControls = targetControls;
     this._currentControls.update(0);
+  }
+
+  private setInitialCameraView() {
+    this.camera.position.set(
+      0,
+      CAMERA_DISTANCE * Math.sin(CAMERA_ALTITUDE_DEG),
+      CAMERA_DISTANCE * Math.cos(CAMERA_ALTITUDE_DEG),
+    );
+    this.camera.lookAt(0, 0, 0);
+  }
+
+  resetCameraView() {
+    if (this.isDisposed || this.printActive) return;
+    for (const controls of [this.orbitControls, this.mapControls]) {
+      const damping = controls.enableDamping;
+      controls.enableDamping = false;
+      try {
+        controls.update(0);
+      } finally {
+        controls.enableDamping = damping;
+      }
+      controls.target.set(0, 0, 0);
+    }
+    this.setInitialCameraView();
+    this._currentControls.update(0);
+    this._tileGrid?.onEyesMove(this.camera);
+    this.options.onTileGridEyesMove?.(this.camera);
+    this.renderScene();
   }
 
   setDaytime(timeStr: string) {

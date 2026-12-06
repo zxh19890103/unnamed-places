@@ -1,16 +1,16 @@
 @reference "../../styles.css";
 
-.photo-location-marker {
-  @apply pointer-events-none;
+.photo-group-marker {
+  @apply relative -left-[4.5px] -top-[4.5px] flex size-[33px] cursor-pointer items-center justify-center rounded-full border-2 border-white bg-[#e79992] p-0 font-bold text-[#492b2b];
+  box-shadow: 0 0 0 2px #142c26;
 }
 
-.photo-location-footprint {
-  @apply block h-full w-full text-[#fff5e6];
+.photo-group-marker:hover {
+  @apply bg-[#efaaa4];
 }
 
-.photo-location-footprint.is-active {
-  @apply text-amber-400;
-  transform: scale(1.2);
+.photo-group-marker:focus-visible {
+  @apply outline-2 outline-offset-2 outline-amber-500;
 }
 
 .photo-camera-marker {
@@ -39,11 +39,11 @@
   filter: drop-shadow(0 2px 2px rgb(0 0 0 / 35%));
 }
 
-.photo-camera-marker:is(:hover, :focus-visible, .is-active, .is-group) .photo-camera-art {
+.photo-camera-marker:is(:hover, :focus-visible, .is-active) .photo-camera-art {
   display: block;
 }
 
-.photo-camera-marker:is(:hover, :focus-visible, .is-active, .is-group) .photo-camera-dot {
+.photo-camera-marker:is(:hover, :focus-visible, .is-active) .photo-camera-dot {
   display: none;
 }
 

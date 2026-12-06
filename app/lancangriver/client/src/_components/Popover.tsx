@@ -39,7 +39,7 @@ export function Popover({ title, content, children, side = 'bottom', align = 'st
             <Tooltip label="Close popup">
               <RadixPopover.Close
                 aria-label="Close popup"
-                className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-jade-border-soft bg-jade-control hover:bg-jade-control-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-jade-river"
+                className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-transparent text-jade-error hover:bg-jade-error/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-jade-error"
               >
                 <Cross1Icon aria-hidden="true" />
               </RadixPopover.Close>

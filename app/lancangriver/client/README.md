@@ -171,6 +171,11 @@ The left-side PhotoView toolbar provides icon buttons for the current location,
 showing or hiding and focusing the displayed photo, original photos, PNG export, the photo map, and
 creating OSM jobs. Hover or focus an available button to see its label.
 
+The bottom toolbar's **Reset camera** restores the startup view over the current
+terrain grid: 3,800 scene meters from its center at a 45-degree elevation angle,
+looking north. It preserves the current location, selected photo, layer visibility,
+and Orbit/Map control mode.
+
 The top-left mini-map follows clicks on the 3D terrain. Terrain picking excludes
 debug helpers; clicks that miss the terrain leave the map and marker unchanged.
 Click coordinates use the same tile-center geographic origin as terrain and photo
@@ -224,23 +229,15 @@ The selected photo stays visible as a camera with a gold outline and one brief
 shutter wink. Hover tilt and the wink respect reduced-motion preferences.
 Native buttons support Enter and Space; their labels include the filename and
 photo index. Individual Camera Buddies are 1.4 times their original size
-(61.6px square); group artwork stays 44px square and dots are unchanged.
+(61.6px square); group count circles are 33px square and dots are unchanged.
 Icon sizes stay fixed when zooming.
-Every photo also keeps a non-interactive hollow location marker at its exact
-coordinates beneath the interactive markers. Collections with fewer than 100
-located photos use an ivory SVG footprint with thick dark edging and no interior
-fill. Leaflet div icons keep the footprints fixed at 20px by 30px while zooming;
-the selected footprint turns gold and grows to 24px by 36px without shifting its
-anchor. At 100 or more located photos, the map uses the previous canvas-rendered
-white rings with dark edging (12px overall, or 14px and gold when selected),
-avoiding a footprint DOM icon per photo. Change the code-level
-`PHOTO_FOOTPRINT_LIMIT` in `src/photoview-in-3d/photo-map/_photoMapMarkers.ts`
-to configure this exclusive cutoff. The legend follows the current marker style.
-Both styles stay fully opaque for contrast against light and dark map tiles. Location markers
-remain drawn when cameras are grouped or spread, do not respond to hover or clicks,
-and are not keyboard focusable.
+Every photo also keeps a non-interactive hollow Leaflet ring at its exact
+coordinates beneath the interactive markers, regardless of collection size.
+Rings are white with dark edging; the selected ring grows and turns gold. They
+remain visible when cameras are grouped or spread, do not respond to hover or
+clicks, and are not keyboard focusable.
 Selectable individual photos use solid coral dots; spread photos use bright
-violet (`#A855F7`) dots and camera-body fills. Both dot styles retain
+amber (`#f59e0b`) dots and camera-body fills. Both dot styles retain
 solid white borders and dark edging (14px overall). Spread photos keep dashed
 coral connector lines to their true locations, identifying their temporary
 displacement without changing the circle size or border style. Hover/focus still
@@ -248,11 +245,11 @@ reveals a Camera Buddy for either selectable dot. The panel includes a short
 legend explaining these three roles.
 
 Nearby photos, including the selected photo, are grouped by connected screen-space neighbors within
-48px, recomputed after zooming or resizing. Each group shows a simple stacked-photo
-icon with an indigo pill-shaped count badge, distinct from an individual Camera
-Buddy's coral circular sequence badge (`x24` means 24 photos, not photo number 24). Clicking it zooms to
-its members, capped at zoom 19 (or the map's lower maximum); when no further
-automatic zoom is available, groups of up to 12 photos fan out for individual
+24px, recomputed after zooming or resizing. Each group shows its photo count
+centered in a rose circle, distinct from an individual Camera Buddy's coral
+sequence badge. Clicking it zooms to its members, capped at zoom 16 (or the map's
+lower maximum); when no further automatic zoom is available, groups of up to
+8 photos fan out for individual
 selection. Larger groups never spread: clicking them zooms in by at least one
 level when possible, even if fitting the bounds would not increase zoom.
 At the zoom limit they remain grouped, and a status message directs users to
@@ -262,7 +259,7 @@ The photo map itself is capped at zoom 19, including manual gestures and
 programmatic zoom. The selected Camera Buddy remains visible alongside its group,
 while the count includes every member, so a two-photo overlap always remains
 accessible. Spread photos keep their offsets when selection changes. An expanded
-group retains its stacked-photo count control at the fan-out origin; clicking
+group retains its circular count control at the fan-out origin; clicking
 it collapses the spread. Keyboard activation preserves focus on the next group
 control or spread photo.
 A group too close to the selected camera is offset with a leader line so both
@@ -285,7 +282,8 @@ restores the full group view; ordinary selection preserves zoom and pans only
 when necessary.
 
 Leaflet renders styled OSM GeoJSON (highways, waterways, water polygons, and
-places), with no raster basemap by default. **Tiles**, beside **Fit all**, toggles
+places) on a white background, with no raster basemap by default. Journey uses
+the same light vector palette. **Tiles**, beside **Fit all**, toggles
 OpenTopoMap raster tiles beneath the overlays without changing zoom,
 position, or selection. These align with the OSM vectors and WGS84 photo locations
 without a GCJ-02 offset. The map shows OpenStreetMap and OpenTopoMap attribution; failed tiles

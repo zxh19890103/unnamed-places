@@ -3,6 +3,7 @@ import {
   GlobeIcon,
   LayersIcon,
   MoveIcon,
+  ResetIcon,
   RowsIcon,
   SewingPinIcon,
   SymbolIcon,
@@ -53,6 +54,17 @@ export function MapControlsBar({ viewer, controlsMode, onControlsModeChange }: P
       aria-label="3D map controls"
       className="fixed bottom-36 left-1/2 z-20 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-1 rounded-2xl border border-white/20 bg-slate-950/95 p-1.5 shadow-2xl backdrop-blur-md sm:bottom-20 xl:bottom-4"
     >
+      <Tooltip label="Reset camera">
+        <button
+          type="button"
+          onClick={() => viewer?.resetCameraView()}
+          disabled={!viewer}
+          aria-label="Reset camera"
+          className="flex size-10 cursor-pointer items-center justify-center rounded-xl text-white transition-colors hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          <ResetIcon className="size-5" aria-hidden="true" />
+        </button>
+      </Tooltip>
       <Tooltip label="Orbit">
         <button
           type="button"
@@ -75,6 +87,7 @@ export function MapControlsBar({ viewer, controlsMode, onControlsModeChange }: P
           <MoveIcon className="size-5" aria-hidden="true" />
         </button>
       </Tooltip>
+      <div aria-hidden="true" className="mx-1 h-6 w-px bg-white/25" />
       <Popover
         title="Layers"
         side="top"

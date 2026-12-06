@@ -4,16 +4,11 @@ import * as L from 'leaflet';
 import type { PhotoRecord } from '@/photos/types';
 import type { BBox } from '../terrain/_tile';
 import { MAP_CATEGORIES, MAP_CATEGORY_LABELS, hasPhotoLocation } from './_photoMap';
-import {
-  createPhotoMapMarkers,
-  MAX_SPREAD_PHOTOS,
-  PHOTO_FOOTPRINT_LIMIT,
-} from './_photoMapMarkers';
+import { createPhotoMapMarkers, MAX_SPREAD_PHOTOS } from './_photoMapMarkers';
 import { usePhotoMapLayers } from './usePhotoMapLayers';
 import { usePhotoMapTiles } from './usePhotoMapTiles';
 import { Tooltip } from '@/_components/Tooltip';
 import { ToggleSwitch } from '@/_components/ToggleSwitch';
-import { IconButton } from '@/_components/Button';
 import { Popover } from '@/_components/Popover';
 import 'leaflet/dist/leaflet.css';
 
@@ -127,16 +122,19 @@ export function PhotoMapPanel({
                   group count to collapse it.
                 </p>
                 <p>
-                  Hollow {locatedPhotos.length < PHOTO_FOOTPRINT_LIMIT ? 'footprints' : 'rings'}:
-                  exact locations (not clickable). Solid dots: selectable photos. Violet fills
+                  Hollow rings: exact locations (not clickable). Solid dots: selectable photos. Amber fills
                   and dashed connector lines: spread photos.
                 </p>
               </>
             }
           >
-            <IconButton size="xs" variant="secondary" aria-label="Photo map guide">
+            <button
+              type="button"
+              aria-label="Photo map guide"
+              className="flex size-7 cursor-pointer items-center justify-center text-white/70 hover:text-white focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
               <InfoCircledIcon aria-hidden="true" />
-            </IconButton>
+            </button>
           </Popover>
         </div>
         <div className="flex items-center gap-3">
@@ -177,7 +175,7 @@ export function PhotoMapPanel({
       <div
         ref={containerRef}
         aria-label="Photo locations"
-        className="relative isolate min-h-40 flex-1 bg-black!"
+        className="relative isolate min-h-40 flex-1 bg-white!"
       />
       <div
         className="max-h-44 shrink-0 space-y-1 overflow-y-auto border-t border-white/10 p-3 text-white/70"

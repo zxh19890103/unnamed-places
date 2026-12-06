@@ -2,12 +2,9 @@ import * as L from 'leaflet';
 import type { PhotoRecord } from '@/photos/types';
 import { photoDisplayTime } from '../photo-utils/_photoTime';
 import { createPhotoCameraIcon, PHOTO_CAMERA_SCALE } from './_photoCameraIcon';
-import { createPhotoFootprintIcon } from './_photoFootprintIcon';
 import './_photoMapMarkers.css';
 
-type PhotoLocationMarker =
-  | { kind: 'footprint'; marker: L.Marker; element: HTMLSpanElement }
-  | { kind: 'circle'; marker: L.CircleMarker; outline: L.CircleMarker };
+type PhotoLocationMarker = { marker: L.CircleMarker; outline: L.CircleMarker };
 
 type PhotoMarker = {
   photo: PhotoRecord;
@@ -19,11 +16,14 @@ type PhotoMarker = {
 };
 
 const GROUP_SPACING = 24;
-const GROUP_CAMERA_CLEARANCE = GROUP_SPACING * PHOTO_CAMERA_SCALE;
+const CAMERA_ART_SIZE = 44;
+const GROUP_MARKER_RADIUS = 16.5;
+const GROUP_CAMERA_CLEARANCE =
+  Math.hypot(CAMERA_ART_SIZE / 2, CAMERA_ART_SIZE * 0.88) * PHOTO_CAMERA_SCALE
+  + GROUP_MARKER_RADIUS + 3;
 const MAX_GROUP_ZOOM = 16;
 const SPREAD_SPACING = 48;
 export const MAX_SPREAD_PHOTOS = 8;
-export const PHOTO_FOOTPRINT_LIMIT = 100;
 
 export function createPhotoMapMarkers(
   map: L.Map,
@@ -41,21 +41,6 @@ export function createPhotoMapMarkers(
   let activeId: string | null = null;
 
   const createLocationMarker = (position: L.LatLng): PhotoLocationMarker => {
-    if (photos.length < PHOTO_FOOTPRINT_LIMIT) {
-      const element = createPhotoFootprintIcon();
-      const marker = L.marker(position, {
-        icon: L.divIcon({
-          html: element,
-          className: 'photo-location-marker',
-          iconSize: [20, 30],
-          iconAnchor: [10, 0],
-        }),
-        interactive: false,
-        keyboard: false,
-        pane: 'photo-map-legs',
-      }).addTo(locations);
-      return { kind: 'footprint', marker, element };
-    }
     const outline = L.circleMarker(position, {
       radius: 4,
       color: '#142c26',
@@ -72,7 +57,7 @@ export function createPhotoMapMarkers(
       interactive: false,
       pane: 'photo-map-legs',
     }).addTo(locations);
-    return { kind: 'circle', marker, outline };
+    return { marker, outline };
   };
 
   const createMarker = (position: L.LatLng, button: HTMLButtonElement) => {
@@ -128,17 +113,12 @@ export function createPhotoMapMarkers(
         button.removeAttribute('aria-description');
       }
       marker.setZIndexOffset(selected ? 2000 : isSpread ? 1000 : 0);
-      if (location.kind === 'footprint') {
-        location.element.classList.toggle('is-active', selected);
-        location.marker.setZIndexOffset(selected ? 1000 : 0);
-      } else {
-        location.marker.setRadius(selected ? 8 : 4).setStyle({
-          color: selected ? '#fbbf24' : '#ffffff',
-        });
-        location.outline.setRadius(selected ? 8 : 4);
-      }
+      location.marker.setRadius(selected ? 8 : 4).setStyle({
+        color: selected ? '#fbbf24' : '#ffffff',
+      });
+      location.outline.setRadius(selected ? 8 : 4);
     }
-    if (activeEntry?.location.kind === 'circle') {
+    if (activeEntry) {
       activeEntry.location.outline.bringToFront();
       activeEntry.location.marker.bringToFront();
     }
@@ -169,7 +149,11 @@ export function createPhotoMapMarkers(
         }).addTo(groups);
       }
     }
-    const button = createPhotoCameraIcon(members.length, true);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'photo-group-marker is-group';
+    button.textContent = String(members.length);
+    button.style.fontSize = `${Math.min(14, 42.75 / button.textContent.length)}px`;
     button.dataset.photoGroup = members[0].photo.id;
     button.setAttribute(
       'aria-label',

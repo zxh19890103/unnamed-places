@@ -5,19 +5,19 @@ import { geometryLabelPosition } from './_photoMapGeometry';
 function labelStyle(category: MapCategory, feature: GeoJSON.Feature) {
   if (category === 'places') {
     const style = placeLabelStyle(feature);
-    return { ...style, color: '#d4e5d6', priority: style.minZoom };
+    return { ...style, color: '#263c34', priority: style.minZoom };
   }
   if (category === 'highways') {
     const kind = featureText(feature, 'highway') || featureText(feature, 'feature_type');
     const minZoom = /^(motorway|trunk|primary)/.test(kind) ? 11
       : /^(secondary|tertiary)/.test(kind) ? 13 : 15;
-    return { fontSize: 11, fontWeight: 400, minZoom, color: '#cfc6ad', priority: 30 + minZoom };
+    return { fontSize: 11, fontWeight: 400, minZoom, color: '#404447', priority: 30 + minZoom };
   }
   const kind = featureText(feature, 'waterway') || featureText(feature, 'water')
     || featureText(feature, 'feature_type');
   const minZoom = /^(river|lake|reservoir)$/.test(kind) ? 10
     : /^(canal|basin)$/.test(kind) ? 12 : 14;
-  return { fontSize: 11, fontWeight: 500, minZoom, color: '#8acbdc', priority: 20 + minZoom };
+  return { fontSize: 11, fontWeight: 500, minZoom, color: '#155d75', priority: 20 + minZoom };
 }
 
 export function createPhotoMapLabels(
@@ -35,7 +35,7 @@ export function createPhotoMapLabels(
     element.textContent = name;
     element.className = 'block w-max -translate-x-1/2 -translate-y-1/2 whitespace-nowrap';
     element.style.cssText = `color:${style.color};font:${style.fontWeight} ${style.fontSize}px sans-serif;`
-      + 'text-shadow:0 0 3px #10231e,1px 0 2px #10231e,-1px 0 2px #10231e,0 1px 2px #10231e,0 -1px 2px #10231e;'
+      + 'text-shadow:0 0 3px #fff,1px 0 2px #fff,-1px 0 2px #fff,0 1px 2px #fff,0 -1px 2px #fff;'
       + 'pointer-events:none;visibility:hidden;';
     const marker = L.marker([position[1], position[0]], {
       icon: L.divIcon({ html: element, className: '', iconSize: [0, 0] }),

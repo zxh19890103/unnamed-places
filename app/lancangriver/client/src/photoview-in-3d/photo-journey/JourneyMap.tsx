@@ -45,7 +45,7 @@ export function JourneyMap({
     ] as const) {
       const element = map.createPane(`photo-map-${pane}`);
       element.style.zIndex = String(zIndex);
-      if (zIndex < 450) element.style.opacity = '0.5';
+      if (zIndex < 450) element.style.opacity = '0.8';
     }
     mapRef.current = map;
     initializedRef.current = false;
@@ -146,7 +146,7 @@ export function JourneyMap({
       <div
         ref={containerRef}
         aria-label="Journey moments in space and time"
-        className="absolute inset-0 isolate bg-stone-900!"
+        className="absolute inset-0 isolate bg-white!"
       />
       <div className="pointer-events-none absolute inset-x-3 top-3 z-[1000] flex items-start justify-between gap-2">
         <span className="rounded bg-stone-900/90 px-2 py-1 text-[10px] text-white/70">
