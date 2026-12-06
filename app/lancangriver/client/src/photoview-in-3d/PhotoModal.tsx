@@ -15,7 +15,7 @@ import { BASE_URL } from '@/calc/constants';
 import type { ExifData } from './_photo';
 import { PhotoFilmstrip } from './PhotoFilmstrip';
 import { PhotoViewport, type PhotoViewportHandle } from './PhotoViewport';
-import { PhotoMapPanel } from './PhotoMapPanel';
+import { PhotoMapPanel } from './photo-map/PhotoMapPanel';
 import { PhotoJourneyPanel } from './photo-journey/PhotoJourneyPanel';
 import { Tooltip } from '@/_components/Tooltip';
 import type { BBox } from './_tile';

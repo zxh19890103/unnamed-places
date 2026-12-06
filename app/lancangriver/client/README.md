@@ -64,6 +64,8 @@ and export. `usePhotoJourney.ts` manages journey and photo selection;
 `usePhotoViewer.ts` owns viewer setup, photo event subscriptions, and cleanup.
 The `controls/` folder contains the map controls, photo actions, and
 capture-time legend; layer visibility state stays with the map controls.
+The photo modal's map panel, layers, markers, and shared map utilities are
+grouped in `photo-map/`.
 
 ## Photo folders
 
@@ -223,7 +225,7 @@ the selected footprint turns gold and grows to 24px by 36px without shifting its
 anchor. At 100 or more located photos, the map uses the previous canvas-rendered
 white rings with dark edging (12px overall, or 14px and gold when selected),
 avoiding a footprint DOM icon per photo. Change the code-level
-`PHOTO_FOOTPRINT_LIMIT` in `src/photoview-in-3d/_photoMapMarkers.ts`
+`PHOTO_FOOTPRINT_LIMIT` in `src/photoview-in-3d/photo-map/_photoMapMarkers.ts`
 to configure this exclusive cutoff. The legend follows the current marker style.
 Both styles stay fully opaque for contrast against light and dark map tiles. Location markers
 remain drawn when cameras are grouped or spread, do not respond to hover or clicks,

@@ -1,6 +1,6 @@
 import * as L from 'leaflet';
 import type { PhotoRecord } from '@/photos/types';
-import { photoDisplayTime } from './_photoTime';
+import { photoDisplayTime } from '../_photoTime';
 import { createPhotoCameraIcon, PHOTO_CAMERA_SCALE } from './_photoCameraIcon';
 import { createPhotoFootprintIcon } from './_photoFootprintIcon';
 import './_photoMapMarkers.css';

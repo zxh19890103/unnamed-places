@@ -1,5 +1,5 @@
 import type { PhotoRecord } from '@/photos/types';
-import { hasPhotoLocation } from '../_photoMap';
+import { hasPhotoLocation } from '../photo-map/_photoMap';
 import { captureTime } from '../_photoDaylight';
 
 export { captureTime } from '../_photoDaylight';

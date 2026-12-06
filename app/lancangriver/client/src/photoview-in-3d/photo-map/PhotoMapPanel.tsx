@@ -2,15 +2,15 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Cross1Icon, InfoCircledIcon } from '@radix-ui/react-icons';
 import * as L from 'leaflet';
 import type { PhotoRecord } from '@/photos/types';
-import type { BBox } from './_tile';
+import type { BBox } from '../_tile';
 import { MAP_CATEGORIES, MAP_CATEGORY_LABELS, hasPhotoLocation } from './_photoMap';
 import {
   createPhotoMapMarkers,
   MAX_SPREAD_PHOTOS,
   PHOTO_FOOTPRINT_LIMIT,
 } from './_photoMapMarkers';
-import { usePhotoMapLayers } from './photo-map/usePhotoMapLayers';
-import { usePhotoMapTiles } from './photo-map/usePhotoMapTiles';
+import { usePhotoMapLayers } from './usePhotoMapLayers';
+import { usePhotoMapTiles } from './usePhotoMapTiles';
 import { Tooltip } from '@/_components/Tooltip';
 import { ToggleSwitch } from '@/_components/ToggleSwitch';
 import { IconButton } from '@/_components/Button';

@@ -3,8 +3,8 @@ import * as L from 'leaflet';
 import type { BBox } from '../_tile';
 import {
   MAP_CATEGORIES, fetchPhotoMapLayer, getMapBboxKey, photoMapStyle, type MapCategory,
-} from '../_photoMap';
-import { createPhotoMapLabels } from '../_photoMapLabels';
+} from './_photoMap';
+import { createPhotoMapLabels } from './_photoMapLabels';
 
 type LayerResult = { data?: GeoJSON.FeatureCollection; error?: string };
 

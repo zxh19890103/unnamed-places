@@ -1,7 +1,7 @@
 import * as L from 'leaflet';
 import type { PhotoRecord } from '@/photos/types';
 import { getPhotoUrl } from '../_fns';
-import { hasPhotoLocation } from '../_photoMap';
+import { hasPhotoLocation } from '../photo-map/_photoMap';
 import {
   formatCaptureClockTime,
   formatCaptureTime,
