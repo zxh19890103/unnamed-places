@@ -57,6 +57,13 @@ npm run build
 npm test
 ```
 
+## PhotoView page organization
+
+`src/photoview-in-3d/App.tsx` coordinates journey selection, the photo modal,
+and export. `usePhotoViewer.ts` owns viewer setup, photo event subscriptions,
+and cleanup. The `controls/` folder contains the map controls, photo actions,
+and capture-time legend; layer visibility state stays with the map controls.
+
 ## Photo folders
 
 Open `/photo-settings`, the portal's **Photo Settings** entry, or **Photo Settings**

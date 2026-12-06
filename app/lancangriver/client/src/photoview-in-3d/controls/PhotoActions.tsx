@@ -1,0 +1,133 @@
+import {
+  DownloadIcon,
+  EnterFullScreenIcon,
+  EyeClosedIcon,
+  EyeOpenIcon,
+  ImageIcon,
+  TargetIcon,
+} from '@radix-ui/react-icons';
+import { IconButton, Tooltip } from '@/_components';
+import type { JourneyBuildResult, PhotoChipSelection } from '@/photos/types';
+import { LoadFlatMap } from '../_map';
+import { OsmJobsCreate } from '../_osm';
+import type { PhotoviewViewer } from '../_viewer';
+
+type Props = {
+  viewer: PhotoviewViewer | null;
+  photoState: { selected: boolean; requested: boolean; visible: boolean };
+  isLocating: boolean;
+  photoCount: number;
+  hasCurrentGeoNode: boolean;
+  isPrinting: boolean;
+  result: JourneyBuildResult | null;
+  onCurrentGeo: () => void;
+  onOpenPhotoModal: () => void;
+  onPrint: () => void;
+  onGeoOpenByKey: (key: string) => void;
+  onPhotoChipSelect: (selection: PhotoChipSelection) => void;
+};
+
+export function PhotoActions({
+  viewer,
+  photoState,
+  isLocating,
+  photoCount,
+  hasCurrentGeoNode,
+  isPrinting,
+  result,
+  onCurrentGeo,
+  onOpenPhotoModal,
+  onPrint,
+  onGeoOpenByKey,
+  onPhotoChipSelect,
+}: Props) {
+  return (
+    <div
+      role="group"
+      aria-label="Photo view actions"
+      className="fixed left-4 top-1/2 z-20 flex -translate-y-1/2 flex-col items-center gap-3"
+    >
+      <Tooltip label={isLocating ? 'Locating...' : 'Current location'} side="right">
+        <span className="inline-flex">
+          <IconButton
+            size="lg"
+            aria-label={isLocating ? 'Locating...' : 'Current location'}
+            disabled={!viewer || isLocating}
+            onClick={onCurrentGeo}
+          >
+            <TargetIcon className="size-5" aria-hidden="true" />
+          </IconButton>
+        </span>
+      </Tooltip>
+      <Tooltip label={photoState.requested ? 'Hide photo' : 'Show photo'} side="right">
+        <span className="inline-flex">
+          <IconButton
+            size="lg"
+            aria-label="Photo visibility"
+            aria-pressed={photoState.requested}
+            disabled={!viewer || !photoState.selected}
+            onClick={() => {
+              if (photoState.requested) viewer?.photosManager.hidePhoto();
+              else void viewer?.photosManager.showPhoto();
+            }}
+          >
+            {photoState.requested
+              ? <EyeOpenIcon className="size-5" aria-hidden="true" />
+              : <EyeClosedIcon className="size-5" aria-hidden="true" />}
+          </IconButton>
+        </span>
+      </Tooltip>
+      <Tooltip label="Focus photo" side="right">
+        <span className="inline-flex">
+          <IconButton
+            size="lg"
+            aria-label="Focus photo"
+            disabled={!viewer || !photoState.visible}
+            onClick={() => viewer?.focusPhoto()}
+          >
+            <EnterFullScreenIcon className="size-5" aria-hidden="true" />
+          </IconButton>
+        </span>
+      </Tooltip>
+      <Tooltip
+        label={
+          photoCount > 0
+            ? `View Original Photo (${photoCount}) — ${hasCurrentGeoNode ? 'Selected chip' : 'All loaded photos'}`
+            : 'View Original Photo — No photos available'
+        }
+        side="right"
+      >
+        <span className="inline-flex">
+          <IconButton
+            size="lg"
+            aria-label="View Original Photo"
+            disabled={photoCount === 0}
+            onClick={onOpenPhotoModal}
+          >
+            <ImageIcon className="size-5" aria-hidden="true" />
+          </IconButton>
+        </span>
+      </Tooltip>
+      <Tooltip label="Export A2 PNG" side="right">
+        <span className="inline-flex">
+          <IconButton
+            size="lg"
+            aria-label="Export A2 PNG"
+            disabled={!viewer || isPrinting}
+            onClick={onPrint}
+          >
+            <DownloadIcon className="size-5" aria-hidden="true" />
+          </IconButton>
+        </span>
+      </Tooltip>
+      {result && (
+        <LoadFlatMap
+          data={result}
+          onChipKeySelect={onGeoOpenByKey}
+          onPhotoChipSelect={onPhotoChipSelect}
+        />
+      )}
+      {viewer && <OsmJobsCreate viewer={viewer} />}
+    </div>
+  );
+}
