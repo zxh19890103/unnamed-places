@@ -18,7 +18,7 @@ import { PhotoMarkerPreview } from './photos/PhotoMarkerPreview';
 
 export default function App() {
   const printAbortRef = useRef<AbortController | null>(null);
-  const { mountRef, viewer, currentPhoto, setCurrentPhoto, photoError, setPhotoError, photoState, photoMarkerHover } =
+  const { mountRef, viewer, currentPhoto, setCurrentPhoto, photoError, setPhotoError, photoState, photoMarkerPreview } =
     usePhotoViewer(printAbortRef);
   const [controlsMode, setControlsMode] = useState<'orbit' | 'map'>('orbit');
   const [printProgress, setPrintProgress] = useState<string | null>(null);
@@ -126,8 +126,16 @@ export default function App() {
       <div className="contents" inert={printProgress !== null}>
         <div ref={mountRef} className="h-full w-full" aria-label="Photo view in 3D scene" />
 
-        {photoMarkerHover && (
-          <PhotoMarkerPreview key={photoMarkerHover.photo.id} hover={photoMarkerHover} />
+        {photoMarkerPreview && (
+          <PhotoMarkerPreview
+            key={photoMarkerPreview.key}
+            preview={photoMarkerPreview}
+            onSelect={(photo) => viewer?.selectPhoto(photo, 'marker')}
+            onDismiss={() => viewer?.dismissMarkerPreview()}
+            onPointerEnter={() => viewer?.enterMarkerPreview()}
+            onPointerLeave={() => viewer?.leaveMarkerPreview()}
+            onPin={() => viewer?.pinMarkerPreview()}
+          />
         )}
 
         {photoState.loading && (

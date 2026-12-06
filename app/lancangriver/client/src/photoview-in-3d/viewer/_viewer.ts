@@ -40,6 +40,7 @@ import {
 } from '../terrain/osm-mask/_bwOSMMaskAtlas.js';
 import { CAMERA_ALTITUDE_RAD, CAMERA_DISTANCE } from './_cameraSettings.js';
 import { CameraTransition } from './_cameraTransition.js';
+import type { PhotoMarkerGroup } from '../photos/_photoMarkerGroups';
 
 const DEFAULT_INITIAL_CHIP: LatLng = { lat: 23.1831, lng: 113.3268 };
 const PHOTO_VIEWPORT_FRACTION = 0.6;
@@ -47,12 +48,18 @@ const CAMERA_TRANSITION_MS = 700;
 
 export type VectorLayerName = 'roads' | 'waterways' | 'naturalWater' | 'places';
 
-export type PhotoMarkerHover = { photo: PhotoRecord; x: number; y: number };
+export type PhotoMarkerPreviewState = {
+  key: string;
+  photos: PhotoRecord[];
+  x: number;
+  y: number;
+  pinned: boolean;
+};
 
 export interface PhotoviewViewerOptions {
   initialChip?: LatLng;
   onTileGridEyesMove?: (camera: THREE.PerspectiveCamera) => void;
-  onPhotoMarkerHover?: (hover: PhotoMarkerHover | null) => void;
+  onPhotoMarkerPreview?: (preview: PhotoMarkerPreviewState | null) => void;
   label_roads?: string[];
   labelRoads?: string[];
   label_waterways?: string[];
@@ -102,6 +109,10 @@ export class PhotoviewViewer {
   private photoPointer: { id: number; x: number; y: number; dragged: boolean } | null = null;
   private photoHoverPointer: { x: number; y: number } | null = null;
   private photoHoverFrame = 0;
+  private photoHoverTimer: number | null = null;
+  private pendingHoverKey: string | null = null;
+  private markerPreview: PhotoMarkerPreviewState | null = null;
+  private markerPreviewEntered = false;
   private photoSelectionRevision = 0;
   private readonly cameraTransition = new CameraTransition();
   private readonly cameraPointers = new Map<number, { x: number; y: number }>();
@@ -179,13 +190,13 @@ export class PhotoviewViewer {
     );
     this.photosManager.addEventListener('update', this.renderScene);
     this.photosManager.addEventListener('update', this.schedulePhotoHover);
-    this.orbitControls.addEventListener('change', this.schedulePhotoHover);
-    this.mapControls.addEventListener('change', this.schedulePhotoHover);
+    this.orbitControls.addEventListener('change', this.onMarkerCameraChange);
+    this.mapControls.addEventListener('change', this.onMarkerCameraChange);
     this.renderer.domElement.addEventListener('pointerdown', this.onPhotoPointerDown);
     this.renderer.domElement.addEventListener('pointermove', this.onPhotoPointerMove);
     this.renderer.domElement.addEventListener('pointerup', this.onPhotoPointerUp);
     this.renderer.domElement.addEventListener('pointercancel', this.onPhotoPointerCancel);
-    this.renderer.domElement.addEventListener('pointerleave', this.clearPhotoHover);
+    this.renderer.domElement.addEventListener('pointerleave', this.onPhotoPointerLeave);
     this.renderer.domElement.addEventListener('wheel', this.onCameraWheel, { passive: true });
 
     this.scene.add(new THREE.AxesHelper(20_000));
@@ -211,7 +222,7 @@ export class PhotoviewViewer {
       this.naturalWaterLabelsGroup?.updateViewport(width, height);
       this.roadLabelsGroup?.updateViewport(width, height);
       this.waterwayLabelsGroup?.updateViewport(width, height);
-      this.schedulePhotoHover();
+      this.onMarkerCameraChange();
     };
     window.addEventListener('resize', this.resizeHandler);
 
@@ -447,6 +458,7 @@ export class PhotoviewViewer {
   }
 
   selectPhoto(photo: PhotoRecord, source: 'timeline' | 'marker' | 'photo-map' = 'timeline') {
+    this.dismissMarkerPreview();
     const revision = ++this.photoSelectionRevision;
     const showPhoto = source === 'marker' ||
       (source === 'timeline' && this.photosManager.photoRequested);
@@ -574,10 +586,16 @@ export class PhotoviewViewer {
       Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) > 5
     ) return;
     const mouse = this.photoPointerNdc(event.clientX, event.clientY);
-    const photo = this.photosManager.photoAtPointer(mouse);
-    if (photo) {
-      this.selectPhoto(photo, 'marker');
+    const group = this.photosManager.photoGroupAtPointer(mouse);
+    if (group?.photos.length === 1) {
+      this.selectPhoto(group.photos[0], 'marker');
+    } else if (group) {
+      cancelAnimationFrame(this.photoHoverFrame);
+      this.photoHoverFrame = 0;
+      this.cancelPhotoHoverTimer();
+      this.publishMarkerPreview(this.markerGroupPreview(group, true));
     } else if (!this.photosManager.photoContainsPointer(mouse)) {
+      this.dismissMarkerPreview();
       this.photosManager.hidePhoto();
     }
   };
@@ -589,6 +607,7 @@ export class PhotoviewViewer {
   };
 
   private onCameraWheel = () => {
+    this.clearPhotoHover();
     this.photoSelectionRevision++;
     this.cancelCameraTransition();
   };
@@ -599,42 +618,120 @@ export class PhotoviewViewer {
   }
 
   private schedulePhotoHover = () => {
-    if (this.isDisposed || this.photoHoverFrame || !this.photoHoverPointer) return;
+    if (this.isDisposed || this.markerPreview?.pinned || this.markerPreviewEntered || this.photoHoverFrame || !this.photoHoverPointer) return;
     this.photoHoverFrame = requestAnimationFrame(() => {
       this.photoHoverFrame = 0;
+      if (this.isDisposed || this.printActive || this.markerPreview?.pinned || this.markerPreviewEntered) return;
       const pointer = this.photoHoverPointer;
       const mouse = pointer ? this.photoPointerNdc(pointer.x, pointer.y) : null;
-      const photo = mouse && Math.abs(mouse.x) <= 1 && Math.abs(mouse.y) <= 1 &&
-        !this.photoPointer && !this.printActive ? this.photosManager.photoAtPointer(mouse) : null;
-      this.photosManager.setHoveredPhoto(photo);
-      this.renderer.domElement.style.cursor = photo ? 'pointer' : '';
-      const marker = photo
-        ? this.photosManager.chip?.photos.find((item) => item.rec.id === photo.id)?.marker
-        : null;
-      if (photo && marker) {
-        const rect = this.renderer.domElement.getBoundingClientRect();
-        const projected = marker.getWorldPosition(new THREE.Vector3()).project(this.camera);
-        const scale = marker.getWorldScale(new THREE.Vector3());
-        projected.x += (0.5 - marker.center.x) * scale.x * this.camera.projectionMatrix.elements[0];
-        projected.y += (0.5 - marker.center.y) * scale.y * this.camera.projectionMatrix.elements[5];
-        this.options.onPhotoMarkerHover?.({
-          photo,
-          x: rect.left + (projected.x + 1) * rect.width / 2,
-          y: rect.top + (1 - projected.y) * rect.height / 2,
-        });
+      const group = mouse && Math.abs(mouse.x) <= 1 && Math.abs(mouse.y) <= 1 &&
+        !this.photoPointer && !this.printActive ? this.photosManager.photoGroupAtPointer(mouse) : null;
+      this.photosManager.setHoveredPhotos(group?.photos ?? []);
+      this.renderer.domElement.style.cursor = group ? 'pointer' : '';
+      if (group && this.markerPreview?.key === group.key) {
+        this.cancelPhotoHoverTimer();
+        this.publishMarkerPreview(this.markerGroupPreview(group, false));
       } else {
-        this.options.onPhotoMarkerHover?.(null);
+        this.queueMarkerPreview(group);
       }
     });
   };
 
   private clearPhotoHover = () => {
+    this.markerPreviewEntered = false;
     this.photoHoverPointer = null;
     cancelAnimationFrame(this.photoHoverFrame);
     this.photoHoverFrame = 0;
-    this.photosManager.setHoveredPhoto(null);
+    this.cancelPhotoHoverTimer();
+    this.photosManager.setHoveredPhotos([]);
     this.renderer.domElement.style.cursor = '';
-    this.options.onPhotoMarkerHover?.(null);
+    this.publishMarkerPreview(null);
+  };
+
+  private markerGroupPreview(group: PhotoMarkerGroup, pinned: boolean): PhotoMarkerPreviewState {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    return {
+      key: group.key,
+      photos: group.photos,
+      x: rect.left + (group.x + 1) * rect.width / 2,
+      y: rect.top + (1 - group.y) * rect.height / 2,
+      pinned,
+    };
+  }
+
+  private publishMarkerPreview(preview: PhotoMarkerPreviewState | null) {
+    const previous = this.markerPreview;
+    if (
+      previous?.key === preview?.key && previous?.x === preview?.x &&
+      previous?.y === preview?.y && previous?.pinned === preview?.pinned
+    ) return;
+    this.markerPreview = preview;
+    this.options.onPhotoMarkerPreview?.(preview);
+  }
+
+  private cancelPhotoHoverTimer() {
+    if (this.photoHoverTimer !== null) window.clearTimeout(this.photoHoverTimer);
+    this.photoHoverTimer = null;
+    this.pendingHoverKey = null;
+  }
+
+  private queueMarkerPreview(group: PhotoMarkerGroup | null) {
+    if (!group && !this.markerPreview) {
+      this.cancelPhotoHoverTimer();
+      return;
+    }
+    if (this.photoHoverTimer !== null && this.pendingHoverKey === (group?.key ?? null)) return;
+    this.cancelPhotoHoverTimer();
+    this.pendingHoverKey = group?.key ?? null;
+    this.photoHoverTimer = window.setTimeout(() => {
+      this.photoHoverTimer = null;
+      this.pendingHoverKey = null;
+      if (this.isDisposed || this.printActive || this.markerPreview?.pinned || this.markerPreviewEntered) return;
+      this.publishMarkerPreview(group ? this.markerGroupPreview(group, false) : null);
+    }, group ? 150 : 300);
+  }
+
+  private onPhotoPointerLeave = () => {
+    this.photoHoverPointer = null;
+    cancelAnimationFrame(this.photoHoverFrame);
+    this.photoHoverFrame = 0;
+    if (this.markerPreview?.pinned || this.markerPreviewEntered) return;
+    this.photosManager.setHoveredPhotos([]);
+    this.renderer.domElement.style.cursor = '';
+    this.queueMarkerPreview(null);
+  };
+
+  private onMarkerCameraChange = () => {
+    this.cancelPhotoHoverTimer();
+    if (this.markerPreview && this.markerPreview.photos.length > 1) this.dismissMarkerPreview();
+    this.schedulePhotoHover();
+  };
+
+  enterMarkerPreview = () => {
+    this.markerPreviewEntered = true;
+    this.cancelPhotoHoverTimer();
+    cancelAnimationFrame(this.photoHoverFrame);
+    this.photoHoverFrame = 0;
+  };
+
+  pinMarkerPreview = () => {
+    if (!this.markerPreview) return;
+    this.cancelPhotoHoverTimer();
+    cancelAnimationFrame(this.photoHoverFrame);
+    this.photoHoverFrame = 0;
+    this.publishMarkerPreview({ ...this.markerPreview, pinned: true });
+  };
+
+  leaveMarkerPreview = () => {
+    this.markerPreviewEntered = false;
+    if (!this.markerPreview?.pinned) this.queueMarkerPreview(null);
+  };
+
+  dismissMarkerPreview = () => {
+    this.markerPreviewEntered = false;
+    this.cancelPhotoHoverTimer();
+    this.publishMarkerPreview(null);
+    this.photosManager.setHoveredPhotos([]);
   };
 
   setCloudsEnabled(enabled: boolean): void {
@@ -1093,7 +1190,7 @@ export class PhotoviewViewer {
     this.renderer.domElement.removeEventListener('pointermove', this.onPhotoPointerMove);
     this.renderer.domElement.removeEventListener('pointerup', this.onPhotoPointerUp);
     this.renderer.domElement.removeEventListener('pointercancel', this.onPhotoPointerCancel);
-    this.renderer.domElement.removeEventListener('pointerleave', this.clearPhotoHover);
+    this.renderer.domElement.removeEventListener('pointerleave', this.onPhotoPointerLeave);
     this.renderer.domElement.removeEventListener('wheel', this.onCameraWheel);
     this.photosManager.closeChip();
     this.photosManager.removeEventListener('update', this.renderScene);
@@ -1103,8 +1200,8 @@ export class PhotoviewViewer {
     this.mapControls.dispose();
     this.orbitControls.removeEventListener('change', this.onControlsChange);
     this.mapControls.removeEventListener('change', this.onControlsChange);
-    this.orbitControls.removeEventListener('change', this.schedulePhotoHover);
-    this.mapControls.removeEventListener('change', this.schedulePhotoHover);
+    this.orbitControls.removeEventListener('change', this.onMarkerCameraChange);
+    this.mapControls.removeEventListener('change', this.onMarkerCameraChange);
 
     if (this._tileGrid) {
       disposeGridTile(this._tileGrid);

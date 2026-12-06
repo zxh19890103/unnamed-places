@@ -167,6 +167,17 @@ Hovering a 3D photo-location marker also shows its complete thumbnail in an
 image-only preview with rounded corners, at most 240 by 180 pixels. The preview
 stays inside the viewport and does not intercept clicks. Hover never loads the
 original photo; clicking the marker still does. Touch remains click-only.
+Overlapping 3D markers form screen-space groups using their normal size, so hover
+and selection enlargement cannot change which photos belong together. Hover
+previews appear after 150 ms and have a 300 ms dismissal grace period. A group
+preview lists all thumbnails and capture times in capture-time/photo-ID order.
+The grouped hover preview is interactive and stays open while the pointer is
+over the marker group or the preview, so thumbnails can be chosen directly.
+A transparent hover bridge keeps it open while crossing the gap to the preview.
+Clicking a group pins a scrollable chooser instead of loading an arbitrary
+photo; selecting a thumbnail loads its original. Outside click, Escape, closing
+the chooser, camera movement, or changing location dismisses it. Touch can open
+the chooser by tapping a group.
 Clicking another visible marker replaces the card. Clicking elsewhere on the 3D canvas,
 including empty sky or a transparent rounded corner, hides the card without
 moving the camera or clearing the marker selection. Dragging and clicking other

@@ -10,11 +10,10 @@ import {
 } from '../_fns';
 import { BASE_URL } from '@/calc/constants';
 import { photoMarkerColor } from './_photoMarkerColors';
+import { buildPhotoMarkerGroups, MARKER_WIDTH, MARKER_HEIGHT, type PhotoMarkerGroup } from './_photoMarkerGroups';
 
 const MARKER_LIFT = 8;
 const MARKER_RENDER_ORDER = 99999;
-const MARKER_WIDTH = 0.045;
-const MARKER_HEIGHT = 0.0675;
 type MarkerState = 'normal' | 'hover' | 'selected';
 const MARKER_STATE_STYLES: Record<MarkerState, { scale: number; accent: string }> = {
   normal: { scale: 1, accent: '#f6f5e9' },
@@ -317,10 +316,10 @@ class ChipView {
     return material;
   }
 
-  updateMarkerStates(hoveredId: string | null, selectedId: string | null): void {
+  updateMarkerStates(hoveredIds: ReadonlySet<string>, selectedId: string | null): void {
     for (const photo of this.photos) {
       const state: MarkerState = photo.rec.id === selectedId ? 'selected' :
-        photo.rec.id === hoveredId ? 'hover' : 'normal';
+        hoveredIds.has(photo.rec.id) ? 'hover' : 'normal';
       const material = this.getMarkerMaterial(photo.markerColor, state);
       if (photo.marker.material === material) continue;
       photo.marker.material = material;
@@ -375,7 +374,10 @@ export class PhotosManager extends THREE.EventDispatcher<PhotosManagerEventMap> 
   private selectionRevision = 0;
   photoRequested = false;
   private selectedPhotoDisplayed = false;
-  private hoveredPhotoId: string | null = null;
+  private hoveredPhotoIds = new Set<string>();
+  private markerGroups: PhotoMarkerGroup[] = [];
+  private markerGroupCamera = new THREE.Matrix4();
+  private markerGroupChip: ChipView | null = null;
   private incoming: { plane: PhotoPlane; from: number; startedAt: number } | null = null;
   private outgoing: { plane: PhotoPlane; from: number; startedAt: number } | null = null;
 
@@ -481,29 +483,37 @@ export class PhotosManager extends THREE.EventDispatcher<PhotosManagerEventMap> 
     if (plane.visible !== wasVisible) this.dispatchEvent({ type: 'update' });
   }
 
-  photoAtPointer(mouse: THREE.Vector2): PhotoRecord | null {
+  photoGroupAtPointer(mouse: THREE.Vector2): PhotoMarkerGroup | null {
     const photos = this.chip?.photos;
     if (!photos?.length) return null;
     this.camera.updateWorldMatrix(true, false);
     this.scene.updateMatrixWorld(true);
     const raycaster = new THREE.Raycaster();
     raycaster.setFromCamera(mouse, this.camera);
-    const hit = raycaster.intersectObjects(photos.map((photo) => photo.marker), false)[0];
-    if (!hit) return null;
     if (this.photoIntersection(raycaster)) return null;
-    return photos.find((photo) => photo.marker === hit.object)?.rec ?? null;
+    const cameraMatrix = new THREE.Matrix4().multiplyMatrices(
+      this.camera.projectionMatrix, this.camera.matrixWorldInverse,
+    );
+    if (this.markerGroupChip !== this.chip || !cameraMatrix.equals(this.markerGroupCamera)) {
+      this.markerGroups = buildPhotoMarkerGroups(photos, this.camera);
+      this.markerGroupCamera.copy(cameraMatrix);
+      this.markerGroupChip = this.chip;
+    }
+    return this.markerGroups.find((group) => group.bounds.some((box) =>
+      mouse.x >= box.left && mouse.x <= box.right && mouse.y >= box.bottom && mouse.y <= box.top,
+    )) ?? null;
   }
 
-  setHoveredPhoto(photo: PhotoRecord | null): void {
-    const id = photo?.id ?? null;
-    if (this.hoveredPhotoId === id) return;
-    this.hoveredPhotoId = id;
+  setHoveredPhotos(photos: readonly PhotoRecord[]): void {
+    const ids = new Set(photos.map((photo) => photo.id));
+    if (ids.size === this.hoveredPhotoIds.size && [...ids].every((id) => this.hoveredPhotoIds.has(id))) return;
+    this.hoveredPhotoIds = ids;
     this.updateMarkerStates();
   }
 
   private updateMarkerStates(): void {
     this.chip?.updateMarkerStates(
-      this.hoveredPhotoId,
+      this.hoveredPhotoIds,
       this.selectedPhoto?.id ?? null,
     );
     this.dispatchEvent({ type: 'update' });
@@ -607,7 +617,9 @@ export class PhotosManager extends THREE.EventDispatcher<PhotosManagerEventMap> 
   }
 
   closeChip(): void {
-    this.hoveredPhotoId = null;
+    this.hoveredPhotoIds.clear();
+    this.markerGroupChip = null;
+    this.markerGroups = [];
     this.hidePhoto(false);
     this.finishAnimations();
     this.selectedPhoto = null;

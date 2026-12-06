@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { PhotoRecord } from '@/photos/types';
-import { PhotoviewViewer, type PhotoMarkerHover } from './_viewer';
+import { PhotoviewViewer, type PhotoMarkerPreviewState } from './_viewer';
 
 export function usePhotoViewer(printAbortRef: RefObject<AbortController | null>) {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const [viewer, setViewer] = useState<PhotoviewViewer | null>(null);
   const [currentPhoto, setCurrentPhoto] = useState<PhotoRecord | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
-  const [photoMarkerHover, setPhotoMarkerHover] = useState<PhotoMarkerHover | null>(null);
+  const [photoMarkerPreview, setPhotoMarkerPreview] = useState<PhotoMarkerPreviewState | null>(null);
   const [photoState, setPhotoState] = useState({
     selected: false,
     requested: false,
@@ -20,13 +20,7 @@ export function usePhotoViewer(printAbortRef: RefObject<AbortController | null>)
     if (!mountEl) return;
 
     const instance = new PhotoviewViewer(mountEl, {
-      onPhotoMarkerHover: (hover) => {
-        setPhotoMarkerHover((previous) =>
-          previous?.photo.id === hover?.photo.id && previous?.x === hover?.x && previous?.y === hover?.y
-            ? previous
-            : hover,
-        );
-      },
+      onPhotoMarkerPreview: setPhotoMarkerPreview,
     });
     setViewer(instance);
 
@@ -66,6 +60,6 @@ export function usePhotoViewer(printAbortRef: RefObject<AbortController | null>)
 
   return {
     mountRef, viewer, currentPhoto, setCurrentPhoto, photoError, setPhotoError, photoState,
-    photoMarkerHover,
+    photoMarkerPreview,
   };
 }
