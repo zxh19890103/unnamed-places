@@ -5,40 +5,40 @@ import { MapControls } from 'three/examples/jsm/controls/MapControls.js';
 import { DEG_TO_RAD } from '@/_3dtiles';
 import { BASE_URL, EARTH_RADIUS } from '@/calc/constants.js';
 import type { JourneyGeoNode, PhotoRecord } from '@/photos/types';
-import { Sky } from './Sky.js';
-import { buildHighwaysGroup, disposeHighwaysGroup } from './vectors/_highways.js';
-import { PhotosManager } from './photos/_photo.js';
-import { disposeGridTile, type LatLng, TileGeometry, TileGrid } from './_tile.js';
-import { buildWatersGroup, disposeWatersGroup, updateWatersAnimation } from './vectors/_waters.js';
+import { Sky } from '../Sky.js';
+import { buildHighwaysGroup, disposeHighwaysGroup } from '../vectors/_highways.js';
+import { PhotosManager } from '../photos/_photo.js';
+import { disposeGridTile, type LatLng, TileGeometry, TileGrid } from '../_tile.js';
+import { buildWatersGroup, disposeWatersGroup, updateWatersAnimation } from '../vectors/_waters.js';
 import {
   buildNaturalWatersGroup,
   disposeNaturalWatersGroup,
   updateNaturalWatersAnimation,
-} from './vectors/_naturalWaters.js';
-import { buildPlacesGroup, disposePlacesGroup, type PlacesGroup } from './vectors/_places.js';
+} from '../vectors/_naturalWaters.js';
+import { buildPlacesGroup, disposePlacesGroup, type PlacesGroup } from '../vectors/_places.js';
 import {
   buildNaturalWaterLabelsGroup,
   disposeNaturalWaterLabelsGroup,
   type NaturalWaterLabelsGroup,
-} from './vectors/_naturalWaterLabels.js';
+} from '../vectors/_naturalWaterLabels.js';
 import {
   buildRoadLabelsGroup,
   disposeRoadLabelsGroup,
   type RoadLabelsGroup,
-} from './vectors/_roadLabels.js';
+} from '../vectors/_roadLabels.js';
 import {
   buildWaterwayLabelsGroup,
   disposeWaterwayLabelsGroup,
   type WaterwayLabelsGroup,
-} from './vectors/_waterwayLabels.js';
-import { CloudSystem, CloudShadowUniforms, type CloudSystemOptions } from './_cloud.js';
-import { DEFAULT_DAYTIME, setSolarDaytime, SolarUniforms } from './_solar.js';
+} from '../vectors/_waterwayLabels.js';
+import { CloudSystem, CloudShadowUniforms, type CloudSystemOptions } from '../_cloud.js';
+import { DEFAULT_DAYTIME, setSolarDaytime, SolarUniforms } from '../_solar.js';
 import {
   DEFAULT_HIGHWAY_WIDTH_SCALE,
   DEFAULT_WATERWAY_WIDTH_SCALE,
   HIGHWAY_WIDTHS_METERS,
   WATERWAY_WIDTHS_METERS,
-} from './_bwOSMMaskAtlas.js';
+} from '../_bwOSMMaskAtlas.js';
 
 const CAMERA_ALTITUDE_DEG = 12 * DEG_TO_RAD;
 const CAMERA_DISTANCE = 3800;

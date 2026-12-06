@@ -8,7 +8,7 @@ import {
   SymbolIcon,
 } from '@radix-ui/react-icons';
 import { Popover, ToggleSwitch, Tooltip } from '@/_components';
-import type { PhotoviewViewer, VectorLayerName } from '../_viewer';
+import type { PhotoviewViewer, VectorLayerName } from '../viewer/_viewer';
 
 type Props = {
   viewer: PhotoviewViewer | null;

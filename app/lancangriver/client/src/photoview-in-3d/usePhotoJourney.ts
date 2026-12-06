@@ -7,7 +7,7 @@ import type {
   PhotoChipSelection,
   PhotoRecord,
 } from '@/photos/types';
-import type { PhotoviewViewer } from './_viewer';
+import type { PhotoviewViewer } from './viewer/_viewer';
 
 type Options = {
   viewer: PhotoviewViewer | null;

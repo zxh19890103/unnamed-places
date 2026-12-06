@@ -12,7 +12,7 @@ import type { BBox } from './_tile';
 import { MapControlsBar } from './controls/MapControlsBar';
 import { PhotoActions } from './controls/PhotoActions';
 import { CaptureTimeLegend } from './controls/CaptureTimeLegend';
-import { usePhotoViewer } from './usePhotoViewer';
+import { usePhotoViewer } from './viewer/usePhotoViewer';
 import { usePhotoJourney } from './usePhotoJourney';
 
 export default function App() {

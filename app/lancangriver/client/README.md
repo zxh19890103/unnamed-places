@@ -60,8 +60,9 @@ npm test
 ## PhotoView page organization
 
 `src/photoview-in-3d/App.tsx` composes the page and coordinates the photo modal
-and export. `usePhotoJourney.ts` manages journey and photo selection;
-`usePhotoViewer.ts` owns viewer setup, photo event subscriptions, and cleanup.
+and export. `usePhotoJourney.ts` manages journey and photo selection.
+The `viewer/` folder contains the 3D viewer and the `usePhotoViewer.ts` hook,
+which owns viewer setup, photo event subscriptions, and cleanup.
 The `controls/` folder contains the map controls, photo actions, and
 capture-time legend; layer visibility state stays with the map controls.
 The photo modal's map panel, layers, markers, and shared map utilities are

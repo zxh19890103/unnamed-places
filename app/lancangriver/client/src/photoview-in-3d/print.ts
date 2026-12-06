@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { PhotoviewViewer } from './_viewer';
+import type { PhotoviewViewer } from './viewer/_viewer';
 
 const PRINT_WIDTH = 7016;
 const PRINT_HEIGHT = 4961;

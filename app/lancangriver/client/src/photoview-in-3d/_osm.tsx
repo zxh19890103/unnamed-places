@@ -3,7 +3,7 @@ import { CardStackPlusIcon } from '@radix-ui/react-icons';
 import { ChildWindow } from '@/_components/Window';
 import { IconButton } from '@/_components/Button';
 import { Tooltip } from '@/_components/Tooltip';
-import type { PhotoviewViewer } from './_viewer';
+import type { PhotoviewViewer } from './viewer/_viewer';
 
 type Props = {
   viewer?: PhotoviewViewer | null;

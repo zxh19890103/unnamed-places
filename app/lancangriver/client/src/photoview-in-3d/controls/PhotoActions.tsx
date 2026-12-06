@@ -10,7 +10,7 @@ import { IconButton, Tooltip } from '@/_components';
 import type { JourneyBuildResult, PhotoChipSelection } from '@/photos/types';
 import { LoadFlatMap } from '../_map';
 import { OsmJobsCreate } from '../_osm';
-import type { PhotoviewViewer } from '../_viewer';
+import type { PhotoviewViewer } from '../viewer/_viewer';
 
 type Props = {
   viewer: PhotoviewViewer | null;
