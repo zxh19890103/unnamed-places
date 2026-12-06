@@ -110,7 +110,6 @@ export class PhotoviewViewer {
   private photoHoverPointer: { x: number; y: number } | null = null;
   private photoHoverFrame = 0;
   private photoHoverTimer: number | null = null;
-  private pendingHoverKey: string | null = null;
   private markerPreview: PhotoMarkerPreviewState | null = null;
   private markerPreviewEntered = false;
   private photoSelectionRevision = 0;
@@ -538,7 +537,13 @@ export class PhotoviewViewer {
   };
 
   private onPhotoPointerDown = (event: PointerEvent) => {
-    this.clearPhotoHover();
+    if (event.button === 0 && this.isPreviewMarkerPointer(event)) {
+      cancelAnimationFrame(this.photoHoverFrame);
+      this.photoHoverFrame = 0;
+      this.cancelPhotoHoverTimer();
+    } else {
+      this.clearPhotoHover();
+    }
     this.cameraPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (this.printActive || !event.isPrimary || event.button !== 0) {
       this.photoPointer = null;
@@ -564,7 +569,7 @@ export class PhotoviewViewer {
       pointer.dragged = true;
     }
     if (event.buttons !== 0) {
-      this.clearPhotoHover();
+      if (!pointer || pointer.dragged) this.clearPhotoHover();
       return;
     }
     if (!event.isPrimary || event.pointerType === 'touch') return;
@@ -589,11 +594,14 @@ export class PhotoviewViewer {
     const group = this.photosManager.photoGroupAtPointer(mouse);
     if (group?.photos.length === 1) {
       this.selectPhoto(group.photos[0], 'marker');
+      this.publishMarkerPreview(this.markerGroupPreview(group, false));
     } else if (group) {
       cancelAnimationFrame(this.photoHoverFrame);
       this.photoHoverFrame = 0;
-      this.cancelPhotoHoverTimer();
-      this.publishMarkerPreview(this.markerGroupPreview(group, true));
+      if (event.pointerType === 'touch') {
+        this.cancelPhotoHoverTimer();
+        this.publishMarkerPreview(this.markerGroupPreview(group, true));
+      }
     } else if (!this.photosManager.photoContainsPointer(mouse)) {
       this.dismissMarkerPreview();
       this.photosManager.hidePhoto();
@@ -672,23 +680,24 @@ export class PhotoviewViewer {
   private cancelPhotoHoverTimer() {
     if (this.photoHoverTimer !== null) window.clearTimeout(this.photoHoverTimer);
     this.photoHoverTimer = null;
-    this.pendingHoverKey = null;
   }
 
   private queueMarkerPreview(group: PhotoMarkerGroup | null) {
-    if (!group && !this.markerPreview) {
+    if (group) {
+      this.cancelPhotoHoverTimer();
+      this.publishMarkerPreview(this.markerGroupPreview(group, false));
+      return;
+    }
+    if (!this.markerPreview) {
       this.cancelPhotoHoverTimer();
       return;
     }
-    if (this.photoHoverTimer !== null && this.pendingHoverKey === (group?.key ?? null)) return;
-    this.cancelPhotoHoverTimer();
-    this.pendingHoverKey = group?.key ?? null;
+    if (this.photoHoverTimer !== null) return;
     this.photoHoverTimer = window.setTimeout(() => {
       this.photoHoverTimer = null;
-      this.pendingHoverKey = null;
       if (this.isDisposed || this.printActive || this.markerPreview?.pinned || this.markerPreviewEntered) return;
-      this.publishMarkerPreview(group ? this.markerGroupPreview(group, false) : null);
-    }, group ? 150 : 300);
+      this.publishMarkerPreview(null);
+    }, 300);
   }
 
   private onPhotoPointerLeave = () => {
@@ -714,20 +723,20 @@ export class PhotoviewViewer {
     this.photoHoverFrame = 0;
   };
 
-  pinMarkerPreview = () => {
-    if (!this.markerPreview) return;
-    this.cancelPhotoHoverTimer();
-    cancelAnimationFrame(this.photoHoverFrame);
-    this.photoHoverFrame = 0;
-    this.publishMarkerPreview({ ...this.markerPreview, pinned: true });
-  };
-
   leaveMarkerPreview = () => {
     this.markerPreviewEntered = false;
     if (!this.markerPreview?.pinned) this.queueMarkerPreview(null);
   };
 
-  dismissMarkerPreview = () => {
+  private isPreviewMarkerPointer(event: PointerEvent): boolean {
+    const preview = this.markerPreview;
+    return event.isPrimary && event.pointerType !== 'touch' &&
+      event.target === this.renderer.domElement && !!preview && preview.photos.length > 1 &&
+      this.photosManager.photoGroupAtPointer(this.photoPointerNdc(event.clientX, event.clientY))?.key === preview.key;
+  }
+
+  dismissMarkerPreview = (event?: PointerEvent) => {
+    if (event && this.isPreviewMarkerPointer(event)) return;
     this.markerPreviewEntered = false;
     this.cancelPhotoHoverTimer();
     this.publishMarkerPreview(null);

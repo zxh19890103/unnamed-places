@@ -169,15 +169,25 @@ stays inside the viewport and does not intercept clicks. Hover never loads the
 original photo; clicking the marker still does. Touch remains click-only.
 Overlapping 3D markers form screen-space groups using their normal size, so hover
 and selection enlargement cannot change which photos belong together. Hover
-previews appear after 150 ms and have a 300 ms dismissal grace period. A group
-preview lists all thumbnails and capture times in capture-time/photo-ID order.
+previews appear immediately and have a 300 ms dismissal grace period. A group
+preview shows a thumbnail grid in capture-time/photo-ID order, with up to four
+columns based on the photo count and viewport width. Its width fits 100 px cells
+and their gaps; narrow screens reduce the column count and, if needed, cell size.
+Each rounded, square thumbnail uses `object-fit: cover`, with its filename and
+capture date/time overlaid at the bottom in white on 76%-opaque black. Long text is truncated, with the full
+filename and date/time available on hover and in the button's accessible label.
+The grid scrolls within the popup's 320 px maximum height.
+Single and grouped previews show a loading indicator while each thumbnail loads,
+then fade it in over 200 ms. Reduced motion disables the fade and spinner animation.
+Failed thumbnails display an explicit error instead of leaving a loading indicator.
 The grouped hover preview is interactive and stays open while the pointer is
 over the marker group or the preview, so thumbnails can be chosen directly.
 A transparent hover bridge keeps it open while crossing the gap to the preview.
-Clicking a group pins a scrollable chooser instead of loading an arbitrary
-photo; selecting a thumbnail loads its original. Outside click, Escape, closing
-the chooser, camera movement, or changing location dismisses it. Touch can open
-the chooser by tapping a group.
+Mouse clicks on a marker group or its hover bridge do not open or pin a chooser
+and leave any existing hover preview unchanged. Selecting a thumbnail loads its
+original. Touch taps on a group remain an exception and open a pinned chooser.
+Outside click, Escape, closing the touch chooser, camera movement, or changing
+location dismisses it.
 Clicking another visible marker replaces the card. Clicking elsewhere on the 3D canvas,
 including empty sky or a transparent rounded corner, hides the card without
 moving the camera or clearing the marker selection. Dragging and clicking other

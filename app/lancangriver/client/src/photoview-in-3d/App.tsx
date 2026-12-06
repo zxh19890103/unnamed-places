@@ -131,10 +131,9 @@ export default function App() {
             key={photoMarkerPreview.key}
             preview={photoMarkerPreview}
             onSelect={(photo) => viewer?.selectPhoto(photo, 'marker')}
-            onDismiss={() => viewer?.dismissMarkerPreview()}
+            onDismiss={(event) => viewer?.dismissMarkerPreview(event)}
             onPointerEnter={() => viewer?.enterMarkerPreview()}
             onPointerLeave={() => viewer?.leaveMarkerPreview()}
-            onPin={() => viewer?.pinMarkerPreview()}
           />
         )}
 
