@@ -6,7 +6,7 @@ import '@/styles.css';
 import { LoadLatlngSyncMap } from './_map.js';
 import { Button } from '@/_components';
 import { downloadScenePng } from './print';
-import { PhotoModal } from './PhotoModal';
+import { PhotoModal } from './photo-modal/PhotoModal';
 import { sortPhotosByTime } from './_photoTime';
 import type { BBox } from './terrain/_tile';
 import { MapControlsBar } from './controls/MapControlsBar';

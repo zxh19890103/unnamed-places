@@ -12,14 +12,14 @@ import {
 } from '@radix-ui/react-icons';
 import type { PhotoRecord } from '@/photos/types';
 import { BASE_URL } from '@/calc/constants';
-import type { ExifData } from './photos/_photo';
+import type { ExifData } from '../photos/_photo';
 import { PhotoFilmstrip } from './PhotoFilmstrip';
 import { PhotoViewport, type PhotoViewportHandle } from './PhotoViewport';
-import { PhotoMapPanel } from './photo-map/PhotoMapPanel';
-import { PhotoJourneyPanel } from './photo-journey/PhotoJourneyPanel';
+import { PhotoMapPanel } from '../photo-map/PhotoMapPanel';
+import { PhotoJourneyPanel } from '../photo-journey/PhotoJourneyPanel';
 import { Tooltip } from '@/_components/Tooltip';
-import type { BBox } from './terrain/_tile';
-import { sortPhotosByTime } from './_photoTime';
+import type { BBox } from '../terrain/_tile';
+import { sortPhotosByTime } from '../_photoTime';
 
 export interface PhotoModalProps {
   photo: PhotoRecord;

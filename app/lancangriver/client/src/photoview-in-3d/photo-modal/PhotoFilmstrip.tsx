@@ -1,10 +1,10 @@
 import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PhotoRecord } from '@/photos/types';
 import { Tooltip } from '@/_components/Tooltip';
-import { getPhotoUrl } from './_fns';
+import { getPhotoUrl } from '../_fns';
 import { PhotoTimeline } from './PhotoTimeline';
-import { buildPhotoDaylight } from './_photoDaylight';
-import { photoDisplayTime } from './_photoTime';
+import { buildPhotoDaylight } from '../_photoDaylight';
+import { photoDisplayTime } from '../_photoTime';
 
 const ITEM_STRIDE = 104;
 const MAX_VISIBLE_ITEMS = 10;

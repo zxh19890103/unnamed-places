@@ -9,7 +9,7 @@ import React, {
   useState,
 } from 'react';
 import type { PhotoRecord } from '@/photos/types';
-import { getPhotoUrl } from './_fns';
+import { getPhotoUrl } from '../_fns';
 
 export interface PhotoViewportHandle {
   reset: () => void;
