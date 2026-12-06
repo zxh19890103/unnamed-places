@@ -135,7 +135,10 @@ ground. It is not a georeferenced aerial overlay.
 
 Selecting a timeline thumbnail leaves the camera unchanged if its marker is on
 the 3D canvas; otherwise, the camera and target move together to center the
-marker without changing the viewing direction or distance. Marker selection and
+marker without changing the viewing direction or distance. The move, Reset
+camera, and Focus photo use a 700 ms eased transition. Dragging or zooming
+interrupts camera movement, and a new camera action starts from the current view.
+Marker selection and
 showing the photo otherwise leave the camera unchanged. Opening a photo location
 starts at the same 45-degree, 3,800-metre view as Reset camera.
 The "Focus photo" toolbar action explicitly moves
@@ -166,6 +169,10 @@ selection and removes the card. Hiding invalidates pending image loads, so a
 late-loading photo cannot reappear. Image-loading errors are displayed on the
 page and leave the marker selected for retry. The card waits for terrain
 elevation data before becoming visible.
+A ground photo fades and scales from 90% to its full size over 250 ms when
+shown, and reverses the effect when hidden. The full-size footprint determines
+terrain clearance throughout. Closing a location removes its photo immediately.
+Reduced-motion preferences make camera and photo transitions instant.
 A non-blocking "Loading photo..." indicator appears at the top center until
 the selected card is first visible, including terrain preparation. It clears on
 failure, dismissal, or location changes. Superseded image loads cannot clear

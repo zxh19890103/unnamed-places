@@ -25,6 +25,8 @@ const PHOTO_HEIGHT_METERS = 128;
 const PHOTO_BORDER_METERS = 1;
 const PHOTO_OUTER_RADIUS_METERS = 4;
 const PHOTO_GROUND_LIFT = 30;
+const PHOTO_TRANSITION_MS = 250;
+const PHOTO_MIN_SCALE = 0.9;
 
 const photoVertexShader = /* glsl */ `
   #include <common>
@@ -50,6 +52,7 @@ const photoFragmentShader = /* glsl */ `
   uniform vec2 uOuterSize;
   uniform float uBorderWidth;
   uniform float uOuterRadius;
+  uniform float uOpacity;
   varying vec2 vPhotoUv;
 
   float roundedRectangleDistance(vec2 point, vec2 halfSize, float radius) {
@@ -75,7 +78,7 @@ const photoFragmentShader = /* glsl */ `
     float outerCoverage = 1.0 - smoothstep(-outerAA, 0.0, outerDistance);
     if (outerDistance >= 0.0) discard;
 
-    gl_FragColor = vec4(mix(vec3(1.0), imageColor, imageCoverage), outerCoverage);
+    gl_FragColor = vec4(mix(vec3(1.0), imageColor, imageCoverage), outerCoverage * uOpacity);
     #include <colorspace_fragment>
     #include <fog_fragment>
   }
@@ -86,9 +89,12 @@ type PhotoUniforms = {
   uOuterSize: THREE.IUniform<THREE.Vector2>;
   uBorderWidth: THREE.IUniform<number>;
   uOuterRadius: THREE.IUniform<number>;
+  uOpacity: THREE.IUniform<number>;
 };
 
 class PhotoPlane extends THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial> {
+  displayScale = 1;
+
   constructor(
     geometry: THREE.PlaneGeometry,
     material: THREE.ShaderMaterial,
@@ -196,6 +202,7 @@ class PhotoView {
       uOuterSize: { value: outerSize },
       uBorderWidth: { value: PHOTO_BORDER_METERS },
       uOuterRadius: { value: Math.min(PHOTO_OUTER_RADIUS_METERS, outerSize.x / 2, outerSize.y / 2) },
+      uOpacity: { value: 1 },
     };
     const geometry = new THREE.PlaneGeometry(outerSize.x, outerSize.y);
     const material = new THREE.ShaderMaterial({
@@ -369,6 +376,8 @@ export class PhotosManager extends THREE.EventDispatcher<PhotosManagerEventMap> 
   photoRequested = false;
   private selectedPhotoDisplayed = false;
   private hoveredPhotoId: string | null = null;
+  private incoming: { plane: PhotoPlane; from: number; startedAt: number } | null = null;
+  private outgoing: { plane: PhotoPlane; from: number; startedAt: number } | null = null;
 
   constructor(
     readonly textureLoader: THREE.TextureLoader,
@@ -376,6 +385,7 @@ export class PhotosManager extends THREE.EventDispatcher<PhotosManagerEventMap> 
     readonly camera: THREE.PerspectiveCamera,
     private readonly groundElevation: (bounds: THREE.Box2) => number | null,
     private readonly preparePhotoDisplay: (plane: PhotoPlane) => void,
+    private readonly shouldAnimate: () => boolean,
   ) {
     super();
   }
@@ -443,10 +453,13 @@ export class PhotosManager extends THREE.EventDispatcher<PhotosManagerEventMap> 
     const plane = this.selected?.original;
     if (!plane) return;
     const wasVisible = plane.visible;
-    if (!this.selectedPhotoDisplayed) this.preparePhotoDisplay(plane);
+    if (!this.selectedPhotoDisplayed) {
+      this.preparePhotoDisplay(plane);
+      plane.displayScale = plane.scale.x;
+    }
     const { width, height } = plane.geometry.parameters;
-    const scaledWidth = width * plane.scale.x;
-    const scaledHeight = height * plane.scale.y;
+    const scaledWidth = width * plane.displayScale;
+    const scaledHeight = height * plane.displayScale;
     const bounds = new THREE.Box2(
       new THREE.Vector2(plane.position.x - scaledWidth / 2, plane.position.z - scaledHeight / 2),
       new THREE.Vector2(plane.position.x + scaledWidth / 2, plane.position.z + scaledHeight / 2),
@@ -457,6 +470,10 @@ export class PhotosManager extends THREE.EventDispatcher<PhotosManagerEventMap> 
       plane.position.y = elevation + PHOTO_GROUND_LIFT;
       if (!this.selectedPhotoDisplayed) {
         this.selectedPhotoDisplayed = true;
+        if (this.shouldAnimate()) {
+          this.setPhotoTransitionProgress(plane, 0);
+          this.incoming = { plane, from: 0, startedAt: performance.now() };
+        }
         this.dispatchEvent({ type: 'photoLoadingChanged', photo: null });
         this.dispatchEvent({ type: 'photoDisplayed', photo: this.selected.rec });
       }
@@ -515,13 +532,62 @@ export class PhotosManager extends THREE.EventDispatcher<PhotosManagerEventMap> 
     return distance < 0 ? hit : null;
   }
 
-  hidePhoto(): void {
+  private setPhotoTransitionProgress(plane: PhotoPlane, progress: number): void {
+    plane.photoUniforms.uOpacity.value = progress;
+    plane.scale.setScalar(plane.displayScale * THREE.MathUtils.lerp(PHOTO_MIN_SCALE, 1, progress));
+    plane.material.depthWrite = progress === 1;
+  }
+
+  updateAnimations(now: number): boolean {
+    const hadAnimation = !!this.incoming || !!this.outgoing;
+    for (const direction of ['incoming', 'outgoing'] as const) {
+      const transition = this[direction];
+      if (!transition) continue;
+      const progress = this.shouldAnimate()
+        ? THREE.MathUtils.clamp((now - transition.startedAt) / PHOTO_TRANSITION_MS, 0, 1)
+        : 1;
+      const eased = THREE.MathUtils.smoothstep(progress, 0, 1);
+      const end = direction === 'incoming' ? 1 : 0;
+      this.setPhotoTransitionProgress(transition.plane, THREE.MathUtils.lerp(transition.from, end, eased));
+      if (progress === 1) {
+        this[direction] = null;
+        if (direction === 'outgoing') disposePhotoPlane(transition.plane);
+      }
+    }
+    return hadAnimation;
+  }
+
+  finishAnimations(): void {
+    if (this.incoming) {
+      this.setPhotoTransitionProgress(this.incoming.plane, 1);
+      this.incoming = null;
+    }
+    if (this.outgoing) {
+      disposePhotoPlane(this.outgoing.plane);
+      this.outgoing = null;
+    }
+  }
+
+  hidePhoto(animate = true): void {
     if (!this.photoRequested && !this.selected) return;
     this.selectionRevision += 1;
     this.photoRequested = false;
     this.selectedPhotoDisplayed = false;
-    const photo = this.selected?.rec;
-    this.selected?.dispose();
+    const selected = this.selected;
+    const photo = selected?.rec;
+    const plane = selected?.original;
+    this.incoming = null;
+    if (this.outgoing) {
+      disposePhotoPlane(this.outgoing.plane);
+      this.outgoing = null;
+    }
+    if (plane && plane.visible && animate && this.shouldAnimate()) {
+      selected.original = null;
+      plane.material.depthWrite = false;
+      this.outgoing = { plane, from: plane.photoUniforms.uOpacity.value, startedAt: performance.now() };
+    } else {
+      selected?.dispose();
+    }
     this.selected = null;
     this.dispatchEvent({ type: 'photoLoadingChanged', photo: null });
     this.updateMarkerStates();
@@ -542,7 +608,8 @@ export class PhotosManager extends THREE.EventDispatcher<PhotosManagerEventMap> 
 
   closeChip(): void {
     this.hoveredPhotoId = null;
-    this.hidePhoto();
+    this.hidePhoto(false);
+    this.finishAnimations();
     this.selectedPhoto = null;
     this.chip?.dispose();
     this.chip = null;
