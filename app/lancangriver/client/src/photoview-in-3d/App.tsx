@@ -1,13 +1,5 @@
 import { useRef, useState } from 'react';
-import type {
-  JourneyBuildResult,
-  JourneyDayNode,
-  JourneyGeoNode,
-  JourneyPhotosCapacities,
-  PhotoChipSelection,
-  PhotoRecord,
-} from '@/photos/types';
-import { createGeoNodeFromChip } from '@/photos/chips';
+import type { PhotoRecord } from '@/photos/types';
 import { JourneyPanel } from '@/photos/JourneyPanel';
 import '@/styles.css';
 
@@ -21,6 +13,7 @@ import { MapControlsBar } from './controls/MapControlsBar';
 import { PhotoActions } from './controls/PhotoActions';
 import { CaptureTimeLegend } from './controls/CaptureTimeLegend';
 import { usePhotoViewer } from './usePhotoViewer';
+import { usePhotoJourney } from './usePhotoJourney';
 
 export default function App() {
   const printAbortRef = useRef<AbortController | null>(null);
@@ -30,13 +23,34 @@ export default function App() {
   const [printProgress, setPrintProgress] = useState<string | null>(null);
   const [printError, setPrintError] = useState<string | null>(null);
 
-  const [currentGeoNode, setCurrentGeoNode] = useState<JourneyGeoNode>(null);
-  const [result, setResult] = useState<JourneyBuildResult>(null);
-
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalActivePhoto, setModalActivePhoto] = useState<PhotoRecord | null>(null);
   const [modalPhotos, setModalPhotos] = useState<PhotoRecord[]>([]);
   const [modalOsmBbox, setModalOsmBbox] = useState<BBox | null>(null);
+
+  const closePhotoModal = () => {
+    setIsModalOpen(false);
+    setModalActivePhoto(null);
+    setModalPhotos([]);
+    setModalOsmBbox(null);
+  };
+
+  const {
+    currentGeoNode,
+    result,
+    availablePhotos,
+    handleGeoClose,
+    handleGeoOpenByKey,
+    handlePhotoChipSelect,
+    capacities,
+  } = usePhotoJourney({
+    viewer,
+    currentPhoto,
+    setCurrentPhoto,
+    setPhotoError,
+    closePhotoModal,
+    onJourneyReload: () => printAbortRef.current?.abort(),
+  });
 
   const handlePrint = async () => {
     if (!viewer || printAbortRef.current) return;
@@ -57,91 +71,6 @@ export default function App() {
     }
   };
 
-  const handlePhotoSelect = (photo: PhotoRecord, _geoNode: JourneyGeoNode) => {
-    setPhotoError(null);
-    setCurrentPhoto(photo);
-    viewer?.selectPhoto(photo);
-  };
-
-  const handleGeoOpen = async (geoNode: JourneyGeoNode) => {
-    setPhotoError(null);
-    setCurrentGeoNode(geoNode);
-    await viewer?.openGeoNode(geoNode);
-  };
-
-  const handleGeoOpenByKey = (key: string) => {
-    const node = result?.geoNodes.find((n) => n.chipKey === key);
-    if (node) {
-      handleGeoOpen(node);
-    }
-  };
-
-  const handlePhotoChipSelect = (selection: PhotoChipSelection) => {
-    if (!result?.lodHierarchy) {
-      handleGeoOpenByKey(selection.chipId);
-      return;
-    }
-
-    if (
-      result.lodHierarchy.revision &&
-      selection.revision &&
-      result.lodHierarchy.revision !== selection.revision
-    ) {
-      console.warn('Ignoring stale photo-chip selection from outdated revision');
-      return;
-    }
-
-    const { chipId, selectionType, photoIds, representativePhotoId } = selection;
-    const photos: PhotoRecord[] = [];
-    for (const id of photoIds) {
-      const p = result.lodHierarchy.photoMap.get(id);
-      if (p) photos.push(p);
-    }
-    if (photos.length === 0) return;
-
-    const chip = result.lodHierarchy.allChips.get(chipId);
-    const fallbackChip = {
-      id: chipId,
-      level: 0,
-      x: 0,
-      y: 0,
-      parentId: null,
-      childIds: [],
-      photoCount: photos.length,
-      representativePhotoId,
-      representativeLat: selection.representativeLat,
-      representativeLng: selection.representativeLng,
-      bounds: {
-        minLat: selection.representativeLat,
-        maxLat: selection.representativeLat,
-        minLng: selection.representativeLng,
-        maxLng: selection.representativeLng,
-      },
-    };
-
-    const geoNode = createGeoNodeFromChip(chip ?? fallbackChip, photos);
-    handleGeoOpen(geoNode);
-
-    if (selectionType === 'single-photo') {
-      const targetPhoto = result.lodHierarchy.photoMap.get(representativePhotoId) ?? photos[0];
-      if (targetPhoto) {
-        handlePhotoSelect(targetPhoto, geoNode);
-      }
-    }
-  };
-
-  const handleGeoClose = () => {
-    setPhotoError(null);
-    setIsModalOpen(false);
-    setModalActivePhoto(null);
-    setModalPhotos([]);
-    setModalOsmBbox(null);
-    setCurrentGeoNode(null);
-    viewer?.closeGeoNode();
-  };
-
-  const nodePhotos = currentGeoNode?.photos ?? [];
-  const availablePhotos = currentGeoNode ? nodePhotos : (result?.records ?? []);
   const hasAvailablePhotos = availablePhotos.length > 0;
 
   const handleOpenPhotoModal = () => {
@@ -189,22 +118,6 @@ export default function App() {
   const switchControls = (mode: 'orbit' | 'map') => {
     viewer?.switchControls(mode);
     setControlsMode(mode);
-  };
-
-  const capacities: JourneyPhotosCapacities = {
-    scene: (viewer?.scene ?? null) as any,
-    photo: currentPhoto,
-    geoNode: currentGeoNode,
-    onDaySelect: (_day: JourneyDayNode) => {},
-    onGeoOpen: handleGeoOpen,
-    onGeoClose: handleGeoClose,
-    onPhotoSelect: handlePhotoSelect,
-    onLoaded: (journey) => {
-      printAbortRef.current?.abort();
-      handleGeoClose();
-      setCurrentPhoto(null);
-      setResult(journey);
-    },
   };
 
   return (
@@ -301,12 +214,7 @@ export default function App() {
           photo={modalActivePhoto}
           photos={modalPhotos}
           osmBbox={modalOsmBbox}
-          onClose={() => {
-            setIsModalOpen(false);
-            setModalActivePhoto(null);
-            setModalPhotos([]);
-            setModalOsmBbox(null);
-          }}
+          onClose={closePhotoModal}
         />
       )}
     </div>
