@@ -7,7 +7,7 @@ import {
 export function CaptureTimeLegend() {
   return (
     <div
-      className="fixed bottom-36 left-20 z-10 w-64 rounded-xl border border-white/20 bg-slate-950/95 p-3 text-xs text-white shadow-xl sm:bottom-20"
+      className="fixed bottom-6 left-20 z-10 w-64 rounded-xl border border-white/20 bg-slate-950/95 p-3 text-xs text-white shadow-xl sm:bottom-6"
       role="group"
       aria-label="Photo marker capture time legend"
     >
