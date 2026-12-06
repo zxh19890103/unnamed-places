@@ -71,8 +71,8 @@ The photo modal and its filmstrip, timeline, and viewport are grouped in
 grouped in `photo-map/`.
 Shared photo-time and daylight utilities are grouped in `photo-utils/`.
 The 3D vector-layer builders and labels are grouped in `vectors/`. Terrain
-tiles, DEM processing, and imagery atlases are grouped in `terrain/`; shared
-shader utilities remain in the page directory.
+tiles, DEM processing, imagery atlases, and the OSM mask and SDF are grouped in
+`terrain/`; shared shader utilities remain in the page directory.
 The 3D photo manager and its marker-color helper are grouped in `photos/`.
 Sky, cloud, and solar modules are grouped in `environment/`.
 

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { EARTH_RADIUS } from '@/calc/constants';
-import { LatLng, latLngToTileXY, tileMetersAtLatitude } from './_fns';
+import { LatLng, latLngToTileXY, tileMetersAtLatitude } from '../../_fns';
 import { OSMSdfGenerator } from './_osmSdf';
 
 // --- Width Scaling Constants for Tuning ---

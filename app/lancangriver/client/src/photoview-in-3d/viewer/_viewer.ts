@@ -38,7 +38,7 @@ import {
   DEFAULT_WATERWAY_WIDTH_SCALE,
   HIGHWAY_WIDTHS_METERS,
   WATERWAY_WIDTHS_METERS,
-} from '../_bwOSMMaskAtlas.js';
+} from '../terrain/osm-mask/_bwOSMMaskAtlas.js';
 
 const CAMERA_ALTITUDE_DEG = 12 * DEG_TO_RAD;
 const CAMERA_DISTANCE = 3800;

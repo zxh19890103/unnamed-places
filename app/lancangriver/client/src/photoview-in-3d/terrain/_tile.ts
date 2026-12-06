@@ -20,7 +20,7 @@ import {
 } from './_demDecode';
 import { DemAtlas } from './_demAtlas';
 import { SatelliteAtlas } from './_satelliteAtlas';
-import { BwOSMMaskAtlas } from '../_bwOSMMaskAtlas';
+import { BwOSMMaskAtlas } from './osm-mask/_bwOSMMaskAtlas';
 import { SolarUniforms } from '../environment/_solar.js';
 import { CloudShadowUniforms } from '../environment/_cloud.js';
 
