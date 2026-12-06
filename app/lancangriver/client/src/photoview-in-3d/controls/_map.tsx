@@ -5,7 +5,7 @@ import { ChildWindow } from '@/_components/Window';
 import { IconButton } from '@/_components/Button';
 import { Tooltip } from '@/_components/Tooltip';
 import type { JourneyBuildResult, PhotoChipSelection } from '@/photos/types';
-import { LatLng } from './terrain/_tile';
+import { LatLng } from '../terrain/_tile';
 import { Button } from '@/_components';
 
 type Props = {

@@ -3,7 +3,7 @@ import type { PhotoRecord } from '@/photos/types';
 import { JourneyPanel } from '@/photos/JourneyPanel';
 import '@/styles.css';
 
-import { LoadLatlngSyncMap } from './_map.js';
+import { LoadLatlngSyncMap } from './controls/_map.js';
 import { Button } from '@/_components';
 import { downloadScenePng } from './print';
 import { PhotoModal } from './photo-modal/PhotoModal';

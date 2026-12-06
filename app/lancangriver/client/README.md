@@ -63,8 +63,9 @@ npm test
 and export. `usePhotoJourney.ts` manages journey and photo selection.
 The `viewer/` folder contains the 3D viewer and the `usePhotoViewer.ts` hook,
 which owns viewer setup, photo event subscriptions, and cleanup.
-The `controls/` folder contains the map controls, photo actions, and
-capture-time legend; layer visibility state stays with the map controls.
+The `controls/` folder contains the map controls, photo actions, map windows,
+OSM job action, and capture-time legend; layer visibility state stays with the
+map controls.
 The photo modal and its filmstrip, timeline, and viewport are grouped in
 `photo-modal/`. Its map panel, layers, markers, and shared map utilities are
 grouped in `photo-map/`.
