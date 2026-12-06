@@ -29,10 +29,14 @@ export function usePhotoJourney({
   const [currentGeoNode, setCurrentGeoNode] = useState<JourneyGeoNode | null>(null);
   const [result, setResult] = useState<JourneyBuildResult | null>(null);
 
-  const handlePhotoSelect = (photo: PhotoRecord, _geoNode: JourneyGeoNode) => {
+  const handlePhotoSelect = (
+    photo: PhotoRecord,
+    _geoNode: JourneyGeoNode,
+    source: 'timeline' | 'photo-map' = 'timeline',
+  ) => {
     setPhotoError(null);
     setCurrentPhoto(photo);
-    viewer?.selectPhoto(photo);
+    viewer?.selectPhoto(photo, source);
   };
 
   const handleGeoOpen = async (geoNode: JourneyGeoNode) => {
@@ -97,7 +101,7 @@ export function usePhotoJourney({
     if (selectionType === 'single-photo') {
       const targetPhoto = result.lodHierarchy.photoMap.get(representativePhotoId) ?? photos[0];
       if (targetPhoto) {
-        handlePhotoSelect(targetPhoto, geoNode);
+        handlePhotoSelect(targetPhoto, geoNode, 'photo-map');
       }
     }
   };

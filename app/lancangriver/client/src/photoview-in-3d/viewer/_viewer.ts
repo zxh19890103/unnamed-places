@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { MapControls } from 'three/examples/jsm/controls/MapControls.js';
 
-import { DEG_TO_RAD } from '@/_3dtiles';
 import { BASE_URL, EARTH_RADIUS } from '@/calc/constants.js';
 import type { JourneyGeoNode, PhotoRecord } from '@/photos/types';
 import { Sky } from '../environment/Sky.js';
@@ -39,9 +38,8 @@ import {
   HIGHWAY_WIDTHS_METERS,
   WATERWAY_WIDTHS_METERS,
 } from '../terrain/osm-mask/_bwOSMMaskAtlas.js';
+import { CAMERA_ALTITUDE_RAD, CAMERA_DISTANCE } from './_cameraSettings.js';
 
-const CAMERA_ALTITUDE_DEG = 45 * DEG_TO_RAD;
-const CAMERA_DISTANCE = 3800;
 const DEFAULT_INITIAL_CHIP: LatLng = { lat: 23.1831, lng: 113.3268 };
 const PHOTO_VIEWPORT_FRACTION = 0.6;
 
@@ -99,6 +97,7 @@ export class PhotoviewViewer {
   private photoPointer: { id: number; x: number; y: number; dragged: boolean } | null = null;
   private photoHoverPointer: { x: number; y: number } | null = null;
   private photoHoverFrame = 0;
+  private photoSelectionRevision = 0;
 
   constructor(
     private readonly mountEl: HTMLDivElement,
@@ -324,8 +323,8 @@ export class PhotoviewViewer {
   private setInitialCameraView() {
     this.camera.position.set(
       0,
-      CAMERA_DISTANCE * Math.sin(CAMERA_ALTITUDE_DEG),
-      CAMERA_DISTANCE * Math.cos(CAMERA_ALTITUDE_DEG),
+      CAMERA_DISTANCE * Math.sin(CAMERA_ALTITUDE_RAD),
+      CAMERA_DISTANCE * Math.cos(CAMERA_ALTITUDE_RAD),
     );
     this.camera.lookAt(0, 0, 0);
   }
@@ -364,6 +363,7 @@ export class PhotoviewViewer {
 
     const tileGrid = this.setupTileGrid(chip);
     this.photosManager.openChip(geoNode, tileGrid.worldCenterLatlng);
+    this.resetCameraView();
   }
 
   renderAtLatLng(latlng: LatLng): void {
@@ -381,13 +381,69 @@ export class PhotoviewViewer {
     this.photosManager.closeChip();
   }
 
-  selectPhoto(photo: PhotoRecord, source: 'timeline' | 'marker' = 'timeline') {
-    if (source === 'timeline' || this.photosManager.selectedPhoto?.id !== photo.id) {
+  selectPhoto(photo: PhotoRecord, source: 'timeline' | 'marker' | 'photo-map' = 'timeline') {
+    const revision = ++this.photoSelectionRevision;
+    if (source !== 'marker' || this.photosManager.selectedPhoto?.id !== photo.id) {
       this.photosManager.selectMarker(photo);
     }
     if (source === 'marker' && this.photosManager.selectedPhoto?.id === photo.id) {
       void this.photosManager.showPhoto();
     }
+    if (source === 'timeline' && this.photosManager.selectedPhoto?.id === photo.id) {
+      const chip = this.photosManager.chip;
+      if (!chip) return;
+      void chip.ready.then(() => {
+        if (
+          this.isDisposed || this.printActive || this.photosManager.chip !== chip ||
+          this.photoSelectionRevision !== revision || this.photosManager.selectedPhoto?.id !== photo.id
+        ) return;
+        const marker = chip.photos.find((item) => item.rec.id === photo.id)?.marker;
+        if (marker) this.centerOffscreenMarker(marker);
+      }).catch((error) => {
+        console.error('Failed to center photo marker:', error);
+      });
+    }
+  }
+
+  private centerOffscreenMarker(marker: THREE.Sprite) {
+    this.camera.updateWorldMatrix(true, false);
+    marker.updateWorldMatrix(true, false);
+    const markerPosition = marker.getWorldPosition(new THREE.Vector3());
+    const scale = marker.getWorldScale(new THREE.Vector3());
+    const projected = markerPosition.clone().project(this.camera);
+    const offsetX = (0.5 - marker.center.x) * scale.x;
+    const offsetY = (0.5 - marker.center.y) * scale.y;
+    projected.x += offsetX * this.camera.projectionMatrix.elements[0];
+    projected.y += offsetY * this.camera.projectionMatrix.elements[5];
+    if (
+      projected.x >= -1 && projected.x <= 1 &&
+      projected.y >= -1 && projected.y <= 1 &&
+      projected.z >= -1 && projected.z <= 1
+    ) return;
+
+    const cameraPosition = this.camera.position.clone();
+    const target = this._currentControls.target.clone();
+    const distance = cameraPosition.distanceTo(target);
+    const markerCenter = markerPosition
+      .add(new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion).multiplyScalar(offsetX * distance))
+      .add(new THREE.Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion).multiplyScalar(offsetY * distance));
+    const translation = markerCenter.sub(target);
+
+    for (const controls of [this.orbitControls, this.mapControls]) {
+      const damping = controls.enableDamping;
+      controls.enableDamping = false;
+      try {
+        controls.update(0);
+      } finally {
+        controls.enableDamping = damping;
+      }
+      controls.target.copy(target).add(translation);
+    }
+    this.camera.position.copy(cameraPosition).add(translation);
+    this._currentControls.update(0);
+    this._tileGrid?.onEyesMove(this.camera);
+    this.options.onTileGridEyesMove?.(this.camera);
+    this.renderScene();
   }
 
   focusPhoto() {

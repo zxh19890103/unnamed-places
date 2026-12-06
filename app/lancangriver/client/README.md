@@ -133,8 +133,12 @@ height beneath its footprint, including neighboring terrain vertices, and update
 its clearance when terrain detail changes. On slopes it can float above lower
 ground. It is not a georeferenced aerial overlay.
 
-Selection and showing the photo leave camera position, orientation, zoom, and
-controls targets unchanged. The "Focus photo" toolbar action explicitly moves
+Selecting a timeline thumbnail leaves the camera unchanged if its marker is on
+the 3D canvas; otherwise, the camera and target move together to center the
+marker without changing the viewing direction or distance. Marker selection and
+showing the photo otherwise leave the camera unchanged. Opening a photo location
+starts at the same 45-degree, 3,800-metre view as Reset camera.
+The "Focus photo" toolbar action explicitly moves
 above a displayed card to a north-up, nearly vertical view, preserving the
 current camera-to-target distance, including zoom adjustments made with either
 Orbit or Map controls. It is disabled while loading or when no card is visible.

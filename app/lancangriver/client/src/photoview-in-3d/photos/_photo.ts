@@ -8,12 +8,9 @@ import {
   latLngToTileUv,
   latLngToTileXY,
 } from '../_fns';
-import { DEG_TO_RAD } from '@/_3dtiles';
 import { BASE_URL } from '@/calc/constants';
 import { photoMarkerColor } from './_photoMarkerColors';
 
-const CAMERA_ALTITUDE_DEG = 12 * DEG_TO_RAD;
-const CAMERA_DISTANCE = 3800;
 const MARKER_LIFT = 8;
 const MARKER_RENDER_ORDER = 99999;
 const MARKER_WIDTH = 0.045;
@@ -241,7 +238,6 @@ class ChipView {
 
   constructor(
     readonly scene: THREE.Scene,
-    readonly camera: THREE.PerspectiveCamera,
     readonly textureLoader: THREE.TextureLoader,
     readonly geoNode: JourneyGeoNode,
     readonly worldCenterLatlng: LatLng,
@@ -256,12 +252,6 @@ class ChipView {
   }
 
   private async ini() {
-    const altitude = CAMERA_DISTANCE * Math.sin(CAMERA_ALTITUDE_DEG);
-    const forward = CAMERA_DISTANCE * Math.cos(CAMERA_ALTITUDE_DEG);
-    this.camera.position.set(0, altitude, forward);
-    this.camera.lookAt(0, 0, 0);
-    this.camera.updateProjectionMatrix();
-
     const centerTile = latLngToTileXY(
       this.worldCenterLatlng.lat,
       this.worldCenterLatlng.lng,
@@ -542,7 +532,6 @@ export class PhotosManager extends THREE.EventDispatcher<PhotosManagerEventMap> 
     this.closeChip();
     this.chip = new ChipView(
       this.scene,
-      this.camera,
       this.textureLoader,
       geoNode,
       center,
