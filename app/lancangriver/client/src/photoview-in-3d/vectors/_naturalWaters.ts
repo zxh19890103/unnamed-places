@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { latLngToMetersOffset, LatLng } from './_fns';
-import { DemAtlas } from './_demAtlas';
-import { SolarUniforms } from './_solar.js';
+import { latLngToMetersOffset, LatLng } from '../_fns';
+import { DemAtlas } from '../_demAtlas';
+import { SolarUniforms } from '../_solar.js';
 import { getWaterNormalTexture } from './_waters.js';
-import { SatelliteAtlas } from './_satelliteAtlas';
-import { __glsl_chunks_common__ } from './_glsl';
+import { SatelliteAtlas } from '../_satelliteAtlas';
+import { __glsl_chunks_common__ } from '../_glsl';
 
 const DEFAULT_NATURAL_WATER_COLOR = '#1a8ea3';
 const DEFAULT_NATURAL_WATER_ELEVATION_OFFSET = 10.0;

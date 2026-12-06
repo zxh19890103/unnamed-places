@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { latLngToMetersOffset, LatLng } from './_fns';
-import { DemAtlas } from './_demAtlas';
+import { latLngToMetersOffset, LatLng } from '../_fns';
+import { DemAtlas } from '../_demAtlas';
 import {
   type LabelLodConfig,
   type LabelCategoryStyle,

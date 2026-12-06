@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { DemAtlas } from './_demAtlas';
-import { __glsl_chunks_common__ } from './_glsl';
+import { DemAtlas } from '../_demAtlas';
+import { __glsl_chunks_common__ } from '../_glsl';
 
 export interface LabelLodConfig {
   maxDistance: number;

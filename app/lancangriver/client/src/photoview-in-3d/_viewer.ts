@@ -6,31 +6,31 @@ import { DEG_TO_RAD } from '@/_3dtiles';
 import { BASE_URL, EARTH_RADIUS } from '@/calc/constants.js';
 import type { JourneyGeoNode, PhotoRecord } from '@/photos/types';
 import { Sky } from './Sky.js';
-import { buildHighwaysGroup, disposeHighwaysGroup } from './_highways.js';
+import { buildHighwaysGroup, disposeHighwaysGroup } from './vectors/_highways.js';
 import { PhotosManager } from './_photo.js';
 import { disposeGridTile, type LatLng, TileGeometry, TileGrid } from './_tile.js';
-import { buildWatersGroup, disposeWatersGroup, updateWatersAnimation } from './_waters.js';
+import { buildWatersGroup, disposeWatersGroup, updateWatersAnimation } from './vectors/_waters.js';
 import {
   buildNaturalWatersGroup,
   disposeNaturalWatersGroup,
   updateNaturalWatersAnimation,
-} from './_naturalWaters.js';
-import { buildPlacesGroup, disposePlacesGroup, type PlacesGroup } from './_places.js';
+} from './vectors/_naturalWaters.js';
+import { buildPlacesGroup, disposePlacesGroup, type PlacesGroup } from './vectors/_places.js';
 import {
   buildNaturalWaterLabelsGroup,
   disposeNaturalWaterLabelsGroup,
   type NaturalWaterLabelsGroup,
-} from './_naturalWaterLabels.js';
+} from './vectors/_naturalWaterLabels.js';
 import {
   buildRoadLabelsGroup,
   disposeRoadLabelsGroup,
   type RoadLabelsGroup,
-} from './_roadLabels.js';
+} from './vectors/_roadLabels.js';
 import {
   buildWaterwayLabelsGroup,
   disposeWaterwayLabelsGroup,
   type WaterwayLabelsGroup,
-} from './_waterwayLabels.js';
+} from './vectors/_waterwayLabels.js';
 import { CloudSystem, CloudShadowUniforms, type CloudSystemOptions } from './_cloud.js';
 import { DEFAULT_DAYTIME, setSolarDaytime, SolarUniforms } from './_solar.js';
 import {
