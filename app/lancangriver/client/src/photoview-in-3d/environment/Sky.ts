@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { DEFAULT_DAYTIME, setSolarDaytime, SolarUniforms } from './_solar.js';
-import { __glsl_chunks_common__ } from './_glsl.js';
+import { __glsl_chunks_common__ } from '../_glsl.js';
 
 export type SkyOptions = {
   r: number;

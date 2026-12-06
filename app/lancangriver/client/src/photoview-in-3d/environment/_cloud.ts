@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { DemAtlas } from './terrain/_demAtlas';
+import { DemAtlas } from '../terrain/_demAtlas';
 import { SolarUniforms } from './_solar.js';
-import { __glsl_chunks_common__, __glsl_chunks_noise__ } from './_glsl';
+import { __glsl_chunks_common__, __glsl_chunks_noise__ } from '../_glsl';
 
 export interface CloudLayerOptions {
   /** Size (width & length in meters) of the cloud plane */

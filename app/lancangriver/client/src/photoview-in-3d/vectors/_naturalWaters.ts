@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { latLngToMetersOffset, LatLng } from '../_fns';
 import { DemAtlas } from '../terrain/_demAtlas';
-import { SolarUniforms } from '../_solar.js';
+import { SolarUniforms } from '../environment/_solar.js';
 import { getWaterNormalTexture } from './_waters.js';
 import { SatelliteAtlas } from '../terrain/_satelliteAtlas';
 import { __glsl_chunks_common__ } from '../_glsl';

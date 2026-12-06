@@ -21,8 +21,8 @@ import {
 import { DemAtlas } from './_demAtlas';
 import { SatelliteAtlas } from './_satelliteAtlas';
 import { BwOSMMaskAtlas } from '../_bwOSMMaskAtlas';
-import { SolarUniforms } from '../_solar.js';
-import { CloudShadowUniforms } from '../_cloud.js';
+import { SolarUniforms } from '../environment/_solar.js';
+import { CloudShadowUniforms } from '../environment/_cloud.js';
 
 type TileEvents = THREE.Object3DEventMap & {
   terrianReady: {};

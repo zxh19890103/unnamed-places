@@ -5,7 +5,7 @@ import { MapControls } from 'three/examples/jsm/controls/MapControls.js';
 import { DEG_TO_RAD } from '@/_3dtiles';
 import { BASE_URL, EARTH_RADIUS } from '@/calc/constants.js';
 import type { JourneyGeoNode, PhotoRecord } from '@/photos/types';
-import { Sky } from '../Sky.js';
+import { Sky } from '../environment/Sky.js';
 import { buildHighwaysGroup, disposeHighwaysGroup } from '../vectors/_highways.js';
 import { PhotosManager } from '../photos/_photo.js';
 import { disposeGridTile, type LatLng, TileGeometry, TileGrid } from '../terrain/_tile.js';
@@ -31,8 +31,8 @@ import {
   disposeWaterwayLabelsGroup,
   type WaterwayLabelsGroup,
 } from '../vectors/_waterwayLabels.js';
-import { CloudSystem, CloudShadowUniforms, type CloudSystemOptions } from '../_cloud.js';
-import { DEFAULT_DAYTIME, setSolarDaytime, SolarUniforms } from '../_solar.js';
+import { CloudSystem, CloudShadowUniforms, type CloudSystemOptions } from '../environment/_cloud.js';
+import { DEFAULT_DAYTIME, setSolarDaytime, SolarUniforms } from '../environment/_solar.js';
 import {
   DEFAULT_HIGHWAY_WIDTH_SCALE,
   DEFAULT_WATERWAY_WIDTH_SCALE,
