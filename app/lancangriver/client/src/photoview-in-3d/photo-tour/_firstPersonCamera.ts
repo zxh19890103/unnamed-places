@@ -3,24 +3,24 @@ import type { PhotoRecord } from '@/photos/types';
 import type { PhotoviewViewer } from '../viewer/_viewer';
 
 const MIN_TRAVEL_METERS = 20;
-const CAMERA_HEIGHT = 60;
+const CAMERA_HEIGHT = 360;
 const MIN_LOOK_AHEAD = 160;
+const MAX_VIEW_PITCH = THREE.MathUtils.degToRad(60);
 
 function horizontalDistanceSquared(from: THREE.Vector3, to: THREE.Vector3) {
   return (to.x - from.x) ** 2 + (to.z - from.z) ** 2;
 }
 
 function lookAhead(position: THREE.Vector3, heading: THREE.Vector3, destination?: THREE.Vector3) {
-  const distance = Math.max(
-    MIN_LOOK_AHEAD,
-    destination ? destination.clone().sub(position).dot(heading) : 0,
-  );
+  const horizontalDistance = destination
+    ? Math.sqrt(horizontalDistanceSquared(position, destination))
+    : MIN_LOOK_AHEAD;
+  const distance = Math.max(MIN_LOOK_AHEAD, horizontalDistance);
+  const slope = destination
+    ? (destination.y - position.y) / horizontalDistance
+    : -20 / MIN_LOOK_AHEAD;
   const target = position.clone().addScaledVector(heading, distance);
-  target.y += THREE.MathUtils.clamp(
-    destination ? destination.y - position.y : -20,
-    -distance * 0.25,
-    distance * 0.25,
-  );
+  target.y += distance * THREE.MathUtils.clamp(slope, -Math.tan(MAX_VIEW_PITCH), Math.tan(MAX_VIEW_PITCH));
   return target;
 }
 
@@ -74,6 +74,14 @@ export class FirstPersonCamera {
       const travelHeading = this.pose && horizontalDistanceSquared(start, position) >= MIN_TRAVEL_METERS ** 2
         ? new THREE.Vector3(position.x - start.x, 0, position.z - start.z).normalize()
         : heading;
+      const viewOffset = viewer.currentControls.target.clone().sub(start);
+      const horizontalLookDistance = Math.hypot(viewOffset.x, viewOffset.z);
+      const pitch = THREE.MathUtils.clamp(
+        Math.atan2(viewOffset.y, horizontalLookDistance), -MAX_VIEW_PITCH, MAX_VIEW_PITCH,
+      );
+      const travelDistance = Math.max(MIN_LOOK_AHEAD, horizontalLookDistance);
+      const travelOffset = travelHeading.clone().multiplyScalar(travelDistance);
+      travelOffset.y = travelDistance * Math.tan(pitch);
       const bounds = new THREE.Box2().setFromPoints([
         new THREE.Vector2(start.x, start.z), new THREE.Vector2(position.x, position.z),
       ]).expandByScalar(16);
@@ -86,7 +94,8 @@ export class FirstPersonCamera {
         { position, duration: duration * 0.25 },
       ];
       for (const leg of legs) {
-        const target = lookAhead(leg.position, travelHeading, point);
+        // Translate the view ray with the camera instead of diving toward the arrival marker.
+        const target = leg.position.clone().add(travelOffset);
         if (signal.aborted || !await viewer.animateCameraTo(
           leg.position, target, leg.duration, signal, true,
         )) return false;

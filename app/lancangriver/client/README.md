@@ -107,14 +107,17 @@ The display updates with each photo and hides when paused, finished, or exited,
 and while a modal or export blocks the journey.
 
 **First person view**, below **Highlight visited markers**, is off by default.
-It places the camera about 60 metres above the photo/available terrain and faces
-the next photo location. Travel retains the incoming heading; on arrival, the
+It places the camera about 360 metres above the photo/available terrain and aims
+toward the next photo's ground-level marker, with downward tilt capped at 60 degrees
+to retain landscape context. Travel retains the incoming pitch and faces the travel
+direction instead of continuously tracking a fixed ground point; on arrival, the
 camera smoothly turns toward the following stop. Stops less than 20 metres from
 the last camera stop keep that camera position, while each photo is still shown.
 The heading looks ahead to the next location at least 20 metres away, with a
-minimum 160-metre look-ahead to avoid looking straight down. Identical positions
-do not cause extra movement or rotation. If no distinct location remains, the
-last heading is retained; without a previous heading, the camera faces north.
+minimum 160-metre horizontal look-ahead along the view ray for stable camera targets.
+Nearby markers may appear below center when the pitch limit applies. Identical
+positions do not cause extra movement or rotation. If no distinct location remains,
+the incoming view is retained; without a previous heading, the camera faces north.
 Switching the checkbox adjusts the current stop without changing its index,
 visited state, or autoplay setting; unchecking restores the oblique view.
 
