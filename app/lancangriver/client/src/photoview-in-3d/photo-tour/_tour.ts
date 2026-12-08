@@ -28,6 +28,7 @@ export type TourState = {
   showRoute: boolean;
   showVisited: boolean;
   firstPerson: boolean;
+  photoSunlight: boolean;
   viewChanging: boolean;
   visited: ReadonlySet<string>;
   error: string | null;
@@ -42,6 +43,7 @@ export const initialTourState: TourState = {
   showRoute: true,
   showVisited: true,
   firstPerson: false,
+  photoSunlight: false,
   viewChanging: false,
   visited: new Set(),
   error: null,
@@ -54,6 +56,7 @@ type TourAction =
   | { type: 'speed'; speed: TourSpeed }
   | { type: 'route' | 'visited'; value: boolean }
   | { type: 'first-person'; value: boolean }
+  | { type: 'photo-sunlight'; value: boolean }
   | { type: 'view-ready' }
   | { type: 'fail'; message: string };
 
@@ -62,7 +65,7 @@ export function tourReducer(state: TourState, action: TourAction): TourState {
     case 'start':
       return { ...state, status: 'flying', autoplay: true, index: 0, navigation: state.navigation + 1, visited: new Set(), viewChanging: false, error: null };
     case 'exit':
-      return { ...initialTourState, speed: state.speed, showRoute: state.showRoute, showVisited: state.showVisited, firstPerson: state.firstPerson };
+      return { ...initialTourState, speed: state.speed, showRoute: state.showRoute, showVisited: state.showVisited, firstPerson: state.firstPerson, photoSunlight: state.photoSunlight };
     case 'pause':
       return state.status === 'idle' || (state.status === 'ended' && !state.viewChanging) ? state :
         { ...state, status: state.status === 'ended' ? 'ended' : 'paused', autoplay: false, viewChanging: false };
@@ -95,6 +98,8 @@ export function tourReducer(state: TourState, action: TourAction): TourState {
       };
     case 'view-ready':
       return { ...state, viewChanging: false };
+    case 'photo-sunlight':
+      return { ...state, photoSunlight: action.value };
     case 'fail':
       return { ...state, status: 'paused', autoplay: false, viewChanging: false, error: action.message };
   }

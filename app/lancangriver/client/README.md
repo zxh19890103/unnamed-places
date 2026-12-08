@@ -118,6 +118,17 @@ last heading is retained; without a previous heading, the camera faces north.
 Switching the checkbox adjusts the current stop without changing its index,
 visited state, or autoplay setting; unchecking restores the oblique view.
 
+**Use photo-time sunlight**, below **First person view**, is off by default.
+When enabled, SunCalc calculates the actual sun direction from the current
+photo's full capture timestamp and GPS, including the capture date and timezone.
+Lighting, sky colors, and fog follow that position, including twilight/night.
+Low-angle daylight has brighter terrain fill and sky; the adjustment fades out
+at the horizon and by 32 degrees, leaving night and the default daytime intact.
+The sun updates when navigating photos, even while paused. Unchecking the option,
+exiting the journey, or changing/closing the chip restores `DEFAULT_DAYTIME`
+(`13:00`) and the existing approximate default lighting. This does not change
+the separate Explore/globe sky's `localTime` setting.
+
 Dragging or zooming, other camera actions, opening the original-photo modal,
 exporting, or hiding the browser tab pauses playback. Selecting a photo while
 the journey is open navigates to its stop in paused mode when eligible.

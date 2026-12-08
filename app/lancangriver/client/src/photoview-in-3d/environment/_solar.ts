@@ -1,6 +1,8 @@
 import * as THREE from 'three';
+import { getPosition } from 'suncalc';
+import type { LatLng } from '@/calc/types';
 
-export const DEFAULT_DAYTIME = '12:40';
+export const DEFAULT_DAYTIME = '13:00';
 
 function parseDaytime(timeStr: string): { elevation: number; azimuth: number } {
   const [hours, minutes] = timeStr.split(':').map(Number);
@@ -37,6 +39,26 @@ interface SolarColorKeyframe {
 
 const SOLAR_COLOR_KEYFRAMES: SolarColorKeyframe[] = [
   {
+    elevation: -18,
+    sunColor: new THREE.Color('#000000'),
+    sunAmbient: new THREE.Color('#10172e'),
+    coronaColor: new THREE.Color('#000000'),
+    flareColor: new THREE.Color('#000000'),
+    skyZenith: new THREE.Color('#020617'),
+    skyHorizon: new THREE.Color('#0b1026'),
+    skyHaze: new THREE.Color('#10172e'),
+  },
+  {
+    elevation: -6,
+    sunColor: new THREE.Color('#090b16'),
+    sunAmbient: new THREE.Color('#20243e'),
+    coronaColor: new THREE.Color('#5b315a'),
+    flareColor: new THREE.Color('#392544'),
+    skyZenith: new THREE.Color('#0e1530'),
+    skyHorizon: new THREE.Color('#4c325b'),
+    skyHaze: new THREE.Color('#292844'),
+  },
+  {
     elevation: 0, // Sunset / Sunrise at horizon
     sunColor: new THREE.Color('#ff4d17'),
     sunAmbient: new THREE.Color('#384260'),
@@ -49,21 +71,22 @@ const SOLAR_COLOR_KEYFRAMES: SolarColorKeyframe[] = [
   {
     elevation: 6, // Golden hour (early sunset / dawn)
     sunColor: new THREE.Color('#ff8533'),
-    sunAmbient: new THREE.Color('#4e6080'),
+    // Satellite imagery already contains shadows; avoid multiplying them by near-night fill.
+    sunAmbient: new THREE.Color('#7890ad'),
     coronaColor: new THREE.Color('#ffad42'),
     flareColor: new THREE.Color('#ff5511'),
-    skyZenith: new THREE.Color('#324b6e'),
-    skyHorizon: new THREE.Color('#ff9c54'),
-    skyHaze: new THREE.Color('#ffd085'),
+    skyZenith: new THREE.Color('#537797'),
+    skyHorizon: new THREE.Color('#ffbd85'),
+    skyHaze: new THREE.Color('#ffdda3'),
   },
   {
     elevation: 16, // Low afternoon / early morning sun
     sunColor: new THREE.Color('#ffc066'),
-    sunAmbient: new THREE.Color('#6b84a6'),
+    sunAmbient: new THREE.Color('#7c98b5'),
     coronaColor: new THREE.Color('#ffd175'),
     flareColor: new THREE.Color('#ff8426'),
-    skyZenith: new THREE.Color('#507fae'),
-    skyHorizon: new THREE.Color('#fbe0ba'),
+    skyZenith: new THREE.Color('#659bd0'),
+    skyHorizon: new THREE.Color('#fbe5c4'),
     skyHaze: new THREE.Color('#ffffff'),
   },
   {
@@ -97,7 +120,7 @@ function computeSolarColors(elevationDeg: number): {
   skyHorizon: THREE.Color;
   skyHaze: THREE.Color;
 } {
-  const elev = Math.max(0, elevationDeg);
+  const elev = elevationDeg;
 
   // Find adjacent keyframes
   if (elev <= SOLAR_COLOR_KEYFRAMES[0].elevation) {
@@ -185,12 +208,10 @@ export const SolarUniforms = {
   skyHaze: { value: sharedSkyHaze },
 };
 
-export function setSolarDaytime(timeStr: string): THREE.Vector3 {
-  const { elevation, azimuth } = parseDaytime(timeStr);
-  const updatedDir = computeSunDirectionFromAngles(elevation, azimuth);
+function applySolarPosition(direction: THREE.Vector3, elevation: number): THREE.Vector3 {
   const colors = computeSolarColors(elevation);
 
-  sharedSunDirection.copy(updatedDir);
+  sharedSunDirection.copy(direction);
   sharedSunColor.copy(colors.sunColor);
   sharedSunAmbient.copy(colors.sunAmbient);
   sharedCoronaColor.copy(colors.coronaColor);
@@ -200,6 +221,34 @@ export function setSolarDaytime(timeStr: string): THREE.Vector3 {
   sharedSkyHaze.copy(colors.skyHaze);
 
   return sharedSunDirection;
+}
+
+export function setSolarDaytime(timeStr: string): THREE.Vector3 {
+  const { elevation, azimuth } = parseDaytime(timeStr);
+  return applySolarPosition(computeSunDirectionFromAngles(elevation, azimuth), elevation);
+}
+
+export function setSolarDateTime(date: Date, location: LatLng): THREE.Vector3 {
+  if (
+    !Number.isFinite(date.getTime()) ||
+    !Number.isFinite(location.lat) || Math.abs(location.lat) > 90 ||
+    !Number.isFinite(location.lng) || Math.abs(location.lng) > 180
+  ) {
+    throw new Error('Photo sunlight requires a valid capture date/time and GPS location.');
+  }
+  const { altitude, azimuth } = getPosition(date, location.lat, location.lng);
+  if (!Number.isFinite(altitude) || !Number.isFinite(azimuth)) {
+    throw new Error('Could not calculate the photo sun position.');
+  }
+  // SunCalc 2 uses degrees clockwise from north; north is -Z in this scene.
+  const elevation = THREE.MathUtils.degToRad(altitude);
+  const bearing = THREE.MathUtils.degToRad(azimuth);
+  const direction = new THREE.Vector3(
+    Math.cos(elevation) * Math.sin(bearing),
+    Math.sin(elevation),
+    -Math.cos(elevation) * Math.cos(bearing),
+  ).normalize();
+  return applySolarPosition(direction, altitude);
 }
 
 export function getSolarDirection(): THREE.Vector3 {

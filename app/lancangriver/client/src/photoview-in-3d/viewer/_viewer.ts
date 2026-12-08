@@ -31,7 +31,8 @@ import {
   type WaterwayLabelsGroup,
 } from '../vectors/_waterwayLabels.js';
 import { CloudSystem, CloudShadowUniforms, type CloudSystemOptions } from '../environment/_cloud.js';
-import { DEFAULT_DAYTIME, setSolarDaytime, SolarUniforms } from '../environment/_solar.js';
+import { DEFAULT_DAYTIME, setSolarDateTime, setSolarDaytime, SolarUniforms } from '../environment/_solar.js';
+import { captureTime } from '../photo-utils/_photoDaylight';
 import {
   DEFAULT_HIGHWAY_WIDTH_SCALE,
   DEFAULT_WATERWAY_WIDTH_SCALE,
@@ -118,6 +119,7 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
   private markerPreview: PhotoMarkerPreviewState | null = null;
   private markerPreviewEntered = false;
   private photoSelectionRevision = 0;
+  private photoSunlight: PhotoRecord | null = null;
   private readonly cameraTransition = new CameraTransition();
   private cameraTransitionComplete: ((finished: boolean) => void) | null = null;
   private readonly cameraPointers = new Map<number, { x: number; y: number }>();
@@ -469,10 +471,29 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
   }
 
   setDaytime(timeStr: string) {
+    this.photoSunlight = null;
     setSolarDaytime(timeStr);
+    this.syncSolarAppearance();
+  }
+
+  setPhotoSunlight(photo: PhotoRecord | null) {
+    if (!photo) {
+      this.setDaytime(DEFAULT_DAYTIME);
+      return;
+    }
+    const time = captureTime(photo);
+    if (time === null) throw new Error('Photo sunlight requires a capture time with a timezone.');
+    setSolarDateTime(new Date(time), { lat: photo.lat, lng: photo.lng });
+    this.photoSunlight = photo;
+    this.syncSolarAppearance();
+  }
+
+  private syncSolarAppearance() {
     if (this.scene.fog instanceof THREE.FogExp2 || this.scene.fog instanceof THREE.Fog) {
       this.scene.fog.color.copy(SolarUniforms.skyHorizon.value);
     }
+    this.sky?.solarMesh.updatePosition();
+    this.renderScene();
   }
 
   async openGeoNode(geoNode: JourneyGeoNode): Promise<void> {
@@ -940,6 +961,8 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
       this.scene.add(sky);
       tileGrid.box.getCenter(sky.position);
 
+      if (this.photoSunlight) this.setPhotoSunlight(this.photoSunlight);
+      else this.syncSolarAppearance();
       this.setCloudsEnabled(this.cloudsEnabled);
     };
 

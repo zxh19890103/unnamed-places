@@ -15,6 +15,8 @@ export type SolarMeshOptions = {
 };
 
 export class SolarMesh extends THREE.Mesh<THREE.CircleGeometry, THREE.ShaderMaterial> {
+  readonly updatePosition: () => void;
+
   constructor({ r, sizeRatio = 0.04 }: SolarMeshOptions) {
     const sunRadius = r * sizeRatio;
     const geometry = new THREE.CircleGeometry(sunRadius, 48);
@@ -79,7 +81,7 @@ export class SolarMesh extends THREE.Mesh<THREE.CircleGeometry, THREE.ShaderMate
     // Set renderOrder after sky sphere (-100) and place slightly inside radius (0.985 * r) to prevent z-fighting
     this.renderOrder = -90;
 
-    const updatePosition = () => {
+    this.updatePosition = () => {
       const sunDir = SolarUniforms.sunDirection.value;
       this.visible = sunDir.y > -0.08;
       const distance = r * 0.985;
@@ -87,8 +89,8 @@ export class SolarMesh extends THREE.Mesh<THREE.CircleGeometry, THREE.ShaderMate
       this.lookAt(0, 0, 0);
     };
 
-    updatePosition();
-    this.onBeforeRender = updatePosition;
+    this.updatePosition();
+    this.onBeforeRender = this.updatePosition;
   }
 
   dispose() {

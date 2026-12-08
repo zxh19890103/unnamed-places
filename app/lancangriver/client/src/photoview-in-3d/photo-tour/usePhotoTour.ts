@@ -87,6 +87,21 @@ export function usePhotoTour(viewer: PhotoviewViewer, photos: readonly PhotoReco
   }, [blocked, pause]);
 
   useEffect(() => {
+    try {
+      const photo = active && state.photoSunlight ? data.stops[state.index]?.photo : null;
+      if (active && state.photoSunlight && !photo) {
+        throw new Error('The photo for journey sunlight is unavailable.');
+      }
+      viewer.setPhotoSunlight(photo);
+    } catch (error) {
+      console.error('Failed to update photo journey sunlight:', error);
+      dispatch({ type: 'fail', message: error instanceof Error ? error.message : 'Could not update photo sunlight.' });
+    }
+  }, [viewer, active, data.stops, state.index, state.photoSunlight]);
+
+  useEffect(() => () => viewer.setPhotoSunlight(null), [viewer]);
+
+  useEffect(() => {
     if (!active || blocked) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;

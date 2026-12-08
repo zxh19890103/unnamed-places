@@ -180,6 +180,10 @@ export function PhotoTour({ viewer, geoNode, blocked }: Props) {
               <input type="checkbox" checked={state.firstPerson} onChange={(event) => dispatch({ type: 'first-person', value: event.target.checked })} className="accent-jade-river" />
               First person view
             </label>
+            <label className="flex cursor-pointer items-center gap-2">
+              <input type="checkbox" checked={state.photoSunlight} onChange={(event) => dispatch({ type: 'photo-sunlight', value: event.target.checked })} className="accent-jade-river" />
+              Use photo-time sunlight
+            </label>
           </div>
           <Button size="sm" variant="secondary" onClick={start}>
             <ResetIcon aria-hidden="true" /> Restart Journey
