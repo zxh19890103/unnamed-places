@@ -207,7 +207,7 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
     this.renderer.domElement.addEventListener('pointerleave', this.onPhotoPointerLeave);
     this.renderer.domElement.addEventListener('wheel', this.onCameraWheel, { passive: true });
 
-    this.scene.add(new THREE.AxesHelper(20_000));
+    // this.scene.add(new THREE.AxesHelper(20_000));
 
     const initialChip = options.initialChip ?? DEFAULT_INITIAL_CHIP;
     this.setupTileGrid(initialChip);

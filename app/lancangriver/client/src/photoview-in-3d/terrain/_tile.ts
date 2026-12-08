@@ -302,7 +302,7 @@ class TileGridCell extends THREE.Group {
       new THREE.Vector3(offset.x + half, 0, offset.z + half),
     );
 
-    this.add(new THREE.Box3Helper(this.volume));
+    // this.add(new THREE.Box3Helper(this.volume));
 
     this.targetZoom = zoom;
     const { demTextureUniform, demNormalTextureUniform } = this.initDemTexture(parentCell);
