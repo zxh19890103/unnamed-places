@@ -106,3 +106,24 @@ export function formatTourTime(photo: PhotoRecord): string {
   const time = captureTime(photo);
   return time === null ? 'Capture time unavailable' : new Date(time).toLocaleString();
 }
+
+export function formatTourPlaybackTime(photo: PhotoRecord): string {
+  const time = captureTime(photo);
+  if (time === null) return 'Capture time unavailable';
+  const local = photo.captureDateTimeLocal;
+  const date = new Date(local ? `${local}Z` : time);
+  if (!Number.isFinite(date.getTime())) {
+    console.warn('Invalid photo-local capture time for journey clock:', photo.id);
+    return 'Capture time unavailable';
+  }
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+    weekday: 'short',
+    month: 'numeric',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+    ...(local ? { timeZone: 'UTC' } : {}),
+  }).formatToParts(date).map(({ type, value }) => [type, value]));
+  return `${parts.weekday} ${parts.month}/${parts.day} ${parts.hour}:${parts.minute} ${parts.dayPeriod.toUpperCase()}`;
+}

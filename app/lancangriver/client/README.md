@@ -99,6 +99,13 @@ Arrived markers are marked visited, and the route distinguishes upcoming,
 visited, and active segments. Route segments are straight visual links lifted
 above the available terrain, not road routes or terrain-hugging paths.
 
+During autoplay, a large clock display at the top center shows the active photo's
+capture time, for example **Mon 1/3 4:41 PM**, with a clock icon and white text on a
+78%-opaque black background. It uses the photo's
+local capture date/time when available, otherwise the browser's local time.
+The display updates with each photo and hides when paused, finished, or exited,
+and while a modal or export blocks the journey.
+
 **First person view**, below **Highlight visited markers**, is off by default.
 It places the camera about 60 metres above the photo/available terrain and faces
 the next photo location. Travel retains the incoming heading; on arrival, the

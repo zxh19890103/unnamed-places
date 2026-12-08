@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  ChevronLeftIcon, ChevronRightIcon, Cross1Icon, PauseIcon, PlayIcon, ResetIcon,
+  ChevronLeftIcon, ChevronRightIcon, ClockIcon, Cross1Icon, PauseIcon, PlayIcon, ResetIcon,
 } from '@radix-ui/react-icons';
 import { Button, IconButton, Tooltip } from '@/_components';
 import type { JourneyGeoNode, PhotoRecord } from '@/photos/types';
 import type { PhotoviewViewer } from '../viewer/_viewer';
 import { getPhotoUrl } from '../_fns';
-import { formatTourTime, type TourSpeed } from './_tour';
+import { formatTourPlaybackTime, formatTourTime, type TourSpeed } from './_tour';
 import { usePhotoTour } from './usePhotoTour';
 
 function TourPhoto({ photo }: { photo: PhotoRecord }) {
@@ -75,6 +75,18 @@ export function PhotoTour({ viewer, geoNode, blocked }: Props) {
           </IconButton>
         </span>
       </Tooltip>
+      {active && !blocked && stop && state.autoplay && createPortal(
+        <div
+          role="status"
+          aria-label="Current photo capture time"
+          aria-atomic="true"
+          className="pointer-events-none fixed left-1/2 top-6 z-30 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-2xl border border-jade-border-soft bg-black/[0.78] px-3 py-2 font-share-tech-mono text-lg tabular-nums text-white shadow-lg backdrop-blur-md sm:gap-3 sm:px-4 sm:text-2xl lg:text-3xl"
+        >
+          <ClockIcon aria-hidden="true" className="size-5 shrink-0 sm:size-7" />
+          <time dateTime={stop.photo.takenAt ?? undefined}>{formatTourPlaybackTime(stop.photo)}</time>
+        </div>,
+        document.body,
+      )}
       {active && !blocked && stop && createPortal(
         <aside
           id="photo-tour-controls"
