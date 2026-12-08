@@ -1,0 +1,108 @@
+import type { PhotoRecord } from '@/photos/types';
+import { hasPhotoLocation } from '../photo-map/_photoMap';
+import { captureTime } from '../photo-utils/_photoDaylight';
+
+export function buildPhotoTour(photos: readonly PhotoRecord[]) {
+  let missingLocation = 0;
+  let missingTime = 0;
+  const stops: Array<{ photo: PhotoRecord; time: number }> = [];
+  for (const photo of photos) {
+    const located = hasPhotoLocation(photo);
+    const time = captureTime(photo);
+    if (!located) missingLocation++;
+    if (time === null) missingTime++;
+    if (located && time !== null) stops.push({ photo, time });
+  }
+  stops.sort((a, b) => a.time - b.time ||
+    (a.photo.id < b.photo.id ? -1 : a.photo.id > b.photo.id ? 1 : 0));
+  return { stops, missingLocation, missingTime, excluded: photos.length - stops.length };
+}
+
+export type TourSpeed = 0.5 | 1 | 2;
+export type TourState = {
+  status: 'idle' | 'flying' | 'holding' | 'paused' | 'ended';
+  autoplay: boolean;
+  index: number;
+  navigation: number;
+  speed: TourSpeed;
+  showRoute: boolean;
+  showVisited: boolean;
+  firstPerson: boolean;
+  viewChanging: boolean;
+  visited: ReadonlySet<string>;
+  error: string | null;
+};
+
+export const initialTourState: TourState = {
+  status: 'idle',
+  autoplay: false,
+  index: 0,
+  navigation: 0,
+  speed: 1,
+  showRoute: true,
+  showVisited: true,
+  firstPerson: false,
+  viewChanging: false,
+  visited: new Set(),
+  error: null,
+};
+
+type TourAction =
+  | { type: 'start' | 'exit' | 'pause' | 'resume' | 'end' }
+  | { type: 'select'; index: number; autoplay?: boolean }
+  | { type: 'arrive'; id: string }
+  | { type: 'speed'; speed: TourSpeed }
+  | { type: 'route' | 'visited'; value: boolean }
+  | { type: 'first-person'; value: boolean }
+  | { type: 'view-ready' }
+  | { type: 'fail'; message: string };
+
+export function tourReducer(state: TourState, action: TourAction): TourState {
+  switch (action.type) {
+    case 'start':
+      return { ...state, status: 'flying', autoplay: true, index: 0, navigation: state.navigation + 1, visited: new Set(), viewChanging: false, error: null };
+    case 'exit':
+      return { ...initialTourState, speed: state.speed, showRoute: state.showRoute, showVisited: state.showVisited, firstPerson: state.firstPerson };
+    case 'pause':
+      return state.status === 'idle' || (state.status === 'ended' && !state.viewChanging) ? state :
+        { ...state, status: state.status === 'ended' ? 'ended' : 'paused', autoplay: false, viewChanging: false };
+    case 'resume':
+      return { ...state, status: 'flying', autoplay: true, navigation: state.navigation + 1, viewChanging: false, error: null };
+    case 'select':
+      return { ...state, index: action.index, navigation: state.navigation + 1, status: 'flying', autoplay: action.autoplay ?? false, viewChanging: false, error: null };
+    case 'arrive':
+      return {
+        ...state,
+        status: state.autoplay ? 'holding' : 'paused',
+        viewChanging: false,
+        visited: new Set([...state.visited, action.id]),
+      };
+    case 'end':
+      return { ...state, status: 'ended', autoplay: false };
+    case 'speed':
+      return { ...state, speed: action.speed };
+    case 'route':
+      return { ...state, showRoute: action.value };
+    case 'visited':
+      return { ...state, showVisited: action.value };
+    case 'first-person':
+      return {
+        ...state,
+        firstPerson: action.value,
+        viewChanging: state.status !== 'idle',
+        navigation: state.navigation + 1,
+        error: null,
+      };
+    case 'view-ready':
+      return { ...state, viewChanging: false };
+    case 'fail':
+      return { ...state, status: 'paused', autoplay: false, viewChanging: false, error: action.message };
+  }
+}
+
+export function formatTourTime(photo: PhotoRecord): string {
+  const local = photo.captureDateTimeLocal;
+  if (local) return `${local.replace('T', ' ')}${photo.captureOffset ? ` ${photo.captureOffset}` : ''}`;
+  const time = captureTime(photo);
+  return time === null ? 'Capture time unavailable' : new Date(time).toLocaleString();
+}

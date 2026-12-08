@@ -75,6 +75,49 @@ tiles, DEM processing, imagery atlases, and the OSM mask and SDF are grouped in
 `terrain/`; shared shader utilities remain in the page directory.
 The 3D photo manager and its marker-color helper are grouped in `photos/`.
 Sky, cloud, and solar modules are grouped in `environment/`.
+Animated 3D Photo Journey playback lives in the isolated `photo-tour/` folder;
+it is separate from the original-photo modal's `photo-journey/` map panel.
+
+## Animated 3D Photo Journey
+
+Select a photo chip in PhotoView, then use **Start Photo Journey** in the left
+toolbar. At least two photos with valid coordinates and timezone-qualified capture
+timestamps are required. Stops run in ascending capture time, with photo ID as
+the tie-breaker. Missing/invalid coordinates or capture times exclude a photo;
+the controls report these counts. Local capture time is displayed when available,
+otherwise the browser's local time is used.
+
+The camera lifts, travels, and settles into a consistent oblique view of each
+marker. At 1x, a flight takes up to 1.8 seconds and the photo holds for 3 seconds.
+Consecutive photos at the same camera stop change the preview without another
+flight. Reduced-motion preferences skip camera animation.
+
+The journey panel provides a thumbnail, progress, Previous/Next, Pause/Resume,
+Restart, an index-based timeline, 0.5x/1x/2x speeds, and route/visited-marker
+toggles. Manual navigation pauses autoplay; Resume explicitly restarts it.
+Arrived markers are marked visited, and the route distinguishes upcoming,
+visited, and active segments. Route segments are straight visual links lifted
+above the available terrain, not road routes or terrain-hugging paths.
+
+**First person view**, below **Highlight visited markers**, is off by default.
+It places the camera about 60 metres above the photo/available terrain and faces
+the next photo location. Travel retains the incoming heading; on arrival, the
+camera smoothly turns toward the following stop. Stops less than 20 metres from
+the last camera stop keep that camera position, while each photo is still shown.
+The heading looks ahead to the next location at least 20 metres away, with a
+minimum 160-metre look-ahead to avoid looking straight down. Identical positions
+do not cause extra movement or rotation. If no distinct location remains, the
+last heading is retained; without a previous heading, the camera faces north.
+Switching the checkbox adjusts the current stop without changing its index,
+visited state, or autoplay setting; unchecking restores the oblique view.
+
+Dragging or zooming, other camera actions, opening the original-photo modal,
+exporting, or hiding the browser tab pauses playback. Selecting a photo while
+the journey is open navigates to its stop in paused mode when eligible.
+Changing/closing the chip or replacing the photo source ends the journey and
+disposes its route. Escape or the close button exits and restores the camera
+view captured at journey start. Space toggles playback and arrow keys navigate;
+shortcuts do not override form controls or modal dialogs.
 
 ## Photo folders
 

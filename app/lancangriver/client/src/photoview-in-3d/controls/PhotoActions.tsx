@@ -6,6 +6,7 @@ import {
   ImageIcon,
   TargetIcon,
 } from '@radix-ui/react-icons';
+import type { ReactNode } from 'react';
 import { IconButton, Tooltip } from '@/_components';
 import type { JourneyBuildResult, PhotoChipSelection } from '@/photos/types';
 import { LoadFlatMap } from './_map';
@@ -13,6 +14,7 @@ import { OsmJobsCreate } from './_osm';
 import type { PhotoviewViewer } from '../viewer/_viewer';
 
 type Props = {
+  children?: ReactNode;
   viewer: PhotoviewViewer | null;
   photoState: { selected: boolean; requested: boolean; visible: boolean };
   isLocating: boolean;
@@ -28,6 +30,7 @@ type Props = {
 };
 
 export function PhotoActions({
+  children,
   viewer,
   photoState,
   isLocating,
@@ -120,6 +123,7 @@ export function PhotoActions({
           </IconButton>
         </span>
       </Tooltip>
+      {children}
       {result && (
         <LoadFlatMap
           data={result}

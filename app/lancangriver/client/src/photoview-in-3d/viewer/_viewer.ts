@@ -66,7 +66,12 @@ export interface PhotoviewViewerOptions {
   labelWaterways?: string[];
 }
 
-export class PhotoviewViewer {
+type ViewerEvents = {
+  cameraInterrupted: {};
+  sceneChanged: {};
+};
+
+export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
   readonly scene: THREE.Scene;
   readonly camera: THREE.PerspectiveCamera;
   readonly renderer: THREE.WebGLRenderer;
@@ -114,6 +119,7 @@ export class PhotoviewViewer {
   private markerPreviewEntered = false;
   private photoSelectionRevision = 0;
   private readonly cameraTransition = new CameraTransition();
+  private cameraTransitionComplete: ((finished: boolean) => void) | null = null;
   private readonly cameraPointers = new Map<number, { x: number; y: number }>();
   private updatingControlsInFrame = false;
   private readonly reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -122,6 +128,7 @@ export class PhotoviewViewer {
     private readonly mountEl: HTMLDivElement,
     private readonly options: PhotoviewViewerOptions = {},
   ) {
+    super();
     const loadingManager = new THREE.LoadingManager();
     loadingManager.onStart = () => {
       this.texturesLoading = true;
@@ -271,6 +278,7 @@ export class PhotoviewViewer {
   async prepareForPrint(signal: AbortSignal): Promise<() => void> {
     if (this.isDisposed) throw new Error('The viewer has been closed.');
     if (this.printActive) throw new Error('An image export is already running.');
+    this.dispatchEvent({ type: 'cameraInterrupted' });
     this.photoSelectionRevision++;
     this.cancelCameraTransition();
     this.photosManager.finishAnimations();
@@ -334,6 +342,8 @@ export class PhotoviewViewer {
   switchControls(mode: 'orbit' | 'map') {
     const targetControls = mode === 'orbit' ? this.orbitControls : this.mapControls;
     if (this._currentControls === targetControls) return;
+    this.dispatchEvent({ type: 'cameraInterrupted' });
+    this.cancelCameraTransition();
 
     targetControls.target.copy(this._currentControls.target);
 
@@ -355,6 +365,7 @@ export class PhotoviewViewer {
 
   resetCameraView(animate = true) {
     if (this.isDisposed || this.printActive) return;
+    this.dispatchEvent({ type: 'cameraInterrupted' });
     this.photoSelectionRevision++;
     const position = new THREE.Vector3(
       0,
@@ -371,9 +382,43 @@ export class PhotoviewViewer {
 
   private cancelCameraTransition() {
     if (this.cameraTransition.cancel()) this.notifyCameraMoved();
+    const complete = this.cameraTransitionComplete;
+    this.cameraTransitionComplete = null;
+    complete?.(false);
   }
 
-  private moveCamera(position: THREE.Vector3, target: THREE.Vector3, translateOnly: boolean, animate = true) {
+  animateCameraTo(
+    position: THREE.Vector3,
+    target: THREE.Vector3,
+    duration: number,
+    signal: AbortSignal,
+    interpolateDirection = false,
+  ): Promise<boolean> {
+    if (signal.aborted) return Promise.resolve(false);
+    if (this.isDisposed || this.printActive) {
+      return Promise.reject(new Error('Camera navigation is unavailable while exporting or after closing the viewer.'));
+    }
+    this.photoSelectionRevision++;
+    return new Promise((resolve) => {
+      const cancel = () => this.cancelCameraTransition();
+      signal.addEventListener('abort', cancel, { once: true });
+      this.moveCamera(position, target, true, true, duration, (finished) => {
+        signal.removeEventListener('abort', cancel);
+        resolve(finished);
+      }, interpolateDirection);
+    });
+  }
+
+  private moveCamera(
+    position: THREE.Vector3,
+    target: THREE.Vector3,
+    translateOnly: boolean,
+    animate = true,
+    duration = CAMERA_TRANSITION_MS,
+    onComplete?: (finished: boolean) => void,
+    interpolateDirection = false,
+  ) {
+    this.cancelCameraTransition();
     const start = {
       position: this.camera.position.clone(),
       target: this._currentControls.target.clone(),
@@ -393,12 +438,14 @@ export class PhotoviewViewer {
     const now = performance.now();
     const changed = start.position.distanceToSquared(position) > 1e-12 ||
       start.target.distanceToSquared(target) > 1e-12;
+    this.cameraTransitionComplete = onComplete ?? null;
     this.cameraTransition.start(
       start,
       { position, target },
       translateOnly,
-      animate && changed && !this.reducedMotion.matches ? CAMERA_TRANSITION_MS : 0,
+      animate && changed && !this.reducedMotion.matches ? duration : 0,
       now,
+      interpolateDirection,
     );
     this.updateCameraTransition(now);
     this._currentControls.update(0);
@@ -412,7 +459,12 @@ export class PhotoviewViewer {
     this.orbitControls.target.copy(view.target);
     this.mapControls.target.copy(view.target);
     this.camera.lookAt(view.target);
-    if (view.finished) this.notifyCameraMoved();
+    if (view.finished) {
+      this.notifyCameraMoved();
+      const complete = this.cameraTransitionComplete;
+      this.cameraTransitionComplete = null;
+      complete?.(true);
+    }
     return true;
   }
 
@@ -424,6 +476,7 @@ export class PhotoviewViewer {
   }
 
   async openGeoNode(geoNode: JourneyGeoNode): Promise<void> {
+    this.dispatchEvent({ type: 'sceneChanged' });
     this.clearPhotoHover();
     const chip: LatLng = {
       lat: geoNode.representativeLat,
@@ -436,6 +489,7 @@ export class PhotoviewViewer {
   }
 
   renderAtLatLng(latlng: LatLng): void {
+    this.dispatchEvent({ type: 'sceneChanged' });
     this.clearPhotoHover();
     this.photoSelectionRevision++;
     this.cancelCameraTransition();
@@ -450,13 +504,15 @@ export class PhotoviewViewer {
   }
 
   closeGeoNode() {
+    this.dispatchEvent({ type: 'sceneChanged' });
     this.clearPhotoHover();
     this.photoSelectionRevision++;
     this.cancelCameraTransition();
     this.photosManager.closeChip();
   }
 
-  selectPhoto(photo: PhotoRecord, source: 'timeline' | 'marker' | 'photo-map' = 'timeline') {
+  selectPhoto(photo: PhotoRecord, source: 'timeline' | 'marker' | 'photo-map' | 'tour' = 'timeline') {
+    if (source !== 'tour') this.dispatchEvent({ type: 'cameraInterrupted' });
     this.dismissMarkerPreview();
     const revision = ++this.photoSelectionRevision;
     const showPhoto = source === 'marker' ||
@@ -520,6 +576,7 @@ export class PhotoviewViewer {
   private focusSelectedPhoto = () => {
     const plane = this.photosManager.selected?.original;
     if (this.isDisposed || this.printActive || !plane?.visible) return;
+    this.dispatchEvent({ type: 'cameraInterrupted' });
     this.photoSelectionRevision++;
     const viewport = this.camera.getViewSize(1, new THREE.Vector2());
     const { width, height } = plane.geometry.parameters;
@@ -559,6 +616,7 @@ export class PhotoviewViewer {
       (event.buttons !== 0 || event.pointerType === 'touch') &&
       Math.hypot(event.clientX - cameraPointer.x, event.clientY - cameraPointer.y) > 5
     ) {
+      this.dispatchEvent({ type: 'cameraInterrupted' });
       this.photoSelectionRevision++;
       this.cancelCameraTransition();
       this.cameraPointers.delete(event.pointerId);
@@ -603,6 +661,7 @@ export class PhotoviewViewer {
         this.publishMarkerPreview(this.markerGroupPreview(group, true));
       }
     } else if (!this.photosManager.photoContainsPointer(mouse)) {
+      this.dispatchEvent({ type: 'cameraInterrupted' });
       this.dismissMarkerPreview();
       this.photosManager.hidePhoto();
     }
@@ -615,6 +674,7 @@ export class PhotoviewViewer {
   };
 
   private onCameraWheel = () => {
+    this.dispatchEvent({ type: 'cameraInterrupted' });
     this.clearPhotoHover();
     this.photoSelectionRevision++;
     this.cancelCameraTransition();
@@ -1186,6 +1246,8 @@ export class PhotoviewViewer {
   }
 
   dispose() {
+    this.dispatchEvent({ type: 'sceneChanged' });
+    this.cancelCameraTransition();
     this.isDisposed = true;
     this.clearPhotoHover();
     cancelAnimationFrame(this.animationId);

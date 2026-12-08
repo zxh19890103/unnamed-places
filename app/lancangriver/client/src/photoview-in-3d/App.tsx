@@ -15,6 +15,7 @@ import { CaptureTimeLegend } from './controls/CaptureTimeLegend';
 import { usePhotoViewer } from './viewer/usePhotoViewer';
 import { usePhotoJourney } from './usePhotoJourney';
 import { PhotoMarkerPreview } from './photos/PhotoMarkerPreview';
+import { PhotoTour } from './photo-tour/PhotoTour';
 
 export default function App() {
   const printAbortRef = useRef<AbortController | null>(null);
@@ -174,7 +175,16 @@ export default function App() {
           onPrint={handlePrint}
           onGeoOpenByKey={handleGeoOpenByKey}
           onPhotoChipSelect={handlePhotoChipSelect}
-        />
+        >
+          {viewer && currentGeoNode && (
+            <PhotoTour
+              key={currentGeoNode.chipKey}
+              viewer={viewer}
+              geoNode={currentGeoNode}
+              blocked={isModalOpen || printProgress !== null}
+            />
+          )}
+        </PhotoActions>
         {currentGeoNode && <CaptureTimeLegend />}
 
         <div className="fixed left-4 top-4 z-30">
