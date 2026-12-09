@@ -135,6 +135,7 @@ export function usePhotoJourney({
     currentGeoNode,
     result,
     availablePhotos,
+    handleGeoOpen,
     handleGeoClose,
     handleGeoOpenByKey,
     handlePhotoChipSelect,

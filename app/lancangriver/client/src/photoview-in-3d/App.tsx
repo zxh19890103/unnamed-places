@@ -42,6 +42,7 @@ export default function App() {
     currentGeoNode,
     result,
     availablePhotos,
+    handleGeoOpen,
     handleGeoClose,
     handleGeoOpenByKey,
     handlePhotoChipSelect,
@@ -178,11 +179,12 @@ export default function App() {
           onGeoOpenByKey={handleGeoOpenByKey}
           onPhotoChipSelect={handlePhotoChipSelect}
         >
-          {viewer && currentGeoNode && (
+          {viewer && (
             <PhotoTour
-              key={currentGeoNode.chipKey}
               viewer={viewer}
               geoNode={currentGeoNode}
+              journey={result}
+              onOpenGeoNode={handleGeoOpen}
               blocked={isModalOpen || printProgress !== null}
               onActiveChange={setIsTourActive}
             />

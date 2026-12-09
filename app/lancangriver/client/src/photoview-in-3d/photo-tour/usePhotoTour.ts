@@ -1,18 +1,76 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { Vector3 } from 'three';
-import type { PhotoRecord } from '@/photos/types';
+import type { JourneyBuildResult, JourneyGeoNode, PhotoRecord } from '@/photos/types';
 import type { PhotoviewViewer } from '../viewer/_viewer';
-import { buildPhotoTour, initialTourState, tourReducer } from './_tour';
+import { buildPhotoTour, initialTourState, tourReducer, type TourMode } from './_tour';
 import { flyToTourPhoto } from './_tourScene';
 import { FirstPersonCamera } from './_firstPersonCamera';
+import { waitForTransition, WorldTransition } from './_worldTransition';
 
-export function usePhotoTour(viewer: PhotoviewViewer, photos: readonly PhotoRecord[], blocked: boolean) {
-  const data = useMemo(() => buildPhotoTour(photos), [photos]);
+const EMPTY_PHOTOS: readonly PhotoRecord[] = [];
+
+async function waitForTourWorld(
+  viewer: PhotoviewViewer,
+  photo: PhotoRecord,
+  signal: AbortSignal,
+): Promise<'ready' | 'outside' | 'aborted'> {
+  const chip = viewer.photosManager.chip;
+  const grid = viewer.tileGrid;
+  if (!chip || !grid) throw new Error('The photo journey location is unavailable.');
+  let markersReady = false;
+  let markerError: unknown = null;
+  void chip.ready.then(() => { markersReady = true; }, (error: unknown) => { markerError = error; });
+  const deadline = performance.now() + 60_000;
+  while (!signal.aborted) {
+    if (viewer.photosManager.chip !== chip || viewer.tileGrid !== grid) {
+      throw new Error('The location changed while loading the photo journey.');
+    }
+    if (markerError !== null) throw markerError;
+    if (markersReady) {
+      const marker = chip.photos.find((item) => item.rec.id === photo.id)?.marker;
+      if (!marker) throw new Error('The journey photo marker is unavailable in this location.');
+      const terrain = grid.getTourTerrainStatus(marker.position);
+      if (terrain === 'ready' || terrain === 'outside') return terrain;
+      if (terrain === 'failed') throw new Error('Terrain or satellite imagery failed to load for this photo.');
+    }
+    if (performance.now() >= deadline) throw new Error('Loading the photo journey location timed out.');
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 100));
+  }
+  return 'aborted';
+}
+
+export function usePhotoTour(
+  viewer: PhotoviewViewer,
+  geoNode: JourneyGeoNode | null,
+  journey: JourneyBuildResult | null,
+  onOpenGeoNode: (node: JourneyGeoNode) => Promise<void>,
+  blocked: boolean,
+) {
+  const photos = geoNode?.photos ?? EMPTY_PHOTOS;
+  const allPhotos = journey?.records ?? EMPTY_PHOTOS;
+  const chipData = useMemo(() => buildPhotoTour(photos), [photos]);
+  const allData = useMemo(() => buildPhotoTour(allPhotos), [allPhotos]);
+  const photoNodes = useMemo(() => {
+    const nodes = new Map<string, JourneyGeoNode>();
+    for (const node of journey?.geoNodes ?? []) {
+      for (const photo of node.photos) nodes.set(photo.id, node);
+    }
+    return nodes;
+  }, [journey]);
   const [state, dispatch] = useReducer(tourReducer, initialTourState);
+  const [loading, setLoading] = useState(false);
+  const data = state.mode === 'all' ? allData : chipData;
   const flight = useRef<AbortController | null>(null);
   const snapshot = useRef<{ position: Vector3; target: Vector3 } | null>(null);
   const selecting = useRef(false);
+  const switching = useRef(false);
+  const pendingWorld = useRef<PhotoviewViewer['tileGrid']>(null);
+  const failedWorld = useRef<string | null>(null);
+  const startIndex = useRef(0);
+  const openGeoNode = useRef(onOpenGeoNode);
+  openGeoNode.current = onOpenGeoNode;
   const firstPersonCamera = useRef(new FirstPersonCamera());
+  const worldTransition = useRef(new WorldTransition());
   const stateRef = useRef(state);
   stateRef.current = state;
   const active = state.status !== 'idle';
@@ -25,6 +83,10 @@ export function usePhotoTour(viewer: PhotoviewViewer, photos: readonly PhotoReco
   const exit = useCallback((restore = true) => {
     flight.current?.abort();
     firstPersonCamera.current.reset();
+    failedWorld.current = null;
+    pendingWorld.current = null;
+    worldTransition.current.clear();
+    setLoading(false);
     const view = snapshot.current;
     snapshot.current = null;
     dispatch({ type: 'exit' });
@@ -38,17 +100,28 @@ export function usePhotoTour(viewer: PhotoviewViewer, photos: readonly PhotoReco
     }
   }, [viewer]);
 
-  const start = () => {
-    if (blocked || data.stops.length < 2) return;
+  const start = (mode: TourMode, restart = false) => {
+    const stops = mode === 'all' ? allData.stops : chipData.stops;
+    const selected = viewer.photosManager.selectedPhoto;
+    const index = restart ? startIndex.current : mode === 'all' && selected
+      ? stops.findIndex((stop) => stop.photo.id === selected.id) : 0;
+    if (blocked || stops.length < (mode === 'all' ? 1 : 2) || index < 0 || index >= stops.length) {
+      console.error('Cannot start the photo journey: the selected photo or eligible stops are unavailable.');
+      return;
+    }
     flight.current?.abort();
     viewer.photosManager.hidePhoto();
-    if (!snapshot.current) {
+    firstPersonCamera.current.reset();
+    failedWorld.current = null;
+    if (!restart) startIndex.current = index;
+    if (mode === 'all') snapshot.current = null;
+    else if (!snapshot.current) {
       snapshot.current = {
         position: viewer.camera.position.clone(),
         target: viewer.currentControls.target.clone(),
       };
     }
-    dispatch({ type: 'start' });
+    dispatch({ type: 'start', mode, index });
   };
 
   const select = useCallback((index: number) => {
@@ -57,21 +130,22 @@ export function usePhotoTour(viewer: PhotoviewViewer, photos: readonly PhotoReco
   }, [data.stops.length]);
 
   useEffect(() => {
-    const sceneChanged = () => exit(false);
+    const sceneChanged = () => { if (!switching.current) exit(false); };
+    const interrupted = () => { if (!switching.current) pause(); };
     const selected = ({ photo }: { photo: PhotoRecord | null }) => {
       if (selecting.current || stateRef.current.status === 'idle' || !photo) return;
       const index = data.stops.findIndex((stop) => stop.photo.id === photo.id);
       if (index >= 0) select(index);
       else pause();
     };
-    viewer.addEventListener('cameraInterrupted', pause);
+    viewer.addEventListener('cameraInterrupted', interrupted);
     viewer.addEventListener('sceneChanged', sceneChanged);
     viewer.photosManager.addEventListener('photoSelected', selected);
     const onVisibility = () => { if (document.hidden) pause(); };
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
       flight.current?.abort();
-      viewer.removeEventListener('cameraInterrupted', pause);
+      viewer.removeEventListener('cameraInterrupted', interrupted);
       viewer.removeEventListener('sceneChanged', sceneChanged);
       viewer.photosManager.removeEventListener('photoSelected', selected);
       document.removeEventListener('visibilitychange', onVisibility);
@@ -97,6 +171,8 @@ export function usePhotoTour(viewer: PhotoviewViewer, photos: readonly PhotoReco
 
   useEffect(() => () => viewer.setPhotoSunlight(null), [viewer]);
 
+  useEffect(() => () => worldTransition.current.clear(), []);
+
   useEffect(() => {
     if (!active || blocked) return;
     const onKey = (event: KeyboardEvent) => {
@@ -113,7 +189,9 @@ export function usePhotoTour(viewer: PhotoviewViewer, photos: readonly PhotoReco
       if (event.code === 'Space') {
         event.preventDefault();
         if (stateRef.current.autoplay || stateRef.current.viewChanging) pause();
-        else if (stateRef.current.status === 'ended') dispatch({ type: 'start' });
+        else if (stateRef.current.status === 'ended') {
+          dispatch({ type: 'start', mode: stateRef.current.mode, index: startIndex.current });
+        }
         else dispatch({ type: 'resume' });
       } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
         event.preventDefault();
@@ -133,27 +211,122 @@ export function usePhotoTour(viewer: PhotoviewViewer, photos: readonly PhotoReco
       dispatch({ type: 'fail', message: 'The selected journey photo is unavailable.' });
       return;
     }
-    selecting.current = true;
-    try {
-      if (viewer.photosManager.selectedPhoto?.id !== photo.id) viewer.selectPhoto(photo, 'tour');
-    } finally {
-      selecting.current = false;
-    }
-    if (!state.firstPerson) firstPersonCamera.current.reset();
-    const navigation = state.firstPerson
-      ? firstPersonCamera.current.flyTo(viewer, data.stops.map((stop) => stop.photo), state.index, state.speed, controller.signal, state.cameraHeight)
-      : flyToTourPhoto(viewer, photo, state.speed, controller.signal);
-    void navigation.then((finished) => {
+    let node: JourneyGeoNode | undefined;
+    const navigate = async () => {
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let hold = worldTransition.current.active
+        ? waitForTransition(reducedMotion ? 0 : 1700 / state.speed, controller.signal)
+        : null;
+      const prepareWorldTransition = async () => {
+        setLoading(true);
+        if (!worldTransition.current.active) {
+          const position = viewer.camera.position.clone();
+          const target = viewer.currentControls.target.clone();
+          const offset = position.clone().sub(target);
+          const lift = Math.min(1500, Math.max(300, offset.length() * 0.3));
+          const back = offset.clone().setY(0);
+          if (back.lengthSq() > 0) back.normalize().multiplyScalar(Math.min(1000, lift * 0.5));
+          back.y = lift;
+          const liftedTarget = state.firstPerson ? target.clone().add(back) : target;
+          if (!await viewer.animateCameraTo(
+            position.add(back), liftedTarget, reducedMotion ? 0 : 1500 / state.speed, controller.signal,
+            state.firstPerson,
+          )) return false;
+        }
+        if (controller.signal.aborted) return false;
+        worldTransition.current.capture(viewer);
+        hold ??= waitForTransition(reducedMotion ? 0 : 1700 / state.speed, controller.signal);
+        return true;
+      };
+      if (state.mode === 'all') {
+        node = photoNodes.get(photo.id);
+        if (!node) throw new Error('The journey photo does not belong to a timeline location.');
+        const openWorld = async (destination: JourneyGeoNode) => {
+          if (!await prepareWorldTransition()) return false;
+          setLoading(true);
+          firstPersonCamera.current.reset();
+          switching.current = true;
+          let opening: Promise<void>;
+          try {
+            opening = openGeoNode.current(destination);
+            pendingWorld.current = viewer.tileGrid;
+          } finally {
+            switching.current = false;
+          }
+          await opening;
+          return !controller.signal.aborted;
+        };
+        if (viewer.photosManager.chip?.geoNode.chipKey !== node.chipKey || failedWorld.current === node.chipKey) {
+          if (!await openWorld(node)) return false;
+        } else if (pendingWorld.current && pendingWorld.current === viewer.tileGrid) {
+          setLoading(true);
+        }
+        if (controller.signal.aborted) return false;
+        let readiness = await waitForTourWorld(viewer, photo, controller.signal);
+        if (readiness === 'outside') {
+          if (!await openWorld({ ...node, representativeLat: photo.lat, representativeLng: photo.lng })) return false;
+          if (controller.signal.aborted) return false;
+          readiness = await waitForTourWorld(viewer, photo, controller.signal);
+        }
+        if (readiness === 'outside') throw new Error('The journey photo is outside the loaded terrain.');
+        if (controller.signal.aborted || readiness === 'aborted') return false;
+        if (hold && !await hold) return false;
+        failedWorld.current = null;
+        pendingWorld.current = null;
+        setLoading(false);
+        const current = stateRef.current;
+        viewer.photosManager.setTourProgress(
+          photo.id,
+          current.showVisited ? current.visited : new Set(),
+          data.stops[current.index + 1]?.photo.id ?? null,
+          data.stops[current.index + 2]?.photo.id ?? null,
+        );
+      }
+      if (controller.signal.aborted) return false;
+      selecting.current = true;
+      try {
+        if (viewer.photosManager.selectedPhoto?.id !== photo.id) viewer.selectPhoto(photo, 'tour');
+      } finally {
+        selecting.current = false;
+      }
+      const fly = () => {
+        if (!state.firstPerson) {
+          firstPersonCamera.current.reset();
+          return flyToTourPhoto(viewer, photo, state.speed, controller.signal);
+        }
+        if (state.mode === 'chip') {
+          return firstPersonCamera.current.flyTo(viewer, data.stops.map((stop) => stop.photo), state.index, state.speed, controller.signal, state.cameraHeight);
+        }
+        const localPhotos: PhotoRecord[] = [];
+        for (const stop of data.stops.slice(state.index)) {
+          if (photoNodes.get(stop.photo.id)?.chipKey !== node?.chipKey) break;
+          localPhotos.push(stop.photo);
+        }
+        return firstPersonCamera.current.flyTo(viewer, localPhotos, 0, state.speed, controller.signal, state.cameraHeight);
+      };
+      const [finished, revealed] = await Promise.all([
+        fly(),
+        worldTransition.current.fade(reducedMotion ? 0 : 1800 / state.speed, controller.signal),
+      ]);
+      return finished && revealed;
+    };
+    void navigate().then((finished) => {
       if (controller.signal.aborted) return;
       if (finished) dispatch(state.status === 'flying' ? { type: 'arrive', id: photo.id } : { type: 'view-ready' });
       else dispatch({ type: 'pause' });
     }).catch((error) => {
       if (controller.signal.aborted) return;
+      controller.abort();
+      if (state.mode === 'all' && node) failedWorld.current = node.chipKey;
+      setLoading(false);
       console.error('Photo journey flight failed:', error);
       dispatch({ type: 'fail', message: error instanceof Error ? error.message : 'Photo journey flight failed.' });
     });
-    return () => controller.abort();
-  }, [viewer, data.stops, state.index, state.navigation, state.status, state.speed, state.firstPerson, state.cameraHeight, state.viewChanging, blocked]);
+    return () => {
+      controller.abort();
+      setLoading(false);
+    };
+  }, [viewer, data.stops, photoNodes, state.mode, state.index, state.navigation, state.status, state.speed, state.firstPerson, state.cameraHeight, state.viewChanging, blocked]);
 
   useEffect(() => {
     if (state.status !== 'holding' || state.viewChanging || blocked) return;
@@ -178,7 +351,7 @@ export function usePhotoTour(viewer: PhotoviewViewer, photos: readonly PhotoReco
         data.stops[current.index + 2]?.photo.id ?? null,
       );
     }).catch((error) => {
-      if (cancelled) return;
+      if (cancelled || viewer.photosManager.chip !== chip) return;
       console.error('Photo journey markers failed to load:', error);
       dispatch({ type: 'fail', message: 'Could not load the photo journey markers.' });
     });
@@ -198,5 +371,5 @@ export function usePhotoTour(viewer: PhotoviewViewer, photos: readonly PhotoReco
     );
   }, [viewer, data.stops, active, state.index, state.visited, state.showVisited]);
 
-  return { data, state, dispatch, active, start, pause, select, exit };
+  return { data, chipData, allData, state, dispatch, active, loading, start, pause, select, exit };
 }

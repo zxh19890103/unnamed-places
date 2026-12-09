@@ -21,8 +21,10 @@ export function buildPhotoTour(photos: readonly PhotoRecord[]) {
 export type TourSpeed = 0.5 | 1 | 2;
 export type TourCameraHeight = 360 | 900 | 1500;
 export type TourPhotoSize = 'sm' | 'md' | 'lg';
+export type TourMode = 'chip' | 'all';
 export type TourState = {
   status: 'idle' | 'flying' | 'holding' | 'paused' | 'ended';
+  mode: TourMode;
   autoplay: boolean;
   index: number;
   navigation: number;
@@ -39,6 +41,7 @@ export type TourState = {
 
 export const initialTourState: TourState = {
   status: 'idle',
+  mode: 'chip',
   autoplay: false,
   index: 0,
   navigation: 0,
@@ -54,7 +57,8 @@ export const initialTourState: TourState = {
 };
 
 type TourAction =
-  | { type: 'start' | 'exit' | 'pause' | 'resume' | 'end' }
+  | { type: 'start'; mode: TourMode; index: number }
+  | { type: 'exit' | 'pause' | 'resume' | 'end' }
   | { type: 'select'; index: number; autoplay?: boolean }
   | { type: 'arrive'; id: string }
   | { type: 'speed'; speed: TourSpeed }
@@ -69,7 +73,7 @@ type TourAction =
 export function tourReducer(state: TourState, action: TourAction): TourState {
   switch (action.type) {
     case 'start':
-      return { ...state, status: 'flying', autoplay: true, index: 0, navigation: state.navigation + 1, visited: new Set(), viewChanging: false, error: null };
+      return { ...state, mode: action.mode, status: 'flying', autoplay: true, index: action.index, navigation: state.navigation + 1, visited: new Set(), viewChanging: false, error: null };
     case 'exit':
       return { ...initialTourState, speed: state.speed, showVisited: state.showVisited, firstPerson: state.firstPerson, cameraHeight: state.cameraHeight, photoSize: state.photoSize, photoSunlight: state.photoSunlight };
     case 'pause':

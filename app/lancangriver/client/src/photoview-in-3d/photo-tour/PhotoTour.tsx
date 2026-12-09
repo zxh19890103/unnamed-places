@@ -4,7 +4,7 @@ import {
   ChevronLeftIcon, ChevronRightIcon, ClockIcon, Cross1Icon, PauseIcon, PlayIcon, ResetIcon,
 } from '@radix-ui/react-icons';
 import { Button, IconButton, Tooltip } from '@/_components';
-import type { JourneyGeoNode } from '@/photos/types';
+import type { JourneyBuildResult, JourneyGeoNode } from '@/photos/types';
 import type { PhotoviewViewer } from '../viewer/_viewer';
 import { formatTourPlaybackTime, formatTourTime, type TourSpeed, type TourCameraHeight, type TourPhotoSize } from './_tour';
 import { usePhotoTour } from './usePhotoTour';
@@ -12,50 +12,77 @@ import { TourPhotoOverlay } from './TourPhotoOverlay';
 
 type Props = {
   viewer: PhotoviewViewer;
-  geoNode: JourneyGeoNode;
+  geoNode: JourneyGeoNode | null;
+  journey: JourneyBuildResult | null;
+  onOpenGeoNode: (node: JourneyGeoNode) => Promise<void>;
   blocked: boolean;
   onActiveChange: (active: boolean) => void;
 };
 
-export function PhotoTour({ viewer, geoNode, blocked, onActiveChange }: Props) {
-  const { data, state, dispatch, active, start, pause, select, exit } =
-    usePhotoTour(viewer, geoNode.photos, blocked);
+export function PhotoTour({ viewer, geoNode, journey, onOpenGeoNode, blocked, onActiveChange }: Props) {
+  const { data, chipData, allData, state, dispatch, active, loading, start, pause, select, exit } =
+    usePhotoTour(viewer, geoNode, journey, onOpenGeoNode, blocked);
   useEffect(() => {
     onActiveChange(active);
     return () => onActiveChange(false);
   }, [active, onActiveChange]);
   const stop = data.stops[state.index];
-  const canStart = data.stops.length >= 2;
-  const unavailable = data.stops.length === 0
+  const canStart = chipData.stops.length >= 2;
+  const unavailable = chipData.stops.length === 0
     ? 'No photos with valid location and capture time.'
     : 'At least 2 photos with valid location and capture time are needed.';
   const excluded = data.excluded > 0
     ? `${data.excluded} photos excluded: ${data.missingLocation} with invalid or missing location; ${data.missingTime} with missing, invalid, or timezone-less capture time. A photo may have both issues.`
     : '';
-  const actionLabel = active ? 'End Photo Journey' : 'Start Photo Journey';
+  const chipActive = active && state.mode === 'chip';
+  const allActive = active && state.mode === 'all';
+  const selectedPhoto = viewer.photosManager.selectedPhoto;
+  const selectedEligible = !selectedPhoto || allData.stops.some((item) => item.photo.id === selectedPhoto.id);
+  const canStartAll = allData.stops.length > 0 && selectedEligible;
+  const actionLabel = chipActive ? 'End Photo Journey' : 'Start Photo Journey';
   const label = canStart ? actionLabel : `${unavailable} ${excluded}`.trim();
+  const allLabel = allActive ? 'End All Photos Journey' : 'Start All Photos Journey';
+  const allTooltip = canStartAll ? allLabel : selectedEligible
+    ? 'No photos with valid location and capture time.'
+    : 'The selected photo needs a valid location and capture time.';
   const moving = state.autoplay || state.status === 'flying' || state.viewChanging;
-  const status = state.viewChanging ? 'Adjusting view' : state.status === 'flying' ? 'Flying to photo'
+  const status = loading ? 'Loading next location' : state.viewChanging ? 'Adjusting view' : state.status === 'flying' ? 'Flying to photo'
     : state.status === 'holding' ? 'Playing'
     : state.status === 'ended' ? 'Journey complete' : 'Paused';
 
   return (
     <>
-      <Tooltip label={label} side="right">
+      {geoNode && <Tooltip label={label} side="right">
         <span className="inline-flex">
           <IconButton
             size="lg"
             aria-label={actionLabel}
-            aria-expanded={active}
-            aria-controls={active ? 'photo-tour-controls' : undefined}
-            disabled={blocked || !canStart}
-            onClick={() => active ? exit() : start()}
-            variant={active ? 'primary' : 'default'}
+            aria-expanded={chipActive}
+            aria-controls={chipActive ? 'photo-tour-controls' : undefined}
+            disabled={blocked || !canStart || allActive}
+            onClick={() => chipActive ? exit() : start('chip')}
+            variant={chipActive ? 'primary' : 'default'}
           >
             <PlayIcon className="size-5" aria-hidden="true" />
           </IconButton>
         </span>
-      </Tooltip>
+      </Tooltip>}
+      {journey && <Tooltip label={allTooltip} side="right">
+        <span className="inline-flex">
+          <IconButton
+            size="lg"
+            aria-label={allLabel}
+            aria-expanded={allActive}
+            aria-controls={allActive ? 'photo-tour-controls' : undefined}
+            disabled={blocked || !canStartAll || chipActive}
+            onClick={() => allActive ? exit() : start('all')}
+            variant={allActive ? 'primary' : 'default'}
+          >
+            <PlayIcon className="size-5" aria-hidden="true" />
+            <span aria-hidden="true" className="text-[9px] font-bold">All</span>
+          </IconButton>
+        </span>
+      </Tooltip>}
       {active && !blocked && stop && createPortal(
         <TourPhotoOverlay key={stop.photo.id} photo={stop.photo} size={state.photoSize} />,
         document.body,
@@ -81,7 +108,9 @@ export function PhotoTour({ viewer, geoNode, blocked, onActiveChange }: Props) {
           <header className="flex items-start justify-between gap-2">
             <div>
               <h2 className="font-share-tech-mono text-lg">Photo Journey</h2>
-              <p className="text-xs text-jade-text-muted">{geoNode.displayLabel}</p>
+              <p className="text-xs text-jade-text-muted">
+                {state.mode === 'all' ? `All photos${geoNode ? ` · ${geoNode.displayLabel}` : ''}` : geoNode?.displayLabel}
+              </p>
             </div>
             <IconButton size="xs" variant="secondary" aria-label="Exit Photo Journey" onClick={() => exit()}>
               <Cross1Icon aria-hidden="true" />
@@ -111,7 +140,7 @@ export function PhotoTour({ viewer, geoNode, blocked, onActiveChange }: Props) {
               variant="primary"
               onClick={() => {
                 if (moving) pause();
-                else if (state.status === 'ended') start();
+                else if (state.status === 'ended') start(state.mode, true);
                 else dispatch({ type: 'resume' });
               }}
             >
@@ -195,7 +224,7 @@ export function PhotoTour({ viewer, geoNode, blocked, onActiveChange }: Props) {
               Use photo-time sunlight
             </label>
           </div>
-          <Button size="sm" variant="secondary" onClick={start}>
+          <Button size="sm" variant="secondary" onClick={() => start(state.mode, true)}>
             <ResetIcon aria-hidden="true" /> Restart Journey
           </Button>
           {excluded && <p className="text-xs text-jade-text-muted">{excluded}</p>}

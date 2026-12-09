@@ -257,6 +257,7 @@ class TileGridCell extends THREE.Group {
   private demUvOffset = new THREE.Vector2(0, 0);
   private demUvScale = new THREE.Vector2(1, 1);
   private _demReady = false;
+  private _demFailed = false;
 
   readonly volume: THREE.Box3;
 
@@ -390,7 +391,10 @@ class TileGridCell extends THREE.Group {
         this.onTextureReady();
       })
       .catch((error) => {
+        if (this.isDisposed) return;
+        this._demFailed = true;
         console.error(`Failed to load CPU DEM tile ${this.zoom}/${this.x}/${this.y}`, error);
+        this.onTextureReady();
       });
 
     return { demTextureUniform, demNormalTextureUniform };
@@ -398,6 +402,17 @@ class TileGridCell extends THREE.Group {
 
   private get demReady(): boolean {
     return this.demTextureOwner ? this.demTextureOwner.demReady : this._demReady;
+  }
+
+  private get demFailed(): boolean {
+    return this.demTextureOwner ? this.demTextureOwner.demFailed : this._demFailed;
+  }
+
+  get tourTerrainStatus(): 'loading' | 'ready' | 'failed' {
+    if (this.demFailed || (this.tileMesh?.satelliteSettled && this.tileMesh.material.uniforms.hasSatellite.value !== 1)) {
+      return 'failed';
+    }
+    return this.ready ? 'ready' : 'loading';
   }
 
   getMaximumGroundElevation(bounds: THREE.Box2): number | null {
@@ -797,6 +812,22 @@ export class TileGrid extends THREE.Group<TileEvents> {
   get readyForPrint(): boolean {
     const cells = this.children.filter((child) => child instanceof TileGridCell);
     return this.timer === null && cells.length > 0 && cells.every((cell) => cell.readyForPrint);
+  }
+
+  getTourTerrainStatus(point: THREE.Vector3): 'loading' | 'ready' | 'failed' | 'outside' {
+    const cells = this.children.filter((child) => child instanceof TileGridCell);
+    if (cells.length === 0) return 'loading';
+    let status: 'loading' | 'ready' | 'failed' | 'outside' = 'outside';
+    this.traverseVisible((child) => {
+      if (!(child instanceof TileGridCell) || !child.tileMesh?.visible) return;
+      if (point.x < child.volume.min.x || point.x > child.volume.max.x ||
+          point.z < child.volume.min.z || point.z > child.volume.max.z) return;
+      const current = child.tourTerrainStatus;
+      if (status === 'outside' || current === 'failed' || (current === 'loading' && status === 'ready')) {
+        status = current;
+      }
+    });
+    return status;
   }
 
   getMaximumGroundElevation(bounds: THREE.Box2): number | null {
