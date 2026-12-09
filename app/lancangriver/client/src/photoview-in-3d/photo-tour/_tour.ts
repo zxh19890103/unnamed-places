@@ -19,15 +19,18 @@ export function buildPhotoTour(photos: readonly PhotoRecord[]) {
 }
 
 export type TourSpeed = 0.5 | 1 | 2;
+export type TourCameraHeight = 360 | 900 | 1500;
+export type TourPhotoSize = 'sm' | 'md' | 'lg';
 export type TourState = {
   status: 'idle' | 'flying' | 'holding' | 'paused' | 'ended';
   autoplay: boolean;
   index: number;
   navigation: number;
   speed: TourSpeed;
-  showRoute: boolean;
   showVisited: boolean;
   firstPerson: boolean;
+  cameraHeight: TourCameraHeight;
+  photoSize: TourPhotoSize;
   photoSunlight: boolean;
   viewChanging: boolean;
   visited: ReadonlySet<string>;
@@ -40,9 +43,10 @@ export const initialTourState: TourState = {
   index: 0,
   navigation: 0,
   speed: 1,
-  showRoute: true,
   showVisited: true,
   firstPerson: false,
+  cameraHeight: 360,
+  photoSize: 'md',
   photoSunlight: false,
   viewChanging: false,
   visited: new Set(),
@@ -54,8 +58,10 @@ type TourAction =
   | { type: 'select'; index: number; autoplay?: boolean }
   | { type: 'arrive'; id: string }
   | { type: 'speed'; speed: TourSpeed }
-  | { type: 'route' | 'visited'; value: boolean }
+  | { type: 'visited'; value: boolean }
   | { type: 'first-person'; value: boolean }
+  | { type: 'camera-height'; height: TourCameraHeight }
+  | { type: 'photo-size'; size: TourPhotoSize }
   | { type: 'photo-sunlight'; value: boolean }
   | { type: 'view-ready' }
   | { type: 'fail'; message: string };
@@ -65,7 +71,7 @@ export function tourReducer(state: TourState, action: TourAction): TourState {
     case 'start':
       return { ...state, status: 'flying', autoplay: true, index: 0, navigation: state.navigation + 1, visited: new Set(), viewChanging: false, error: null };
     case 'exit':
-      return { ...initialTourState, speed: state.speed, showRoute: state.showRoute, showVisited: state.showVisited, firstPerson: state.firstPerson, photoSunlight: state.photoSunlight };
+      return { ...initialTourState, speed: state.speed, showVisited: state.showVisited, firstPerson: state.firstPerson, cameraHeight: state.cameraHeight, photoSize: state.photoSize, photoSunlight: state.photoSunlight };
     case 'pause':
       return state.status === 'idle' || (state.status === 'ended' && !state.viewChanging) ? state :
         { ...state, status: state.status === 'ended' ? 'ended' : 'paused', autoplay: false, viewChanging: false };
@@ -84,8 +90,6 @@ export function tourReducer(state: TourState, action: TourAction): TourState {
       return { ...state, status: 'ended', autoplay: false };
     case 'speed':
       return { ...state, speed: action.speed };
-    case 'route':
-      return { ...state, showRoute: action.value };
     case 'visited':
       return { ...state, showVisited: action.value };
     case 'first-person':
@@ -98,6 +102,16 @@ export function tourReducer(state: TourState, action: TourAction): TourState {
       };
     case 'view-ready':
       return { ...state, viewChanging: false };
+    case 'camera-height':
+      return {
+        ...state,
+        cameraHeight: action.height,
+        viewChanging: state.firstPerson && state.status !== 'idle',
+        navigation: state.navigation + 1,
+        error: null,
+      };
+    case 'photo-size':
+      return { ...state, photoSize: action.size };
     case 'photo-sunlight':
       return { ...state, photoSunlight: action.value };
     case 'fail':

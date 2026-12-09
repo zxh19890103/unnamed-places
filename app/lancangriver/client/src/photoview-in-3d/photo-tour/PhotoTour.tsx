@@ -1,48 +1,29 @@
-import { useState } from 'react';
+import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ChevronLeftIcon, ChevronRightIcon, ClockIcon, Cross1Icon, PauseIcon, PlayIcon, ResetIcon,
 } from '@radix-ui/react-icons';
 import { Button, IconButton, Tooltip } from '@/_components';
-import type { JourneyGeoNode, PhotoRecord } from '@/photos/types';
+import type { JourneyGeoNode } from '@/photos/types';
 import type { PhotoviewViewer } from '../viewer/_viewer';
-import { getPhotoUrl } from '../_fns';
-import { formatTourPlaybackTime, formatTourTime, type TourSpeed } from './_tour';
+import { formatTourPlaybackTime, formatTourTime, type TourSpeed, type TourCameraHeight, type TourPhotoSize } from './_tour';
 import { usePhotoTour } from './usePhotoTour';
-
-function TourPhoto({ photo }: { photo: PhotoRecord }) {
-  const [failed, setFailed] = useState(false);
-  return (
-    <figure className="space-y-2">
-      {failed ? (
-        <p role="status" className="rounded-lg bg-jade-foundation p-4 text-jade-text-muted">
-          Photo preview unavailable.
-        </p>
-      ) : (
-        <img
-          src={getPhotoUrl('thumb', photo.filePath)}
-          alt={`Journey photo taken ${formatTourTime(photo)}`}
-          onError={() => setFailed(true)}
-          className="h-36 w-full rounded-lg bg-jade-foundation object-contain"
-        />
-      )}
-      <figcaption className="space-y-1">
-        <p className="break-words text-jade-text">{photo.filePath.split(/[\\/]/).pop()}</p>
-        <p className="text-xs text-jade-text-muted">{formatTourTime(photo)}</p>
-      </figcaption>
-    </figure>
-  );
-}
+import { TourPhotoOverlay } from './TourPhotoOverlay';
 
 type Props = {
   viewer: PhotoviewViewer;
   geoNode: JourneyGeoNode;
   blocked: boolean;
+  onActiveChange: (active: boolean) => void;
 };
 
-export function PhotoTour({ viewer, geoNode, blocked }: Props) {
+export function PhotoTour({ viewer, geoNode, blocked, onActiveChange }: Props) {
   const { data, state, dispatch, active, start, pause, select, exit } =
     usePhotoTour(viewer, geoNode.photos, blocked);
+  useEffect(() => {
+    onActiveChange(active);
+    return () => onActiveChange(false);
+  }, [active, onActiveChange]);
   const stop = data.stops[state.index];
   const canStart = data.stops.length >= 2;
   const unavailable = data.stops.length === 0
@@ -75,6 +56,10 @@ export function PhotoTour({ viewer, geoNode, blocked }: Props) {
           </IconButton>
         </span>
       </Tooltip>
+      {active && !blocked && stop && createPortal(
+        <TourPhotoOverlay key={stop.photo.id} photo={stop.photo} size={state.photoSize} />,
+        document.body,
+      )}
       {active && !blocked && stop && state.autoplay && createPortal(
         <div
           role="status"
@@ -91,7 +76,7 @@ export function PhotoTour({ viewer, geoNode, blocked }: Props) {
         <aside
           id="photo-tour-controls"
           aria-label="Photo Journey controls"
-          className="fixed left-18 top-1/2 z-20 max-h-[calc(100dvh-2rem)] w-72 max-w-[calc(100vw-5.5rem)] -translate-y-1/2 space-y-4 overflow-y-auto rounded-2xl border border-jade-border-soft bg-jade-panel/95 p-4 text-sm text-jade-text shadow-2xl backdrop-blur-md"
+          className="fixed left-18 top-1/2 z-20 max-h-[calc(100dvh-2rem)] w-72 max-w-[calc(100vw-5.5rem)] -translate-y-1/2 space-y-4 overflow-y-auto rounded-2xl border border-slate-500 ring ring-offset-1 bg-jade-panel/95 p-4 text-sm text-jade-text shadow-2xl backdrop-blur-md max-sm:top-[calc(24dvh+6rem)] max-sm:max-h-[calc(76dvh-7rem)] max-sm:translate-y-0"
         >
           <header className="flex items-start justify-between gap-2">
             <div>
@@ -105,7 +90,14 @@ export function PhotoTour({ viewer, geoNode, blocked }: Props) {
           <p role="status" aria-live="polite" className="text-xs">
             {status} · Photo {state.index + 1} of {data.stops.length}
           </p>
-          <TourPhoto key={stop.photo.id} photo={stop.photo} />
+          <div aria-label="Upcoming marker colors" className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-jade-text-muted">
+            <span className="flex items-center gap-1"><span aria-hidden="true" className="size-2 rounded-full bg-sky-400" />Next</span>
+            <span className="flex items-center gap-1"><span aria-hidden="true" className="size-2 rounded-full bg-amber-400" />Following</span>
+          </div>
+          <div className="space-y-1">
+            <p className="break-words text-jade-text">{stop.photo.filePath.split(/[\\/]/).pop()}</p>
+            <p className="text-xs text-jade-text-muted">{formatTourTime(stop.photo)}</p>
+          </div>
           <div className="flex items-center justify-between gap-2">
             <IconButton
               variant="secondary"
@@ -167,11 +159,18 @@ export function PhotoTour({ viewer, geoNode, blocked }: Props) {
               ))}
             </div>
           </fieldset>
+          <fieldset className="space-y-2">
+            <legend className="text-xs text-jade-text-muted">Photo size</legend>
+            <div className="flex gap-2">
+              {(['sm', 'md', 'lg'] satisfies TourPhotoSize[]).map((size) => (
+                <Button key={size} size="sm" variant={state.photoSize === size ? 'primary' : 'secondary'}
+                  aria-pressed={state.photoSize === size} onClick={() => dispatch({ type: 'photo-size', size })}>
+                  {size}
+                </Button>
+              ))}
+            </div>
+          </fieldset>
           <div className="space-y-2 text-xs">
-            <label className="flex cursor-pointer items-center gap-2">
-              <input type="checkbox" checked={state.showRoute} onChange={(event) => dispatch({ type: 'route', value: event.target.checked })} className="accent-jade-river" />
-              Show route
-            </label>
             <label className="flex cursor-pointer items-center gap-2">
               <input type="checkbox" checked={state.showVisited} onChange={(event) => dispatch({ type: 'visited', value: event.target.checked })} className="accent-jade-river" />
               Highlight visited markers
@@ -180,6 +179,17 @@ export function PhotoTour({ viewer, geoNode, blocked }: Props) {
               <input type="checkbox" checked={state.firstPerson} onChange={(event) => dispatch({ type: 'first-person', value: event.target.checked })} className="accent-jade-river" />
               First person view
             </label>
+            <fieldset disabled={!state.firstPerson} className="space-y-2 disabled:opacity-50">
+              <legend className="text-jade-text-muted">Camera height</legend>
+              <div className="flex flex-wrap gap-2">
+                {([360, 900, 1500] satisfies TourCameraHeight[]).map((height) => (
+                  <Button key={height} size="sm" variant={state.cameraHeight === height ? 'primary' : 'secondary'}
+                    aria-pressed={state.cameraHeight === height} onClick={() => dispatch({ type: 'camera-height', height })}>
+                    {height} m
+                  </Button>
+                ))}
+              </div>
+            </fieldset>
             <label className="flex cursor-pointer items-center gap-2">
               <input type="checkbox" checked={state.photoSunlight} onChange={(event) => dispatch({ type: 'photo-sunlight', value: event.target.checked })} className="accent-jade-river" />
               Use photo-time sunlight

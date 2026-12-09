@@ -3,7 +3,7 @@ import type { Vector3 } from 'three';
 import type { PhotoRecord } from '@/photos/types';
 import type { PhotoviewViewer } from '../viewer/_viewer';
 import { buildPhotoTour, initialTourState, tourReducer } from './_tour';
-import { flyToTourPhoto, TourRoute } from './_tourScene';
+import { flyToTourPhoto } from './_tourScene';
 import { FirstPersonCamera } from './_firstPersonCamera';
 
 export function usePhotoTour(viewer: PhotoviewViewer, photos: readonly PhotoRecord[], blocked: boolean) {
@@ -12,7 +12,6 @@ export function usePhotoTour(viewer: PhotoviewViewer, photos: readonly PhotoReco
   const flight = useRef<AbortController | null>(null);
   const snapshot = useRef<{ position: Vector3; target: Vector3 } | null>(null);
   const selecting = useRef(false);
-  const route = useRef<TourRoute | null>(null);
   const firstPersonCamera = useRef(new FirstPersonCamera());
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -42,6 +41,7 @@ export function usePhotoTour(viewer: PhotoviewViewer, photos: readonly PhotoReco
   const start = () => {
     if (blocked || data.stops.length < 2) return;
     flight.current?.abort();
+    viewer.photosManager.hidePhoto();
     if (!snapshot.current) {
       snapshot.current = {
         position: viewer.camera.position.clone(),
@@ -57,11 +57,7 @@ export function usePhotoTour(viewer: PhotoviewViewer, photos: readonly PhotoReco
   }, [data.stops.length]);
 
   useEffect(() => {
-    const sceneChanged = () => {
-      route.current?.dispose();
-      route.current = null;
-      exit(false);
-    };
+    const sceneChanged = () => exit(false);
     const selected = ({ photo }: { photo: PhotoRecord | null }) => {
       if (selecting.current || stateRef.current.status === 'idle' || !photo) return;
       const index = data.stops.findIndex((stop) => stop.photo.id === photo.id);
@@ -145,7 +141,7 @@ export function usePhotoTour(viewer: PhotoviewViewer, photos: readonly PhotoReco
     }
     if (!state.firstPerson) firstPersonCamera.current.reset();
     const navigation = state.firstPerson
-      ? firstPersonCamera.current.flyTo(viewer, data.stops.map((stop) => stop.photo), state.index, state.speed, controller.signal)
+      ? firstPersonCamera.current.flyTo(viewer, data.stops.map((stop) => stop.photo), state.index, state.speed, controller.signal, state.cameraHeight)
       : flyToTourPhoto(viewer, photo, state.speed, controller.signal);
     void navigation.then((finished) => {
       if (controller.signal.aborted) return;
@@ -157,7 +153,7 @@ export function usePhotoTour(viewer: PhotoviewViewer, photos: readonly PhotoReco
       dispatch({ type: 'fail', message: error instanceof Error ? error.message : 'Photo journey flight failed.' });
     });
     return () => controller.abort();
-  }, [viewer, data.stops, state.index, state.navigation, state.status, state.speed, state.firstPerson, state.viewChanging, blocked]);
+  }, [viewer, data.stops, state.index, state.navigation, state.status, state.speed, state.firstPerson, state.cameraHeight, state.viewChanging, blocked]);
 
   useEffect(() => {
     if (state.status !== 'holding' || state.viewChanging || blocked) return;
@@ -174,34 +170,33 @@ export function usePhotoTour(viewer: PhotoviewViewer, photos: readonly PhotoReco
     const chip = viewer.photosManager.chip;
     void chip?.ready.then(() => {
       if (cancelled || viewer.photosManager.chip !== chip) return;
-      route.current = new TourRoute(viewer, data.stops.map((stop) => stop.photo));
       const current = stateRef.current;
-      route.current.update(current.index, current.visited, current.showRoute);
       viewer.photosManager.setTourProgress(
         data.stops[current.index]?.photo.id ?? null,
         current.showVisited ? current.visited : new Set(),
+        data.stops[current.index + 1]?.photo.id ?? null,
+        data.stops[current.index + 2]?.photo.id ?? null,
       );
     }).catch((error) => {
       if (cancelled) return;
-      console.error('Photo journey route failed:', error);
-      dispatch({ type: 'fail', message: 'Could not load the photo journey route.' });
+      console.error('Photo journey markers failed to load:', error);
+      dispatch({ type: 'fail', message: 'Could not load the photo journey markers.' });
     });
     return () => {
       cancelled = true;
-      route.current?.dispose();
-      route.current = null;
-      viewer.photosManager.setTourProgress(null, new Set());
+      viewer.photosManager.setTourProgress(null, new Set(), null, null);
     };
   }, [viewer, data.stops, active]);
 
   useEffect(() => {
     if (!active) return;
-    route.current?.update(state.index, state.visited, state.showRoute);
     viewer.photosManager.setTourProgress(
       data.stops[state.index]?.photo.id ?? null,
       state.showVisited ? state.visited : new Set(),
+      data.stops[state.index + 1]?.photo.id ?? null,
+      data.stops[state.index + 2]?.photo.id ?? null,
     );
-  }, [viewer, data.stops, active, state.index, state.visited, state.showRoute, state.showVisited]);
+  }, [viewer, data.stops, active, state.index, state.visited, state.showVisited]);
 
   return { data, state, dispatch, active, start, pause, select, exit };
 }

@@ -92,12 +92,14 @@ marker. At 1x, a flight takes up to 1.8 seconds and the photo holds for 3 second
 Consecutive photos at the same camera stop change the preview without another
 flight. Reduced-motion preferences skip camera animation.
 
-The journey panel provides a thumbnail, progress, Previous/Next, Pause/Resume,
-Restart, an index-based timeline, 0.5x/1x/2x speeds, and route/visited-marker
-toggles. Manual navigation pauses autoplay; Resume explicitly restarts it.
-Arrived markers are marked visited, and the route distinguishes upcoming,
-visited, and active segments. Route segments are straight visual links lifted
-above the available terrain, not road routes or terrain-hugging paths.
+The journey panel provides progress, Previous/Next, Pause/Resume, Restart,
+an index-based timeline, 0.5x/1x/2x speeds, and a visited-marker toggle.
+Manual navigation pauses autoplay; Resume explicitly restarts it.
+Arrived markers are marked visited when highlighting is enabled.
+The next chronological marker has a larger sky-blue accent, and the following
+marker has a smaller amber accent. These highlights remain visible when visited
+highlighting is off and update with playback or manual navigation. Photos at the
+same coordinates retain their positions, so their markers may overlap.
 
 During autoplay, a large clock display at the top center shows the active photo's
 capture time, for example **Mon 1/3 4:41 PM**, with a clock icon and white text on a
@@ -106,18 +108,40 @@ local capture date/time when available, otherwise the browser's local time.
 The display updates with each photo and hides when paused, finished, or exited,
 and while a modal or export blocks the journey.
 
+While a journey is open, the Photo timeline is hidden and other left-side actions
+are disabled, including while paused or completed. Journey controls remain usable.
+Exiting restores the timeline's previous expanded/minimized state and action availability.
+
+The current photo appears as a non-interactive HTML image at the top right,
+without cropping or adding a photo mesh to the scene. The **Photo size** controls
+offer **sm / md / lg** widths of **420 / 600 / 960 pixels** (default **md**),
+with a 4:3 frame constrained by the viewport.
+It updates at the start of navigation and stays visible while paused or completed.
+Each new photo shows a loading placeholder, then fades in; failures show
+"Photo unavailable" rather than retaining the previous image. The original endpoint
+is used because cached thumbnails are only 128 pixels. The controls retain the
+filename/time without a duplicate thumbnail. On narrow screens, the photo shrinks
+and the controls sit below it. Exiting or a blocking modal/export hides the overlay.
+
 **First person view**, below **Highlight visited markers**, is off by default.
-It places the camera about 360 metres above the photo/available terrain and aims
-toward the next photo's ground-level marker, with downward tilt capped at 60 degrees
-to retain landscape context. Travel retains the incoming pitch and faces the travel
-direction instead of continuously tracking a fixed ground point; on arrival, the
-camera smoothly turns toward the following stop. Stops less than 20 metres from
-the last camera stop keep that camera position, while each photo is still shown.
-The heading looks ahead to the next location at least 20 metres away, with a
-minimum 160-metre horizontal look-ahead along the view ray for stable camera targets.
-Nearby markers may appear below center when the pitch limit applies. Identical
-positions do not cause extra movement or rotation. If no distinct location remains,
-the incoming view is retained; without a previous heading, the camera faces north.
+Its **Camera height** presets are **360 / 900 / 1500 metres**, defaulting to
+360 metres above the photo/available terrain. Height controls are disabled outside
+first-person mode. Changing height smoothly adjusts the current stop without
+changing the photo, visited state, or autoplay. Height and photo-size preferences
+survive exit/restart for the selected chip. The camera sits behind the current
+photo anchor by half the selected height (180 metres at 360 metres), opposite
+the retained viewing direction when positioning the camera. Terrain clearance is sampled at
+the offset camera position; no extra height is added for framing. Current-marker
+visibility is best-effort, with field of view and imagery quality settings unchanged.
+Travel retains the incoming viewing direction rather than turning with each leg.
+At each stop, the next location at least 20 metres away is checked against a
+safe area of the viewport, accounting for the journey controls and overlays.
+The camera turns smoothly only when needed to bring that marker into the safe
+area. Downward tilt remains capped at 60 degrees; terrain, the tilt limit, or
+overlays can prevent a marker from being visible. Stops less than 20 metres from
+the last distinct photo anchor keep that camera position, while each photo is
+still shown. Height changes rescale the rear offset without changing that anchor.
+If no distinct location remains, the incoming view is retained.
 Switching the checkbox adjusts the current stop without changing its index,
 visited state, or autoplay setting; unchecking restores the oblique view.
 
@@ -125,8 +149,10 @@ visited state, or autoplay setting; unchecking restores the oblique view.
 When enabled, SunCalc calculates the actual sun direction from the current
 photo's full capture timestamp and GPS, including the capture date and timezone.
 Lighting, sky colors, and fog follow that position, including twilight/night.
-Low-angle daylight has brighter terrain fill and sky; the adjustment fades out
-at the horizon and by 32 degrees, leaving night and the default daytime intact.
+Terrain has a slightly cool minimum illumination multiplier (0.35, 0.35, 0.38)
+for readability even at night; this is not physically dark night lighting.
+It preserves imagery contrast and does not brighten the sky or change the sun.
+Where natural illumination exceeds the minimum, it remains unchanged.
 The sun updates when navigating photos, even while paused. Unchecking the option,
 exiting the journey, or changing/closing the chip restores `DEFAULT_DAYTIME`
 (`13:00`) and the existing approximate default lighting. This does not change
@@ -136,7 +162,7 @@ Dragging or zooming, other camera actions, opening the original-photo modal,
 exporting, or hiding the browser tab pauses playback. Selecting a photo while
 the journey is open navigates to its stop in paused mode when eligible.
 Changing/closing the chip or replacing the photo source ends the journey and
-disposes its route. Escape or the close button exits and restores the camera
+clears journey marker highlighting. Escape or the close button exits and restores the camera
 view captured at journey start. Space toggles playback and arrow keys navigate;
 shortcuts do not override form controls or modal dialogs.
 

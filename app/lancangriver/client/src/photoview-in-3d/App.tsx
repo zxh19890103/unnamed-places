@@ -24,6 +24,7 @@ export default function App() {
   const [controlsMode, setControlsMode] = useState<'orbit' | 'map'>('orbit');
   const [printProgress, setPrintProgress] = useState<string | null>(null);
   const [printError, setPrintError] = useState<string | null>(null);
+  const [isTourActive, setIsTourActive] = useState(false);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalActivePhoto, setModalActivePhoto] = useState<PhotoRecord | null>(null);
@@ -153,7 +154,7 @@ export default function App() {
           </div>
         )}
 
-        <div className="pointer-events-auto fixed right-4 top-4 z-20">
+        <div hidden={isTourActive} className="pointer-events-auto fixed right-4 top-4 z-20">
           <JourneyPanel motions={false} byDay={false} capacities={capacities} />
         </div>
 
@@ -169,6 +170,7 @@ export default function App() {
           photoCount={availablePhotos.length}
           hasCurrentGeoNode={!!currentGeoNode}
           isPrinting={printProgress !== null}
+          disabled={isTourActive}
           result={result}
           onCurrentGeo={handleCurrentGeo}
           onOpenPhotoModal={handleOpenPhotoModal}
@@ -182,6 +184,7 @@ export default function App() {
               viewer={viewer}
               geoNode={currentGeoNode}
               blocked={isModalOpen || printProgress !== null}
+              onActiveChange={setIsTourActive}
             />
           )}
         </PhotoActions>
@@ -189,7 +192,7 @@ export default function App() {
 
         <div className="fixed left-4 top-4 z-30">
           {viewer && (
-            <LoadLatlngSyncMap latlngReader={viewer.readLatLng} controls={viewer.currentControls} />
+            <LoadLatlngSyncMap disabled={isTourActive} latlngReader={viewer.readLatLng} controls={viewer.currentControls} />
           )}
         </div>
 

@@ -8,12 +8,13 @@ import type { JourneyBuildResult, PhotoChipSelection } from '@/photos/types';
 import { LatLng } from '../terrain/_tile';
 
 type Props = {
+  disabled?: boolean;
   data: JourneyBuildResult;
   onChipKeySelect?: (key: string) => void;
   onPhotoChipSelect?: (selection: PhotoChipSelection) => void;
 };
 
-export const LoadFlatMap = memo(({ data, onChipKeySelect, onPhotoChipSelect }: Props) => {
+export const LoadFlatMap = memo(({ data, onChipKeySelect, onPhotoChipSelect, disabled = false }: Props) => {
   const [isOpen, setIsOpen] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
 
@@ -65,7 +66,7 @@ export const LoadFlatMap = memo(({ data, onChipKeySelect, onPhotoChipSelect }: P
   return (
     <>
       <Tooltip label="Open photo overview map" side="right">
-        <IconButton size="lg" aria-label="Open photo overview map" onClick={() => setIsOpen(true)}>
+        <IconButton disabled={disabled} size="lg" aria-label="Open photo overview map" onClick={() => setIsOpen(true)}>
           <MapIcon />
         </IconButton>
       </Tooltip>
@@ -89,9 +90,11 @@ export const LoadLatlngSyncMap = memo(
   ({
     controls,
     latlngReader,
+    disabled = false,
   }: {
     latlngReader: (mouse: THREE.Vector2) => LatLng | null;
     controls: THREE.Controls;
+    disabled?: boolean;
   }) => {
     const [isOpen, setIsOpen] = useState(false);
     const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -126,7 +129,7 @@ export const LoadLatlngSyncMap = memo(
     return (
       <>
         <Tooltip label="Open terrain location map">
-          <IconButton size="lg" aria-label="Open terrain location map" onClick={() => setIsOpen(true)}>
+          <IconButton disabled={disabled} size="lg" aria-label="Open terrain location map" onClick={() => setIsOpen(true)}>
             <Crosshair2Icon className="size-5" aria-hidden="true" />
           </IconButton>
         </Tooltip>

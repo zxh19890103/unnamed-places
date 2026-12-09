@@ -201,6 +201,7 @@ export const SolarUniforms = {
   sunPosition: { value: sharedSunDirection },
   sunColor: { value: sharedSunColor },
   sunAmbient: { value: sharedSunAmbient },
+  terrainLightFloor: { value: new THREE.Vector3() },
   coronaColor: { value: sharedCoronaColor },
   flareColor: { value: sharedFlareColor },
   skyZenith: { value: sharedSkyZenith },
@@ -225,6 +226,7 @@ function applySolarPosition(direction: THREE.Vector3, elevation: number): THREE.
 
 export function setSolarDaytime(timeStr: string): THREE.Vector3 {
   const { elevation, azimuth } = parseDaytime(timeStr);
+  SolarUniforms.terrainLightFloor.value.set(0, 0, 0);
   return applySolarPosition(computeSunDirectionFromAngles(elevation, azimuth), elevation);
 }
 
@@ -248,6 +250,7 @@ export function setSolarDateTime(date: Date, location: LatLng): THREE.Vector3 {
     Math.sin(elevation),
     -Math.cos(elevation) * Math.cos(bearing),
   ).normalize();
+  SolarUniforms.terrainLightFloor.value.set(0.35, 0.35, 0.38);
   return applySolarPosition(direction, altitude);
 }
 

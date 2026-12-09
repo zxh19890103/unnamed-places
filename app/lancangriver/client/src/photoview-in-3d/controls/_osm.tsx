@@ -7,9 +7,10 @@ import type { PhotoviewViewer } from '../viewer/_viewer';
 
 type Props = {
   viewer?: PhotoviewViewer | null;
+  disabled?: boolean;
 };
 
-export const OsmJobsCreate = ({ viewer }: Props) => {
+export const OsmJobsCreate = ({ viewer, disabled = false }: Props) => {
   const [isOpen, setIsOpen] = useState(false);
 
   const getPageUrl = () => {
@@ -24,7 +25,7 @@ export const OsmJobsCreate = ({ viewer }: Props) => {
   return (
     <>
       <Tooltip label="Create OSM Job" side="right">
-        <IconButton size="lg" aria-label="Create OSM Job" onClick={() => setIsOpen(true)}>
+        <IconButton disabled={disabled} size="lg" aria-label="Create OSM Job" onClick={() => setIsOpen(true)}>
           <CardStackPlusIcon className="size-5" aria-hidden="true" />
         </IconButton>
       </Tooltip>

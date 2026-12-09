@@ -981,6 +981,7 @@ const tileFragmentShader = /*glsl */ `
   uniform vec3 sunDirection;
   uniform vec3 sunColor;
   uniform vec3 sunAmbient;
+  uniform vec3 terrainLightFloor;
 
   uniform float demMedian;
 
@@ -1018,6 +1019,8 @@ const tileFragmentShader = /*glsl */ `
     vec3 sunTint = sunColor * 1.5;
 
     vec3 hillshade = mix(sunAmbient, sunTint, sunFactor);
+    // Floor illumination, not imagery, so satellite contrast remains visible.
+    hillshade = max(hillshade, terrainLightFloor);
     finalColor *= hillshade;
 
     gl_FragColor = vec4(finalColor, 1.0);

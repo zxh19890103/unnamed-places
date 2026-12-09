@@ -14,12 +14,14 @@ import { buildPhotoMarkerGroups, MARKER_WIDTH, MARKER_HEIGHT, type PhotoMarkerGr
 
 const MARKER_LIFT = 8;
 const MARKER_RENDER_ORDER = 99999;
-type MarkerState = 'normal' | 'hover' | 'selected' | 'visited';
+type MarkerState = 'normal' | 'hover' | 'selected' | 'visited' | 'next' | 'following';
 const MARKER_STATE_STYLES: Record<MarkerState, { scale: number; accent: string }> = {
   normal: { scale: 1, accent: '#f6f5e9' },
   hover: { scale: 1.15, accent: '#a7f3d0' },
   selected: { scale: 1.3, accent: '#d94f83' },
   visited: { scale: 0.85, accent: '#7da79b' },
+  next: { scale: 1.22, accent: '#38bdf8' },
+  following: { scale: 1.1, accent: '#fbbf24' },
 };
 const PHOTO_HEIGHT_METERS = 128;
 const PHOTO_BORDER_METERS = 1;
@@ -217,7 +219,7 @@ class PhotoView {
     });
     const mesh = new PhotoPlane(geometry, material, uniforms);
     mesh.name = 'ground-photo';
-    mesh.renderOrder = MARKER_RENDER_ORDER + 1;
+    mesh.renderOrder = MARKER_RENDER_ORDER + 4;
     const offset = latLngToMetersOffset(
       this.rec.lat,
       this.rec.lng,
@@ -322,9 +324,13 @@ class ChipView {
     hoveredIds: ReadonlySet<string>,
     selectedId: string | null,
     visitedIds: ReadonlySet<string>,
+    nextId: string | null,
+    followingId: string | null,
   ): void {
     for (const photo of this.photos) {
       const state: MarkerState = photo.rec.id === selectedId ? 'selected' :
+        photo.rec.id === nextId ? 'next' :
+        photo.rec.id === followingId ? 'following' :
         hoveredIds.has(photo.rec.id) ? 'hover' :
         visitedIds.has(photo.rec.id) ? 'visited' : 'normal';
       const material = this.getMarkerMaterial(photo.markerColor, state);
@@ -332,6 +338,8 @@ class ChipView {
       photo.marker.material = material;
       const scale = MARKER_STATE_STYLES[state].scale;
       photo.marker.scale.set(MARKER_WIDTH * scale, MARKER_HEIGHT * scale, 1);
+      photo.marker.renderOrder = MARKER_RENDER_ORDER +
+        (state === 'selected' ? 3 : state === 'next' ? 2 : state === 'following' ? 1 : 0);
     }
   }
 
@@ -384,6 +392,8 @@ export class PhotosManager extends THREE.EventDispatcher<PhotosManagerEventMap> 
   private hoveredPhotoIds = new Set<string>();
   private tourPhotoId: string | null = null;
   private tourVisitedIds: ReadonlySet<string> = new Set();
+  private tourNextId: string | null = null;
+  private tourFollowingId: string | null = null;
   private markerGroups: PhotoMarkerGroup[] = [];
   private markerGroupCamera = new THREE.Matrix4();
   private markerGroupChip: ChipView | null = null;
@@ -520,9 +530,16 @@ export class PhotosManager extends THREE.EventDispatcher<PhotosManagerEventMap> 
     this.updateMarkerStates();
   }
 
-  setTourProgress(photoId: string | null, visitedIds: ReadonlySet<string>): void {
+  setTourProgress(
+    photoId: string | null,
+    visitedIds: ReadonlySet<string>,
+    nextId: string | null,
+    followingId: string | null,
+  ): void {
     this.tourPhotoId = photoId;
     this.tourVisitedIds = visitedIds;
+    this.tourNextId = nextId;
+    this.tourFollowingId = followingId;
     this.updateMarkerStates();
   }
 
@@ -531,6 +548,8 @@ export class PhotosManager extends THREE.EventDispatcher<PhotosManagerEventMap> 
       this.hoveredPhotoIds,
       this.tourPhotoId ?? this.selectedPhoto?.id ?? null,
       this.tourVisitedIds,
+      this.tourNextId,
+      this.tourFollowingId,
     );
     this.dispatchEvent({ type: 'update' });
   }
@@ -635,6 +654,8 @@ export class PhotosManager extends THREE.EventDispatcher<PhotosManagerEventMap> 
   closeChip(): void {
     this.tourPhotoId = null;
     this.tourVisitedIds = new Set();
+    this.tourNextId = null;
+    this.tourFollowingId = null;
     this.hoveredPhotoIds.clear();
     this.markerGroupChip = null;
     this.markerGroups = [];

@@ -21,6 +21,7 @@ type Props = {
   photoCount: number;
   hasCurrentGeoNode: boolean;
   isPrinting: boolean;
+  disabled: boolean;
   result: JourneyBuildResult | null;
   onCurrentGeo: () => void;
   onOpenPhotoModal: () => void;
@@ -37,6 +38,7 @@ export function PhotoActions({
   photoCount,
   hasCurrentGeoNode,
   isPrinting,
+  disabled,
   result,
   onCurrentGeo,
   onOpenPhotoModal,
@@ -55,7 +57,7 @@ export function PhotoActions({
           <IconButton
             size="lg"
             aria-label={isLocating ? 'Locating...' : 'Current location'}
-            disabled={!viewer || isLocating}
+            disabled={disabled || !viewer || isLocating}
             onClick={onCurrentGeo}
           >
             <TargetIcon className="size-5" aria-hidden="true" />
@@ -68,7 +70,7 @@ export function PhotoActions({
             size="lg"
             aria-label="Photo visibility"
             aria-pressed={photoState.requested}
-            disabled={!viewer || !photoState.selected}
+            disabled={disabled || !viewer || !photoState.selected}
             onClick={() => {
               if (photoState.requested) viewer?.photosManager.hidePhoto();
               else void viewer?.photosManager.showPhoto();
@@ -85,7 +87,7 @@ export function PhotoActions({
           <IconButton
             size="lg"
             aria-label="Focus photo"
-            disabled={!viewer || !photoState.visible}
+            disabled={disabled || !viewer || !photoState.visible}
             onClick={() => viewer?.focusPhoto()}
           >
             <EnterFullScreenIcon className="size-5" aria-hidden="true" />
@@ -104,7 +106,7 @@ export function PhotoActions({
           <IconButton
             size="lg"
             aria-label="View Original Photo"
-            disabled={photoCount === 0}
+            disabled={disabled || photoCount === 0}
             onClick={onOpenPhotoModal}
           >
             <ImageIcon className="size-5" aria-hidden="true" />
@@ -116,7 +118,7 @@ export function PhotoActions({
           <IconButton
             size="lg"
             aria-label="Export A2 PNG"
-            disabled={!viewer || isPrinting}
+            disabled={disabled || !viewer || isPrinting}
             onClick={onPrint}
           >
             <DownloadIcon className="size-5" aria-hidden="true" />
@@ -126,12 +128,13 @@ export function PhotoActions({
       {children}
       {result && (
         <LoadFlatMap
+          disabled={disabled}
           data={result}
           onChipKeySelect={onGeoOpenByKey}
           onPhotoChipSelect={onPhotoChipSelect}
         />
       )}
-      {viewer && <OsmJobsCreate viewer={viewer} />}
+      {viewer && <OsmJobsCreate viewer={viewer} disabled={disabled} />}
     </div>
   );
 }
