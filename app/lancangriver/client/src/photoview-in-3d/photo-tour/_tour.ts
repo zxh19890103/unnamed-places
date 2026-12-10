@@ -19,7 +19,7 @@ export function buildPhotoTour(photos: readonly PhotoRecord[]) {
 }
 
 export type TourSpeed = 0.5 | 1 | 2;
-export type TourCameraHeight = 360 | 900 | 1500;
+export type TourCameraHeight = 180 | 360 | 900 | 1500;
 export type TourPhotoSize = 'sm' | 'md' | 'lg';
 export type TourMode = 'chip' | 'all';
 export type TourState = {
@@ -27,6 +27,7 @@ export type TourState = {
   mode: TourMode;
   autoplay: boolean;
   index: number;
+  photoIndex: number;
   navigation: number;
   speed: TourSpeed;
   showVisited: boolean;
@@ -44,6 +45,7 @@ export const initialTourState: TourState = {
   mode: 'chip',
   autoplay: false,
   index: 0,
+  photoIndex: 0,
   navigation: 0,
   speed: 1,
   showVisited: true,
@@ -73,7 +75,7 @@ type TourAction =
 export function tourReducer(state: TourState, action: TourAction): TourState {
   switch (action.type) {
     case 'start':
-      return { ...state, mode: action.mode, status: 'flying', autoplay: true, index: action.index, navigation: state.navigation + 1, visited: new Set(), viewChanging: false, error: null };
+      return { ...state, mode: action.mode, status: 'flying', autoplay: true, index: action.index, photoIndex: action.index, navigation: state.navigation + 1, visited: new Set(), viewChanging: false, error: null };
     case 'exit':
       return { ...initialTourState, speed: state.speed, showVisited: state.showVisited, firstPerson: state.firstPerson, cameraHeight: state.cameraHeight, photoSize: state.photoSize, photoSunlight: state.photoSunlight };
     case 'pause':
@@ -82,11 +84,12 @@ export function tourReducer(state: TourState, action: TourAction): TourState {
     case 'resume':
       return { ...state, status: 'flying', autoplay: true, navigation: state.navigation + 1, viewChanging: false, error: null };
     case 'select':
-      return { ...state, index: action.index, navigation: state.navigation + 1, status: 'flying', autoplay: action.autoplay ?? false, viewChanging: false, error: null };
+      return { ...state, index: action.index, photoIndex: state.firstPerson ? state.photoIndex : action.index, navigation: state.navigation + 1, status: 'flying', autoplay: action.autoplay ?? false, viewChanging: false, error: null };
     case 'arrive':
       return {
         ...state,
         status: state.autoplay ? 'holding' : 'paused',
+        photoIndex: state.index,
         viewChanging: false,
         visited: new Set([...state.visited, action.id]),
       };
@@ -100,6 +103,7 @@ export function tourReducer(state: TourState, action: TourAction): TourState {
       return {
         ...state,
         firstPerson: action.value,
+        photoIndex: state.index,
         viewChanging: state.status !== 'idle',
         navigation: state.navigation + 1,
         error: null,

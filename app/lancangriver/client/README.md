@@ -132,7 +132,9 @@ The current photo appears as a non-interactive HTML image at the top right,
 without cropping or adding a photo mesh to the scene. The **Photo size** controls
 offer **sm / md / lg** widths of **420 / 600 / 960 pixels** (default **md**),
 with a 4:3 frame constrained by the viewport.
-It updates at the start of navigation and stays visible while paused or completed.
+It updates at the start of navigation in oblique mode. In first-person mode,
+the current photo and clock remain until arrival at the next stop.
+It stays visible while paused or completed.
 Each new photo shows a loading placeholder, then fades in; failures show
 "Photo unavailable" rather than retaining the previous image. The original endpoint
 is used because cached thumbnails are only 128 pixels. The controls retain the
@@ -140,24 +142,31 @@ filename/time without a duplicate thumbnail. On narrow screens, the photo shrink
 and the controls sit below it. Exiting or a blocking modal/export hides the overlay.
 
 **First person view**, below **Highlight visited markers**, is off by default.
-Its **Camera height** presets are **360 / 900 / 1500 metres**, defaulting to
-360 metres above the photo/available terrain. Height controls are disabled outside
+Its **Camera height** presets are **180 / 360 / 900 / 1500 metres**, defaulting to
+360 metres above the photo/available terrain. The 180-metre preset offers a closer
+view without changing imagery settings or the existing 300-metre LOD distance floor.
+Height controls are disabled outside
 first-person mode. Changing height smoothly adjusts the current stop without
 changing the photo, visited state, or autoplay. Height and photo-size preferences
 survive exit/restart for the selected chip. The camera sits behind the current
-photo anchor by half the selected height (180 metres at 360 metres), opposite
-the retained viewing direction when positioning the camera. Terrain clearance is sampled at
+photo anchor by 65% of the selected height (234 metres at 360 metres), opposite
+the incoming travel heading when positioning the camera. Terrain clearance is sampled at
 the offset camera position; no extra height is added for framing. Current-marker
 visibility is best-effort, with field of view and imagery quality settings unchanged.
-Travel retains the incoming viewing direction rather than turning with each leg.
-At each stop, the next location at least 20 metres away is checked against a
-safe area of the viewport, accounting for the journey controls and overlays.
-The camera turns smoothly only when needed to bring that marker into the safe
-area. Downward tilt remains capped at 60 degrees; terrain, the tilt limit, or
-overlays can prevent a marker from being visible. Stops less than 20 metres from
+First-person autoplay follows an observe-orient-travel loop: look at the current
+marker for 2 seconds, turn in place toward the next marker, look ahead for
+0.7 seconds, then travel. Timings scale with playback speed. Turns below 3 degrees
+are skipped. Travel retains the departure direction until the final descent,
+which smoothly blends into looking at the arrival marker. No overlay avoidance
+is applied. Downward tilt remains capped at 60 degrees; terrain or overlays
+can still obscure a marker. For another chip, the departure uses its geographic
+direction before the existing lift-and-dissolve transition.
+Stops less than 20 metres from
 the last distinct photo anchor keep that camera position, while each photo is
 still shown. Height changes rescale the rear offset without changing that anchor.
-If no distinct location remains, the incoming view is retained.
+Nearby stops skip departure orientation and miniature flights, and only adjust
+the observation direction when needed. Every photo still gets its observation
+time. The final photo is observed without another departure turn.
 Switching the checkbox adjusts the current stop without changing its index,
 visited state, or autoplay setting; unchecking restores the oblique view.
 

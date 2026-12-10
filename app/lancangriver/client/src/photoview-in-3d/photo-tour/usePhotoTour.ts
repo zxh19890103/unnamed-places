@@ -59,6 +59,7 @@ export function usePhotoTour(
   }, [journey]);
   const [state, dispatch] = useReducer(tourReducer, initialTourState);
   const [loading, setLoading] = useState(false);
+  const [departurePhase, setDeparturePhase] = useState<'orienting' | 'looking-ahead' | null>(null);
   const data = state.mode === 'all' ? allData : chipData;
   const flight = useRef<AbortController | null>(null);
   const snapshot = useRef<{ position: Vector3; target: Vector3 } | null>(null);
@@ -158,7 +159,7 @@ export function usePhotoTour(
 
   useEffect(() => {
     try {
-      const photo = active && state.photoSunlight ? data.stops[state.index]?.photo : null;
+      const photo = active && state.photoSunlight ? data.stops[state.firstPerson ? state.photoIndex : state.index]?.photo : null;
       if (active && state.photoSunlight && !photo) {
         throw new Error('The photo for journey sunlight is unavailable.');
       }
@@ -167,7 +168,7 @@ export function usePhotoTour(
       console.error('Failed to update photo journey sunlight:', error);
       dispatch({ type: 'fail', message: error instanceof Error ? error.message : 'Could not update photo sunlight.' });
     }
-  }, [viewer, active, data.stops, state.index, state.photoSunlight]);
+  }, [viewer, active, data.stops, state.index, state.photoIndex, state.firstPerson, state.photoSunlight]);
 
   useEffect(() => () => viewer.setPhotoSunlight(null), [viewer]);
 
@@ -275,39 +276,36 @@ export function usePhotoTour(
         pendingWorld.current = null;
         setLoading(false);
         const current = stateRef.current;
+        const progressIndex = current.firstPerson ? current.photoIndex : current.index;
         viewer.photosManager.setTourProgress(
-          photo.id,
+          data.stops[progressIndex]?.photo.id ?? null,
           current.showVisited ? current.visited : new Set(),
-          data.stops[current.index + 1]?.photo.id ?? null,
-          data.stops[current.index + 2]?.photo.id ?? null,
+          data.stops[progressIndex + 1]?.photo.id ?? null,
+          data.stops[progressIndex + 2]?.photo.id ?? null,
         );
       }
       if (controller.signal.aborted) return false;
-      selecting.current = true;
-      try {
-        if (viewer.photosManager.selectedPhoto?.id !== photo.id) viewer.selectPhoto(photo, 'tour');
-      } finally {
-        selecting.current = false;
-      }
+      const selectPhoto = () => {
+        selecting.current = true;
+        try {
+          if (viewer.photosManager.selectedPhoto?.id !== photo.id) viewer.selectPhoto(photo, 'tour');
+        } finally {
+          selecting.current = false;
+        }
+      };
+      if (!state.firstPerson) selectPhoto();
       const fly = () => {
         if (!state.firstPerson) {
           firstPersonCamera.current.reset();
           return flyToTourPhoto(viewer, photo, state.speed, controller.signal);
         }
-        if (state.mode === 'chip') {
-          return firstPersonCamera.current.flyTo(viewer, data.stops.map((stop) => stop.photo), state.index, state.speed, controller.signal, state.cameraHeight);
-        }
-        const localPhotos: PhotoRecord[] = [];
-        for (const stop of data.stops.slice(state.index)) {
-          if (photoNodes.get(stop.photo.id)?.chipKey !== node?.chipKey) break;
-          localPhotos.push(stop.photo);
-        }
-        return firstPersonCamera.current.flyTo(viewer, localPhotos, 0, state.speed, controller.signal, state.cameraHeight);
+        return firstPersonCamera.current.flyTo(viewer, photo, state.speed, controller.signal, state.cameraHeight);
       };
       const [finished, revealed] = await Promise.all([
         fly(),
         worldTransition.current.fade(reducedMotion ? 0 : 1800 / state.speed, controller.signal),
       ]);
+      if (finished && revealed && !controller.signal.aborted && state.firstPerson) selectPhoto();
       return finished && revealed;
     };
     void navigate().then((finished) => {
@@ -330,12 +328,41 @@ export function usePhotoTour(
 
   useEffect(() => {
     if (state.status !== 'holding' || state.viewChanging || blocked) return;
-    const timer = window.setTimeout(() => {
-      if (state.index === data.stops.length - 1) dispatch({ type: 'end' });
-      else dispatch({ type: 'select', index: state.index + 1, autoplay: true });
-    }, 3000 / state.speed);
-    return () => window.clearTimeout(timer);
-  }, [state.status, state.index, state.speed, state.viewChanging, data.stops.length, blocked]);
+    const controller = new AbortController();
+    flight.current = controller;
+    const depart = async () => {
+      if (!await waitForTransition((state.firstPerson ? 2000 : 3000) / state.speed, controller.signal)) return;
+      const current = data.stops[state.index]?.photo;
+      const next = data.stops[state.index + 1]?.photo;
+      if (!current) throw new Error('The current journey photo is unavailable.');
+      if (!next) {
+        dispatch({ type: 'end' });
+        return;
+      }
+      if (state.firstPerson) {
+        setDeparturePhase('orienting');
+        const result = await firstPersonCamera.current.orientToNext(viewer, current, next, state.speed, controller.signal);
+        if (result === 'aborted') {
+          if (!controller.signal.aborted) dispatch({ type: 'pause' });
+          return;
+        }
+        if (result === 'oriented') {
+          setDeparturePhase('looking-ahead');
+          if (!await waitForTransition(700 / state.speed, controller.signal)) return;
+        }
+      }
+      if (!controller.signal.aborted) dispatch({ type: 'select', index: state.index + 1, autoplay: true });
+    };
+    void depart().catch((error) => {
+      if (controller.signal.aborted) return;
+      console.error('Photo journey departure failed:', error);
+      dispatch({ type: 'fail', message: error instanceof Error ? error.message : 'Photo journey departure failed.' });
+    });
+    return () => {
+      controller.abort();
+      setDeparturePhase(null);
+    };
+  }, [viewer, state.status, state.index, state.navigation, state.speed, state.firstPerson, state.viewChanging, data.stops, blocked]);
 
   useEffect(() => {
     if (!active) return;
@@ -344,11 +371,12 @@ export function usePhotoTour(
     void chip?.ready.then(() => {
       if (cancelled || viewer.photosManager.chip !== chip) return;
       const current = stateRef.current;
+      const progressIndex = current.firstPerson ? current.photoIndex : current.index;
       viewer.photosManager.setTourProgress(
-        data.stops[current.index]?.photo.id ?? null,
+        data.stops[progressIndex]?.photo.id ?? null,
         current.showVisited ? current.visited : new Set(),
-        data.stops[current.index + 1]?.photo.id ?? null,
-        data.stops[current.index + 2]?.photo.id ?? null,
+        data.stops[progressIndex + 1]?.photo.id ?? null,
+        data.stops[progressIndex + 2]?.photo.id ?? null,
       );
     }).catch((error) => {
       if (cancelled || viewer.photosManager.chip !== chip) return;
@@ -363,13 +391,14 @@ export function usePhotoTour(
 
   useEffect(() => {
     if (!active) return;
+    const progressIndex = state.firstPerson ? state.photoIndex : state.index;
     viewer.photosManager.setTourProgress(
-      data.stops[state.index]?.photo.id ?? null,
+      data.stops[progressIndex]?.photo.id ?? null,
       state.showVisited ? state.visited : new Set(),
-      data.stops[state.index + 1]?.photo.id ?? null,
-      data.stops[state.index + 2]?.photo.id ?? null,
+      data.stops[progressIndex + 1]?.photo.id ?? null,
+      data.stops[progressIndex + 2]?.photo.id ?? null,
     );
-  }, [viewer, data.stops, active, state.index, state.visited, state.showVisited]);
+  }, [viewer, data.stops, active, state.index, state.photoIndex, state.firstPerson, state.visited, state.showVisited]);
 
-  return { data, chipData, allData, state, dispatch, active, loading, start, pause, select, exit };
+  return { data, chipData, allData, state, dispatch, active, loading, departurePhase, start, pause, select, exit };
 }

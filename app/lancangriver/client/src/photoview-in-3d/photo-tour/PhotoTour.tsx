@@ -20,13 +20,13 @@ type Props = {
 };
 
 export function PhotoTour({ viewer, geoNode, journey, onOpenGeoNode, blocked, onActiveChange }: Props) {
-  const { data, chipData, allData, state, dispatch, active, loading, start, pause, select, exit } =
+  const { data, chipData, allData, state, dispatch, active, loading, departurePhase, start, pause, select, exit } =
     usePhotoTour(viewer, geoNode, journey, onOpenGeoNode, blocked);
   useEffect(() => {
     onActiveChange(active);
     return () => onActiveChange(false);
   }, [active, onActiveChange]);
-  const stop = data.stops[state.index];
+  const stop = data.stops[state.firstPerson ? state.photoIndex : state.index];
   const canStart = chipData.stops.length >= 2;
   const unavailable = chipData.stops.length === 0
     ? 'No photos with valid location and capture time.'
@@ -47,7 +47,8 @@ export function PhotoTour({ viewer, geoNode, journey, onOpenGeoNode, blocked, on
     : 'The selected photo needs a valid location and capture time.';
   const moving = state.autoplay || state.status === 'flying' || state.viewChanging;
   const status = loading ? 'Loading next location' : state.viewChanging ? 'Adjusting view' : state.status === 'flying' ? 'Flying to photo'
-    : state.status === 'holding' ? 'Playing'
+    : state.status === 'holding' ? departurePhase === 'orienting' ? 'Facing next photo'
+      : departurePhase === 'looking-ahead' ? 'Looking ahead' : state.firstPerson ? 'Observing current photo' : 'Playing'
     : state.status === 'ended' ? 'Journey complete' : 'Paused';
 
   return (
@@ -211,7 +212,7 @@ export function PhotoTour({ viewer, geoNode, journey, onOpenGeoNode, blocked, on
             <fieldset disabled={!state.firstPerson} className="space-y-2 disabled:opacity-50">
               <legend className="text-jade-text-muted">Camera height</legend>
               <div className="flex flex-wrap gap-2">
-                {([360, 900, 1500] satisfies TourCameraHeight[]).map((height) => (
+                {([180, 360, 900, 1500] satisfies TourCameraHeight[]).map((height) => (
                   <Button key={height} size="sm" variant={state.cameraHeight === height ? 'primary' : 'secondary'}
                     aria-pressed={state.cameraHeight === height} onClick={() => dispatch({ type: 'camera-height', height })}>
                     {height} m
