@@ -409,10 +409,9 @@ class TileGridCell extends THREE.Group {
   }
 
   get tourTerrainStatus(): 'loading' | 'ready' | 'failed' {
-    if (this.demFailed || (this.tileMesh?.satelliteSettled && this.tileMesh.material.uniforms.hasSatellite.value !== 1)) {
-      return 'failed';
-    }
-    return this.ready ? 'ready' : 'loading';
+    const satelliteSettled = !!this.tileMesh?.satelliteSettled;
+    if (!(this.demReady || this.demFailed) || !satelliteSettled) return 'loading';
+    return this.demFailed || this.tileMesh?.material.uniforms.hasSatellite.value !== 1 ? 'failed' : 'ready';
   }
 
   getMaximumGroundElevation(bounds: THREE.Box2): number | null {
@@ -817,17 +816,21 @@ export class TileGrid extends THREE.Group<TileEvents> {
   getTourTerrainStatus(point: THREE.Vector3): 'loading' | 'ready' | 'failed' | 'outside' {
     const cells = this.children.filter((child) => child instanceof TileGridCell);
     if (cells.length === 0) return 'loading';
-    let status: 'loading' | 'ready' | 'failed' | 'outside' = 'outside';
+    let found = false;
+    let loading = false;
+    let failed = false;
     this.traverseVisible((child) => {
       if (!(child instanceof TileGridCell) || !child.tileMesh?.visible) return;
       if (point.x < child.volume.min.x || point.x > child.volume.max.x ||
           point.z < child.volume.min.z || point.z > child.volume.max.z) return;
+      found = true;
       const current = child.tourTerrainStatus;
-      if (status === 'outside' || current === 'failed' || (current === 'loading' && status === 'ready')) {
-        status = current;
-      }
+      loading ||= current === 'loading';
+      failed ||= current === 'failed';
     });
-    return status;
+    if (!found) return 'outside';
+    if (loading) return 'loading';
+    return failed ? 'failed' : 'ready';
   }
 
   getMaximumGroundElevation(bounds: THREE.Box2): number | null {

@@ -35,6 +35,7 @@ export type TourState = {
   cameraHeight: TourCameraHeight;
   photoSize: TourPhotoSize;
   photoSunlight: boolean;
+  waitForTiles: boolean;
   viewChanging: boolean;
   visited: ReadonlySet<string>;
   error: string | null;
@@ -53,6 +54,7 @@ export const initialTourState: TourState = {
   cameraHeight: 360,
   photoSize: 'md',
   photoSunlight: false,
+  waitForTiles: true,
   viewChanging: false,
   visited: new Set(),
   error: null,
@@ -69,6 +71,7 @@ type TourAction =
   | { type: 'camera-height'; height: TourCameraHeight }
   | { type: 'photo-size'; size: TourPhotoSize }
   | { type: 'photo-sunlight'; value: boolean }
+  | { type: 'wait-for-tiles'; value: boolean }
   | { type: 'view-ready' }
   | { type: 'fail'; message: string };
 
@@ -77,7 +80,7 @@ export function tourReducer(state: TourState, action: TourAction): TourState {
     case 'start':
       return { ...state, mode: action.mode, status: 'flying', autoplay: true, index: action.index, photoIndex: action.index, navigation: state.navigation + 1, visited: new Set(), viewChanging: false, error: null };
     case 'exit':
-      return { ...initialTourState, speed: state.speed, showVisited: state.showVisited, firstPerson: state.firstPerson, cameraHeight: state.cameraHeight, photoSize: state.photoSize, photoSunlight: state.photoSunlight };
+      return { ...initialTourState, speed: state.speed, showVisited: state.showVisited, firstPerson: state.firstPerson, cameraHeight: state.cameraHeight, photoSize: state.photoSize, photoSunlight: state.photoSunlight, waitForTiles: state.waitForTiles };
     case 'pause':
       return state.status === 'idle' || (state.status === 'ended' && !state.viewChanging) ? state :
         { ...state, status: state.status === 'ended' ? 'ended' : 'paused', autoplay: false, viewChanging: false };
@@ -122,6 +125,8 @@ export function tourReducer(state: TourState, action: TourAction): TourState {
       return { ...state, photoSize: action.size };
     case 'photo-sunlight':
       return { ...state, photoSunlight: action.value };
+    case 'wait-for-tiles':
+      return { ...state, waitForTiles: action.value };
     case 'fail':
       return { ...state, status: 'paused', autoplay: false, viewChanging: false, error: action.message };
   }

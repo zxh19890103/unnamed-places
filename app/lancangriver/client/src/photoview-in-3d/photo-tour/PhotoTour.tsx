@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ChevronLeftIcon, ChevronRightIcon, ClockIcon, Cross1Icon, PauseIcon, PlayIcon, ResetIcon,
@@ -22,10 +22,14 @@ type Props = {
 export function PhotoTour({ viewer, geoNode, journey, onOpenGeoNode, blocked, onActiveChange }: Props) {
   const { data, chipData, allData, state, dispatch, active, loading, departurePhase, start, pause, select, exit } =
     usePhotoTour(viewer, geoNode, journey, onOpenGeoNode, blocked);
+  const [isMinimized, setIsMinimized] = useState(false);
   useEffect(() => {
     onActiveChange(active);
     return () => onActiveChange(false);
   }, [active, onActiveChange]);
+  useEffect(() => {
+    if (!active) setIsMinimized(false);
+  }, [active]);
   const stop = data.stops[state.firstPerson ? state.photoIndex : state.index];
   const canStart = chipData.stops.length >= 2;
   const unavailable = chipData.stops.length === 0
@@ -104,133 +108,166 @@ export function PhotoTour({ viewer, geoNode, journey, onOpenGeoNode, blocked, on
         <aside
           id="photo-tour-controls"
           aria-label="Photo Journey controls"
-          className="fixed left-18 top-1/2 z-20 max-h-[calc(100dvh-2rem)] w-72 max-w-[calc(100vw-5.5rem)] -translate-y-1/2 space-y-4 overflow-y-auto rounded-2xl border border-slate-500 ring ring-offset-1 bg-jade-panel/95 p-4 text-sm text-jade-text shadow-2xl backdrop-blur-md max-sm:top-[calc(24dvh+6rem)] max-sm:max-h-[calc(76dvh-7rem)] max-sm:translate-y-0"
+          className={isMinimized
+            ? 'fixed left-18 top-1/2 z-20 w-fit max-w-[calc(100vw-5.5rem)] -translate-y-1/2 rounded-2xl border border-slate-500 ring ring-offset-1 bg-jade-panel/95 px-3 py-2 text-sm text-jade-text shadow-2xl backdrop-blur-md max-sm:top-[calc(24dvh+6rem)] max-sm:translate-y-0'
+            : 'fixed left-18 top-1/2 z-20 max-h-[calc(100dvh-2rem)] w-72 max-w-[calc(100vw-5.5rem)] -translate-y-1/2 space-y-4 overflow-y-auto rounded-2xl border border-slate-500 ring ring-offset-1 bg-jade-panel/95 p-4 text-sm text-jade-text shadow-2xl backdrop-blur-md max-sm:top-[calc(24dvh+6rem)] max-sm:max-h-[calc(76dvh-7rem)] max-sm:translate-y-0'}
         >
-          <header className="flex items-start justify-between gap-2">
-            <div>
-              <h2 className="font-share-tech-mono text-lg">Photo Journey</h2>
-              <p className="text-xs text-jade-text-muted">
-                {state.mode === 'all' ? `All photos${geoNode ? ` · ${geoNode.displayLabel}` : ''}` : geoNode?.displayLabel}
+          <header className={isMinimized ? 'flex items-center justify-between gap-3' : 'flex items-start justify-between gap-2'}>
+            {isMinimized ? (
+              <p
+                role="status"
+                aria-live="polite"
+                aria-label={`Photo ${state.index + 1} of ${data.stops.length}`}
+                className="w-20 shrink-0 whitespace-nowrap text-center font-mono tabular-nums"
+              >
+                {state.index + 1}/{data.stops.length}
               </p>
+            ) : (
+              <div>
+                <h2 className="font-share-tech-mono text-lg">Photo Journey</h2>
+                <p className="text-xs text-jade-text-muted">
+                  {state.mode === 'all' ? `All photos${geoNode ? ` · ${geoNode.displayLabel}` : ''}` : geoNode?.displayLabel}
+                </p>
+              </div>
+            )}
+            <div className="flex items-center gap-1">
+              <IconButton
+                size="xs"
+                variant="secondary"
+                aria-label={isMinimized ? 'Restore Photo Journey panel' : 'Minimize Photo Journey panel'}
+                aria-expanded={!isMinimized}
+                aria-controls="photo-tour-controls-content"
+                onClick={() => setIsMinimized((value) => !value)}
+              >
+                {isMinimized ? <ChevronRightIcon aria-hidden="true" /> : <ChevronLeftIcon aria-hidden="true" />}
+              </IconButton>
+              {!isMinimized && (
+                <IconButton size="xs" variant="secondary" aria-label="Exit Photo Journey" onClick={() => exit()}>
+                  <Cross1Icon aria-hidden="true" />
+                </IconButton>
+              )}
             </div>
-            <IconButton size="xs" variant="secondary" aria-label="Exit Photo Journey" onClick={() => exit()}>
-              <Cross1Icon aria-hidden="true" />
-            </IconButton>
           </header>
-          <p role="status" aria-live="polite" className="text-xs">
-            {status} · Photo {state.index + 1} of {data.stops.length}
-          </p>
-          <div aria-label="Upcoming marker colors" className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-jade-text-muted">
-            <span className="flex items-center gap-1"><span aria-hidden="true" className="size-2 rounded-full bg-sky-400" />Next</span>
-            <span className="flex items-center gap-1"><span aria-hidden="true" className="size-2 rounded-full bg-amber-400" />Following</span>
-          </div>
-          <div className="space-y-1">
-            <p className="break-words text-jade-text">{stop.photo.filePath.split(/[\\/]/).pop()}</p>
-            <p className="text-xs text-jade-text-muted">{formatTourTime(stop.photo)}</p>
-          </div>
-          <div className="flex items-center justify-between gap-2">
-            <IconButton
-              variant="secondary"
-              aria-label="Previous journey photo"
-              disabled={state.index === 0}
-              onClick={() => select(state.index - 1)}
-            >
-              <ChevronLeftIcon aria-hidden="true" />
-            </IconButton>
-            <Button
-              variant="primary"
-              onClick={() => {
-                if (moving) pause();
-                else if (state.status === 'ended') start(state.mode, true);
-                else dispatch({ type: 'resume' });
-              }}
-            >
-              {moving ? <PauseIcon aria-hidden="true" /> : <PlayIcon aria-hidden="true" />}
-              {moving ? 'Pause' : state.status === 'ended' ? 'Replay' : 'Resume'}
-            </Button>
-            <IconButton
-              variant="secondary"
-              aria-label="Next journey photo"
-              disabled={state.index === data.stops.length - 1}
-              onClick={() => select(state.index + 1)}
-            >
-              <ChevronRightIcon aria-hidden="true" />
-            </IconButton>
-          </div>
-          <label className="block space-y-1 text-xs">
-            <span>Journey timeline</span>
-            <input
-              type="range"
-              min={0}
-              max={data.stops.length - 1}
-              value={state.index}
-              onChange={(event) => select(Number(event.target.value))}
-              aria-label="Journey timeline"
-              aria-valuetext={`Photo ${state.index + 1} of ${data.stops.length}: ${formatTourTime(stop.photo)}`}
-              className="w-full cursor-pointer accent-jade-river"
-            />
-            <span className="flex justify-between gap-2 text-jade-text-muted">
-              <span>Earliest</span><span>Latest</span>
-            </span>
-          </label>
-          <fieldset className="space-y-2">
-            <legend className="mb-2 text-xs text-jade-text-muted">Playback speed</legend>
-            <div className="flex gap-2">
-              {([0.5, 1, 2] satisfies TourSpeed[]).map((speed) => (
-                <Button
-                  key={speed}
-                  size="sm"
-                  variant={state.speed === speed ? 'primary' : 'secondary'}
-                  aria-pressed={state.speed === speed}
-                  onClick={() => dispatch({ type: 'speed', speed })}
-                >
-                  {speed}x
-                </Button>
-              ))}
+          <div id="photo-tour-controls-content" hidden={isMinimized} className="space-y-4">
+            <p role="status" aria-live="polite" className="text-xs">
+              {status} · Photo {state.index + 1} of {data.stops.length}
+            </p>
+            <div aria-label="Upcoming marker colors" className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-jade-text-muted">
+              <span className="flex items-center gap-1"><span aria-hidden="true" className="size-2 rounded-full bg-sky-400" />Next</span>
+              <span className="flex items-center gap-1"><span aria-hidden="true" className="size-2 rounded-full bg-amber-400" />Following</span>
             </div>
-          </fieldset>
-          <fieldset className="space-y-2">
-            <legend className="text-xs text-jade-text-muted">Photo size</legend>
-            <div className="flex gap-2">
-              {(['sm', 'md', 'lg'] satisfies TourPhotoSize[]).map((size) => (
-                <Button key={size} size="sm" variant={state.photoSize === size ? 'primary' : 'secondary'}
-                  aria-pressed={state.photoSize === size} onClick={() => dispatch({ type: 'photo-size', size })}>
-                  {size}
-                </Button>
-              ))}
+            <div className="space-y-1">
+              <p className="break-words text-jade-text">{stop.photo.filePath.split(/[\\/]/).pop()}</p>
+              <p className="text-xs text-jade-text-muted">{formatTourTime(stop.photo)}</p>
             </div>
-          </fieldset>
-          <div className="space-y-2 text-xs">
-            <label className="flex cursor-pointer items-center gap-2">
-              <input type="checkbox" checked={state.showVisited} onChange={(event) => dispatch({ type: 'visited', value: event.target.checked })} className="accent-jade-river" />
-              Highlight visited markers
+            <div className="flex items-center justify-between gap-2">
+              <IconButton
+                variant="secondary"
+                aria-label="Previous journey photo"
+                disabled={state.index === 0}
+                onClick={() => select(state.index - 1)}
+              >
+                <ChevronLeftIcon aria-hidden="true" />
+              </IconButton>
+              <Button
+                variant="primary"
+                onClick={() => {
+                  if (moving) pause();
+                  else if (state.status === 'ended') start(state.mode, true);
+                  else dispatch({ type: 'resume' });
+                }}
+              >
+                {moving ? <PauseIcon aria-hidden="true" /> : <PlayIcon aria-hidden="true" />}
+                {moving ? 'Pause' : state.status === 'ended' ? 'Replay' : 'Resume'}
+              </Button>
+              <IconButton
+                variant="secondary"
+                aria-label="Next journey photo"
+                disabled={state.index === data.stops.length - 1}
+                onClick={() => select(state.index + 1)}
+              >
+                <ChevronRightIcon aria-hidden="true" />
+              </IconButton>
+            </div>
+            <label className="block space-y-1 text-xs">
+              <span>Journey timeline</span>
+              <input
+                type="range"
+                min={0}
+                max={data.stops.length - 1}
+                value={state.index}
+                onChange={(event) => select(Number(event.target.value))}
+                aria-label="Journey timeline"
+                aria-valuetext={`Photo ${state.index + 1} of ${data.stops.length}: ${formatTourTime(stop.photo)}`}
+                className="w-full cursor-pointer accent-jade-river"
+              />
+              <span className="flex justify-between gap-2 text-jade-text-muted">
+                <span>Earliest</span><span>Latest</span>
+              </span>
             </label>
-            <label className="flex cursor-pointer items-center gap-2">
-              <input type="checkbox" checked={state.firstPerson} onChange={(event) => dispatch({ type: 'first-person', value: event.target.checked })} className="accent-jade-river" />
-              First person view
-            </label>
-            <fieldset disabled={!state.firstPerson} className="space-y-2 disabled:opacity-50">
-              <legend className="text-jade-text-muted">Camera height</legend>
-              <div className="flex flex-wrap gap-2">
-                {([180, 360, 900, 1500] satisfies TourCameraHeight[]).map((height) => (
-                  <Button key={height} size="sm" variant={state.cameraHeight === height ? 'primary' : 'secondary'}
-                    aria-pressed={state.cameraHeight === height} onClick={() => dispatch({ type: 'camera-height', height })}>
-                    {height} m
+            <fieldset className="space-y-2">
+              <legend className="mb-2 text-xs text-jade-text-muted">Playback speed</legend>
+              <div className="flex gap-2">
+                {([0.5, 1, 2] satisfies TourSpeed[]).map((speed) => (
+                  <Button
+                    key={speed}
+                    size="sm"
+                    variant={state.speed === speed ? 'primary' : 'secondary'}
+                    aria-pressed={state.speed === speed}
+                    onClick={() => dispatch({ type: 'speed', speed })}
+                  >
+                    {speed}x
                   </Button>
                 ))}
               </div>
             </fieldset>
-            <label className="flex cursor-pointer items-center gap-2">
-              <input type="checkbox" checked={state.photoSunlight} onChange={(event) => dispatch({ type: 'photo-sunlight', value: event.target.checked })} className="accent-jade-river" />
-              Use photo-time sunlight
-            </label>
+            <fieldset className="space-y-2">
+              <legend className="text-xs text-jade-text-muted">Photo size</legend>
+              <div className="flex gap-2">
+                {(['sm', 'md', 'lg'] satisfies TourPhotoSize[]).map((size) => (
+                  <Button key={size} size="sm" variant={state.photoSize === size ? 'primary' : 'secondary'}
+                    aria-pressed={state.photoSize === size} onClick={() => dispatch({ type: 'photo-size', size })}>
+                    {size}
+                  </Button>
+                ))}
+              </div>
+            </fieldset>
+            <div className="space-y-2 text-xs">
+              <label className="flex cursor-pointer items-center gap-2">
+                <input type="checkbox" checked={state.showVisited} onChange={(event) => dispatch({ type: 'visited', value: event.target.checked })} className="accent-jade-river" />
+                Highlight visited markers
+              </label>
+              <label className="flex cursor-pointer items-center gap-2">
+                <input type="checkbox" checked={state.firstPerson} onChange={(event) => dispatch({ type: 'first-person', value: event.target.checked })} className="accent-jade-river" />
+                First person view
+              </label>
+              <fieldset disabled={!state.firstPerson} className="space-y-2 disabled:opacity-50">
+                <legend className="text-jade-text-muted">Camera height</legend>
+                <div className="flex flex-wrap gap-2">
+                  {([180, 360, 900, 1500] satisfies TourCameraHeight[]).map((height) => (
+                    <Button key={height} size="sm" variant={state.cameraHeight === height ? 'primary' : 'secondary'}
+                      aria-pressed={state.cameraHeight === height} onClick={() => dispatch({ type: 'camera-height', height })}>
+                      {height} m
+                    </Button>
+                  ))}
+                </div>
+              </fieldset>
+              <label className="flex cursor-pointer items-center gap-2">
+                <input type="checkbox" checked={state.photoSunlight} onChange={(event) => dispatch({ type: 'photo-sunlight', value: event.target.checked })} className="accent-jade-river" />
+                Use photo-time sunlight
+              </label>
+              <label className="flex cursor-pointer items-center gap-2">
+                <input type="checkbox" checked={state.waitForTiles} onChange={(event) => dispatch({ type: 'wait-for-tiles', value: event.target.checked })} className="accent-jade-river" />
+                Wait for terrain and satellite tiles before continuing
+              </label>
+            </div>
+            <Button size="sm" variant="secondary" onClick={() => start(state.mode, true)}>
+              <ResetIcon aria-hidden="true" /> Restart Journey
+            </Button>
+            {excluded && <p className="text-xs text-jade-text-muted">{excluded}</p>}
+            {state.error && <p role="alert" className="text-xs text-jade-error">{state.error}</p>}
+            <p className="text-xs text-jade-text-muted">Drag or zoom to pause. Escape exits.</p>
           </div>
-          <Button size="sm" variant="secondary" onClick={() => start(state.mode, true)}>
-            <ResetIcon aria-hidden="true" /> Restart Journey
-          </Button>
-          {excluded && <p className="text-xs text-jade-text-muted">{excluded}</p>}
-          {state.error && <p role="alert" className="text-xs text-jade-error">{state.error}</p>}
-          <p className="text-xs text-jade-text-muted">Drag or zoom to pause. Escape exits.</p>
         </aside>,
         document.body,
       )}

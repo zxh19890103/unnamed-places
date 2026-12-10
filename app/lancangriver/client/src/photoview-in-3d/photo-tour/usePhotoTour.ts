@@ -13,7 +13,7 @@ async function waitForTourWorld(
   viewer: PhotoviewViewer,
   photo: PhotoRecord,
   signal: AbortSignal,
-): Promise<'ready' | 'outside' | 'aborted'> {
+): Promise<'ready' | 'failed' | 'outside' | 'aborted'> {
   const chip = viewer.photosManager.chip;
   const grid = viewer.tileGrid;
   if (!chip || !grid) throw new Error('The photo journey location is unavailable.');
@@ -30,8 +30,7 @@ async function waitForTourWorld(
       const marker = chip.photos.find((item) => item.rec.id === photo.id)?.marker;
       if (!marker) throw new Error('The journey photo marker is unavailable in this location.');
       const terrain = grid.getTourTerrainStatus(marker.position);
-      if (terrain === 'ready' || terrain === 'outside') return terrain;
-      if (terrain === 'failed') throw new Error('Terrain or satellite imagery failed to load for this photo.');
+      if (terrain !== 'loading') return terrain;
     }
     if (performance.now() >= deadline) throw new Error('Loading the photo journey location timed out.');
     await new Promise<void>((resolve) => window.setTimeout(resolve, 100));
@@ -263,14 +262,17 @@ export function usePhotoTour(
           setLoading(true);
         }
         if (controller.signal.aborted) return false;
-        let readiness = await waitForTourWorld(viewer, photo, controller.signal);
-        if (readiness === 'outside') {
-          if (!await openWorld({ ...node, representativeLat: photo.lat, representativeLng: photo.lng })) return false;
+        if (state.waitForTiles) {
+          setLoading(true);
+          let readiness = await waitForTourWorld(viewer, photo, controller.signal);
+          if (readiness === 'outside') {
+            if (!await openWorld({ ...node, representativeLat: photo.lat, representativeLng: photo.lng })) return false;
+            if (controller.signal.aborted) return false;
+            readiness = await waitForTourWorld(viewer, photo, controller.signal);
+          }
+          if (readiness === 'outside') throw new Error('The journey photo is outside the loaded terrain.');
           if (controller.signal.aborted) return false;
-          readiness = await waitForTourWorld(viewer, photo, controller.signal);
         }
-        if (readiness === 'outside') throw new Error('The journey photo is outside the loaded terrain.');
-        if (controller.signal.aborted || readiness === 'aborted') return false;
         if (hold && !await hold) return false;
         failedWorld.current = null;
         pendingWorld.current = null;
@@ -283,6 +285,11 @@ export function usePhotoTour(
           data.stops[progressIndex + 1]?.photo.id ?? null,
           data.stops[progressIndex + 2]?.photo.id ?? null,
         );
+      } else if (state.waitForTiles) {
+        setLoading(true);
+        const readiness = await waitForTourWorld(viewer, photo, controller.signal);
+        if (controller.signal.aborted || readiness === 'aborted') return false;
+        setLoading(false);
       }
       if (controller.signal.aborted) return false;
       const selectPhoto = () => {
@@ -324,7 +331,7 @@ export function usePhotoTour(
       controller.abort();
       setLoading(false);
     };
-  }, [viewer, data.stops, photoNodes, state.mode, state.index, state.navigation, state.status, state.speed, state.firstPerson, state.cameraHeight, state.viewChanging, blocked]);
+  }, [viewer, data.stops, photoNodes, state.mode, state.index, state.navigation, state.status, state.speed, state.firstPerson, state.cameraHeight, state.viewChanging, state.waitForTiles, blocked]);
 
   useEffect(() => {
     if (state.status !== 'holding' || state.viewChanging || blocked) return;
