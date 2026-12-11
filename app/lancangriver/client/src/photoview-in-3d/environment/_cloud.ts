@@ -22,9 +22,9 @@ export interface CloudLayerOptions {
   windSpeed?: THREE.Vector2;
   /** Sun direction for silver-lining forward scattering */
   sunDirection?: THREE.Vector3;
-  /** Cloud tint color (facing sun) */
+  /** Base sunlit cloud color, modulated by the current sunlight */
   cloudColor?: THREE.Color;
-  /** Shadow tint color (ambient underside) */
+  /** Base shaded cloud color, modulated by the current ambient sky light */
   cloudShadowColor?: THREE.Color;
 }
 
@@ -129,6 +129,8 @@ const cloudFragmentShader = /* glsl */ `
   uniform float uTime;
   uniform vec2 uWind;
   uniform vec3 uSunDirection;
+  uniform vec3 sunColor;
+  uniform vec3 sunAmbient;
   uniform vec3 uCloudColor;
   uniform vec3 uCloudShadowColor;
   uniform float uOpacity;
@@ -146,6 +148,11 @@ const cloudFragmentShader = /* glsl */ `
   varying float vDensity;
 
   ${__glsl_chunks_noise__}
+
+  // Match Three.js linear-color uniforms rather than dividing by sRGB hex values.
+  const vec3 NOON_SUN = vec3(${new THREE.Color('#fffdf5').toArray().join(', ')});
+  const vec3 NOON_AMBIENT = vec3(${new THREE.Color('#8ab4d8').toArray().join(', ')});
+  const float CLOUD_TINT_SATURATION = 0.75;
 
   void main() {
     #include <logdepthbuf_fragment>
@@ -191,7 +198,14 @@ const cloudFragmentShader = /* glsl */ `
     float heightLighting = mix(0.4, 1.05, vPuffHeight);
     float lighting = heightLighting + forwardScatter;
 
-    vec3 cloudCol = mix(uCloudShadowColor, uCloudColor, clamp(lighting, 0.0, 1.0));
+    vec3 litTint = clamp(sunColor / NOON_SUN, 0.0, 1.5);
+    vec3 shadeTint = clamp(sunAmbient / NOON_AMBIENT, 0.0, 1.5);
+    float luminance = dot(litTint, vec3(0.2126, 0.7152, 0.0722));
+    litTint = mix(vec3(luminance), litTint, CLOUD_TINT_SATURATION);
+
+    vec3 shade = uCloudShadowColor * shadeTint;
+    vec3 lit = max(uCloudColor * litTint, shade);
+    vec3 cloudCol = mix(shade, lit, clamp(lighting, 0.0, 1.0));
 
     gl_FragColor = vec4(cloudCol, cloudAlpha * uOpacity);
 
