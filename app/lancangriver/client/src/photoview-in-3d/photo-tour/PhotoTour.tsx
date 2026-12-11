@@ -17,12 +17,18 @@ type Props = {
   onOpenGeoNode: (node: JourneyGeoNode) => Promise<void>;
   blocked: boolean;
   onActiveChange: (active: boolean) => void;
+  onMinimizedChange: (minimized: boolean) => void;
 };
 
-export function PhotoTour({ viewer, geoNode, journey, onOpenGeoNode, blocked, onActiveChange }: Props) {
+export function PhotoTour({ viewer, geoNode, journey, onOpenGeoNode, blocked, onActiveChange, onMinimizedChange }: Props) {
   const { data, chipData, allData, state, dispatch, active, loading, departurePhase, start, pause, select, exit } =
     usePhotoTour(viewer, geoNode, journey, onOpenGeoNode, blocked);
   const [isMinimized, setIsMinimized] = useState(false);
+  const minimized = active && isMinimized;
+  useEffect(() => {
+    onMinimizedChange(minimized);
+    return () => onMinimizedChange(false);
+  }, [minimized, onMinimizedChange]);
   useEffect(() => {
     onActiveChange(active);
     return () => onActiveChange(false);
@@ -57,7 +63,7 @@ export function PhotoTour({ viewer, geoNode, journey, onOpenGeoNode, blocked, on
 
   return (
     <>
-      {geoNode && <Tooltip label={label} side="right">
+      {!minimized && geoNode && <Tooltip label={label} side="right">
         <span className="inline-flex">
           <IconButton
             size="lg"
@@ -72,7 +78,7 @@ export function PhotoTour({ viewer, geoNode, journey, onOpenGeoNode, blocked, on
           </IconButton>
         </span>
       </Tooltip>}
-      {journey && <Tooltip label={allTooltip} side="right">
+      {!minimized && journey && <Tooltip label={allTooltip} side="right">
         <span className="inline-flex">
           <IconButton
             size="lg"
@@ -97,7 +103,7 @@ export function PhotoTour({ viewer, geoNode, journey, onOpenGeoNode, blocked, on
           role="status"
           aria-label="Current photo capture time"
           aria-atomic="true"
-          className="pointer-events-none fixed left-1/2 top-6 z-30 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-2xl border border-jade-border-soft bg-black/80 px-3 py-2 font-suse-mono text-lg tabular-nums text-white shadow-lg backdrop-blur-md sm:gap-3 sm:px-4 sm:text-2xl lg:text-3xl"
+          className={`pointer-events-none fixed top-6 z-30 flex max-w-[calc(100vw-2rem)] transition-[left,translate] duration-500 ease-in-out motion-reduce:transition-none ${isMinimized ? 'left-4 translate-x-0' : 'left-1/2 -translate-x-1/2'} items-center gap-2 whitespace-nowrap rounded-2xl border border-jade-border-soft bg-black/80 px-3 py-2 font-suse-mono text-lg tabular-nums text-white shadow-lg backdrop-blur-md sm:gap-3 sm:px-4 sm:text-2xl lg:text-3xl`}
         >
           <ClockIcon aria-hidden="true" className="size-5 shrink-0 sm:size-7" />
           <time dateTime={stop.photo.takenAt ?? undefined}>{formatTourPlaybackTime(stop.photo)}</time>
@@ -109,16 +115,16 @@ export function PhotoTour({ viewer, geoNode, journey, onOpenGeoNode, blocked, on
           id="photo-tour-controls"
           aria-label="Photo Journey controls"
           className={isMinimized
-            ? 'fixed left-18 top-1/2 z-20 w-fit max-w-[calc(100vw-5.5rem)] -translate-y-1/2 rounded-2xl border border-slate-500 ring ring-offset-1 bg-jade-panel/95 px-3 py-2 text-sm text-jade-text shadow-2xl backdrop-blur-md max-sm:top-[calc(24dvh+6rem)] max-sm:translate-y-0'
+            ? 'fixed left-4 top-1/2 z-20 w-fit max-w-[calc(100vw-2rem)] -translate-y-1/2 rounded-2xl border border-slate-500 ring ring-offset-1 bg-jade-panel/95 px-3 py-2 text-sm text-jade-text shadow-2xl backdrop-blur-md max-sm:top-[calc(24dvh+6rem)] max-sm:translate-y-0'
             : 'fixed left-18 top-1/2 z-20 max-h-[calc(100dvh-2rem)] w-72 max-w-[calc(100vw-5.5rem)] -translate-y-1/2 space-y-4 overflow-y-auto rounded-2xl border border-slate-500 ring ring-offset-1 bg-jade-panel/95 p-4 text-sm text-jade-text shadow-2xl backdrop-blur-md max-sm:top-[calc(24dvh+6rem)] max-sm:max-h-[calc(76dvh-7rem)] max-sm:translate-y-0'}
         >
-          <header className={isMinimized ? 'flex items-center justify-between gap-3' : 'flex items-start justify-between gap-2'}>
+          <header className={isMinimized ? 'flex flex-col items-center gap-2' : 'flex items-start justify-between gap-2'}>
             {isMinimized ? (
               <p
                 role="status"
                 aria-live="polite"
                 aria-label={`Photo ${state.index + 1} of ${data.stops.length}`}
-                className="w-20 shrink-0 whitespace-nowrap text-center font-mono tabular-nums"
+                className="shrink-0 whitespace-nowrap text-center font-mono tabular-nums"
               >
                 {state.index + 1}/{data.stops.length}
               </p>
@@ -130,7 +136,7 @@ export function PhotoTour({ viewer, geoNode, journey, onOpenGeoNode, blocked, on
                 </p>
               </div>
             )}
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-2">
               <IconButton
                 size="xs"
                 variant="secondary"
@@ -149,17 +155,17 @@ export function PhotoTour({ viewer, geoNode, journey, onOpenGeoNode, blocked, on
             </div>
           </header>
           <div id="photo-tour-controls-content" hidden={isMinimized} className="space-y-4">
-            <p role="status" aria-live="polite" className="text-xs">
-              {status} · Photo {state.index + 1} of {data.stops.length}
-            </p>
+            <div role="status" aria-live="polite" className="space-y-0.5 text-xs">
+              <p>{status}</p>
+              <p aria-label={`Photo ${state.index + 1} of ${data.stops.length}`} className="font-mono tabular-nums">
+                {state.index + 1}/{data.stops.length}
+              </p>
+            </div>
             <div aria-label="Upcoming marker colors" className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-jade-text-muted">
               <span className="flex items-center gap-1"><span aria-hidden="true" className="size-2 rounded-full bg-sky-400" />Next</span>
               <span className="flex items-center gap-1"><span aria-hidden="true" className="size-2 rounded-full bg-amber-400" />Following</span>
             </div>
-            <div className="space-y-1">
-              <p className="break-words text-jade-text">{stop.photo.filePath.split(/[\\/]/).pop()}</p>
-              <p className="text-xs text-jade-text-muted">{formatTourTime(stop.photo)}</p>
-            </div>
+            <p className="text-xs text-jade-text-muted">{formatTourTime(stop.photo)}</p>
             <div className="flex items-center justify-between gap-2">
               <IconButton
                 variant="secondary"

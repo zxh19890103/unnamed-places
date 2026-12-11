@@ -12,12 +12,13 @@ import { Popover, ToggleSwitch, Tooltip } from '@/_components';
 import type { PhotoviewViewer, VectorLayerName } from '../viewer/_viewer';
 
 type Props = {
+  hidden?: boolean;
   viewer: PhotoviewViewer | null;
   controlsMode: 'orbit' | 'map';
   onControlsModeChange: (mode: 'orbit' | 'map') => void;
 };
 
-export function MapControlsBar({ viewer, controlsMode, onControlsModeChange }: Props) {
+export function MapControlsBar({ viewer, controlsMode, onControlsModeChange, hidden = false }: Props) {
   const [cloudsVisible, setCloudsVisible] = useState(true);
   const [vectorLayersVisible, setVectorLayersVisible] = useState<
     Record<VectorLayerName, boolean>
@@ -47,6 +48,8 @@ export function MapControlsBar({ viewer, controlsMode, onControlsModeChange }: P
   const toggleVectorLayer = (layer: VectorLayerName) => {
     setVectorLayersVisible((previous) => ({ ...previous, [layer]: !previous[layer] }));
   };
+
+  if (hidden) return null;
 
   return (
     <div

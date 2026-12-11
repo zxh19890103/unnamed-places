@@ -25,6 +25,7 @@ export default function App() {
   const [printProgress, setPrintProgress] = useState<string | null>(null);
   const [printError, setPrintError] = useState<string | null>(null);
   const [isTourActive, setIsTourActive] = useState(false);
+  const [isTourMinimized, setIsTourMinimized] = useState(false);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalActivePhoto, setModalActivePhoto] = useState<PhotoRecord | null>(null);
@@ -160,11 +161,13 @@ export default function App() {
         </div>
 
         <MapControlsBar
+          hidden={isTourMinimized}
           viewer={viewer}
           controlsMode={controlsMode}
           onControlsModeChange={switchControls}
         />
         <PhotoActions
+          hidden={isTourMinimized}
           viewer={viewer}
           photoState={photoState}
           isLocating={isLocating}
@@ -187,13 +190,14 @@ export default function App() {
               onOpenGeoNode={handleGeoOpen}
               blocked={isModalOpen || printProgress !== null}
               onActiveChange={setIsTourActive}
+              onMinimizedChange={setIsTourMinimized}
             />
           )}
         </PhotoActions>
-        {currentGeoNode && <CaptureTimeLegend />}
+        {currentGeoNode && !isTourMinimized && <CaptureTimeLegend />}
 
         <div className="fixed left-4 top-4 z-30">
-          {viewer && (
+          {viewer && !isTourMinimized && (
             <LoadLatlngSyncMap disabled={isTourActive} latlngReader={viewer.readLatLng} controls={viewer.currentControls} />
           )}
         </div>

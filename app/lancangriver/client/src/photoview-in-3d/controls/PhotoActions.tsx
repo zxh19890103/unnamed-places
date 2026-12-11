@@ -14,6 +14,7 @@ import { OsmJobsCreate } from './_osm';
 import type { PhotoviewViewer } from '../viewer/_viewer';
 
 type Props = {
+  hidden?: boolean;
   children?: ReactNode;
   viewer: PhotoviewViewer | null;
   photoState: { selected: boolean; requested: boolean; visible: boolean };
@@ -31,6 +32,7 @@ type Props = {
 };
 
 export function PhotoActions({
+  hidden = false,
   children,
   viewer,
   photoState,
@@ -50,8 +52,9 @@ export function PhotoActions({
     <div
       role="group"
       aria-label="Photo view actions"
-      className="fixed left-4 top-1/2 z-20 flex -translate-y-1/2 flex-col items-center gap-3"
+      className={hidden ? 'hidden' : 'fixed left-4 top-1/2 z-20 flex -translate-y-1/2 flex-col items-center gap-3'}
     >
+      {!hidden && <>
       <Tooltip label={isLocating ? 'Locating...' : 'Current location'} side="right">
         <span className="inline-flex">
           <IconButton
@@ -125,8 +128,9 @@ export function PhotoActions({
           </IconButton>
         </span>
       </Tooltip>
+      </>}
       {children}
-      {result && (
+      {!hidden && result && (
         <LoadFlatMap
           disabled={disabled}
           data={result}
@@ -134,7 +138,7 @@ export function PhotoActions({
           onPhotoChipSelect={onPhotoChipSelect}
         />
       )}
-      {viewer && <OsmJobsCreate viewer={viewer} disabled={disabled} />}
+      {!hidden && viewer && <OsmJobsCreate viewer={viewer} disabled={disabled} />}
     </div>
   );
 }
