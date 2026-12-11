@@ -89,7 +89,7 @@ export function PhotoTour({ viewer, geoNode, journey, onOpenGeoNode, blocked, on
         </span>
       </Tooltip>}
       {active && !blocked && stop && createPortal(
-        <TourPhotoOverlay key={stop.photo.id} photo={stop.photo} size={state.photoSize} />,
+        <TourPhotoOverlay photo={stop.photo} size={state.photoSize} />,
         document.body,
       )}
       {active && !blocked && stop && state.autoplay && createPortal(

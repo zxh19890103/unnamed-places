@@ -1,39 +1,106 @@
-import { useState } from 'react';
+import { useEffect, useReducer } from 'react';
 import type { PhotoRecord } from '@/photos/types';
 import { getPhotoUrl } from '../_fns';
 import { formatTourTime, type TourPhotoSize } from './_tour';
 
 const PHOTO_WIDTHS: Record<TourPhotoSize, number> = { sm: 420, md: 600, lg: 960 };
+const FADE_MS = 500;
+
+type Layer = { key: number; photo: PhotoRecord; phase: 'loading' | 'shown' | 'leaving' };
+type State = { layers: Layer[]; targetId: PhotoRecord['id']; failed: boolean; seq: number };
+type Action =
+  | { type: 'show'; photo: PhotoRecord }
+  | { type: 'loaded'; key: number }
+  | { type: 'failed'; key: number }
+  | { type: 'removed'; key: number }
+  | { type: 'prune' };
+
+const leaveShown = (layers: Layer[]) =>
+  layers.map((layer): Layer => layer.phase === 'shown' ? { ...layer, phase: 'leaving' } : layer);
+
+function reducer(state: State, action: Action): State {
+  switch (action.type) {
+    case 'show': {
+      if (action.photo.id === state.targetId) return state;
+      // Superseded pending photos are dropped so only the latest one can appear.
+      const layers = state.layers.filter((layer) => layer.phase !== 'loading');
+      const alreadyShown = layers.some((layer) => layer.phase === 'shown' && layer.photo.id === action.photo.id);
+      const seq = state.seq + 1;
+      return {
+        targetId: action.photo.id,
+        failed: false,
+        seq,
+        layers: alreadyShown ? layers : [...layers, { key: seq, photo: action.photo, phase: 'loading' }],
+      };
+    }
+    case 'loaded':
+    case 'failed': {
+      const layer = state.layers.find((item) => item.key === action.key);
+      if (!layer || layer.phase !== 'loading' || layer.photo.id !== state.targetId) return state;
+      const layers = leaveShown(state.layers);
+      return action.type === 'loaded'
+        ? { ...state, layers: layers.map((item) => item.key === action.key ? { ...item, phase: 'shown' } : item) }
+        : { ...state, failed: true, layers: layers.filter((item) => item.key !== action.key) };
+    }
+    case 'removed':
+      return { ...state, layers: state.layers.filter((item) => item.key !== action.key || item.phase !== 'leaving') };
+    case 'prune':
+      return { ...state, layers: state.layers.filter((item) => item.phase !== 'leaving') };
+  }
+}
+
+const init = (photo: PhotoRecord): State =>
+  ({ layers: [{ key: 0, photo, phase: 'loading' }], targetId: photo.id, failed: false, seq: 0 });
 
 export function TourPhotoOverlay({ photo, size }: { photo: PhotoRecord; size: TourPhotoSize }) {
-  const [status, setStatus] = useState<'loading' | 'loaded' | 'failed'>('loading');
+  const [{ layers, failed }, dispatch] = useReducer(reducer, photo, init);
+
+  useEffect(() => {
+    dispatch({ type: 'show', photo });
+  }, [photo]);
+
+  // Fallback for when transitionend does not fire (reduced motion, hidden tab).
+  const leavingKeys = layers.filter((layer) => layer.phase === 'leaving').map((layer) => layer.key).join(',');
+  useEffect(() => {
+    if (!leavingKeys) return;
+    const timer = window.setTimeout(() => dispatch({ type: 'prune' }), FADE_MS + 200);
+    return () => window.clearTimeout(timer);
+  }, [leavingKeys]);
+
+  const hasShown = layers.some((layer) => layer.phase === 'shown');
+  const loading = !failed && !hasShown;
 
   return (
     <figure
       aria-label="Current journey photo"
-      aria-busy={status === 'loading'}
+      aria-busy={loading}
       style={{ width: `min(${PHOTO_WIDTHS[size]}px, calc(100vw - 24rem))` }}
       className="pointer-events-none fixed right-4 top-6 z-20 m-0 aspect-[4/3] max-h-[calc(100dvh-6rem)] overflow-hidden rounded-2xl border border-jade-border-soft bg-black/80 shadow-2xl backdrop-blur-md max-sm:top-20 max-sm:h-[24dvh] max-sm:!w-[calc(100vw-6rem)]"
     >
-      {status !== 'loaded' && (
+      {(loading || failed) && (
         <p role="status" className="absolute inset-0 flex items-center justify-center p-4 text-center text-sm text-white">
-          {status === 'failed' ? 'Photo unavailable.' : 'Loading photo...'}
+          {failed ? 'Photo unavailable.' : 'Loading photo...'}
         </p>
       )}
-      {status !== 'failed' && (
+      {layers.map((layer) => (
         <img
-          src={getPhotoUrl('original', photo.filePath)}
-          alt={`Journey photo taken ${formatTourTime(photo)}`}
+          key={layer.key}
+          src={getPhotoUrl('original', layer.photo.filePath)}
+          alt={`Journey photo taken ${formatTourTime(layer.photo)}`}
+          aria-hidden={layer.phase !== 'shown' || undefined}
           decoding="async"
           draggable={false}
-          onLoad={() => setStatus('loaded')}
+          onLoad={() => dispatch({ type: 'loaded', key: layer.key })}
           onError={() => {
-            console.error('Failed to load journey photo overlay:', photo.id);
-            setStatus('failed');
+            console.error('Failed to load journey photo overlay:', layer.photo.id);
+            dispatch({ type: 'failed', key: layer.key });
           }}
-          className={`h-full w-full object-contain transition-opacity duration-200 motion-reduce:transition-none ${status === 'loaded' ? 'opacity-100' : 'opacity-0'}`}
+          onTransitionEnd={(event) => {
+            if (event.propertyName === 'opacity' && layer.phase === 'leaving') dispatch({ type: 'removed', key: layer.key });
+          }}
+          className={`absolute inset-0 h-full w-full object-contain transition-opacity duration-500 ease-in-out motion-reduce:transition-none ${layer.phase === 'shown' ? 'opacity-100' : 'opacity-0'}`}
         />
-      )}
+      ))}
     </figure>
   );
 }
