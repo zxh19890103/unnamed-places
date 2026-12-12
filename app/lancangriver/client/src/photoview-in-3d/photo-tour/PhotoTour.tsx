@@ -9,6 +9,7 @@ import type { PhotoviewViewer } from '../viewer/_viewer';
 import { formatTourPlaybackTime, formatTourTime, type TourSpeed, type TourCameraHeight, type TourPhotoSize } from './_tour';
 import { usePhotoTour } from './usePhotoTour';
 import { TourPhotoOverlay } from './TourPhotoOverlay';
+import { TourLocationMap } from './TourLocationMap';
 
 type Props = {
   viewer: PhotoviewViewer;
@@ -21,7 +22,7 @@ type Props = {
 };
 
 export function PhotoTour({ viewer, geoNode, journey, onOpenGeoNode, blocked, onActiveChange, onMinimizedChange }: Props) {
-  const { data, chipData, allData, state, dispatch, active, loading, departurePhase, start, pause, select, exit } =
+  const { data, chipData, allData, state, dispatch, active, loading, departurePhase, locationPreview, onPreviewReady, start, pause, select, exit } =
     usePhotoTour(viewer, geoNode, journey, onOpenGeoNode, blocked);
   const [isMinimized, setIsMinimized] = useState(false);
   const minimized = active && isMinimized;
@@ -56,7 +57,8 @@ export function PhotoTour({ viewer, geoNode, journey, onOpenGeoNode, blocked, on
     ? 'No photos with valid location and capture time.'
     : 'The selected photo needs a valid location and capture time.';
   const moving = state.autoplay || state.status === 'flying' || state.viewChanging;
-  const status = loading ? 'Loading next location' : state.viewChanging ? 'Adjusting view' : state.status === 'flying' ? 'Flying to photo'
+  const status = locationPreview ? state.status === 'paused' ? 'Paused' : 'Showing location map'
+    : loading ? 'Loading next location' : state.viewChanging ? 'Adjusting view' : state.status === 'flying' ? 'Flying to photo'
     : state.status === 'holding' ? departurePhase === 'orienting' ? 'Facing next photo'
       : departurePhase === 'looking-ahead' ? 'Looking ahead' : state.firstPerson ? 'Observing current photo' : 'Playing'
     : state.status === 'ended' ? 'Journey complete' : 'Paused';
@@ -94,6 +96,10 @@ export function PhotoTour({ viewer, geoNode, journey, onOpenGeoNode, blocked, on
           </IconButton>
         </span>
       </Tooltip>}
+      {active && !blocked && locationPreview && createPortal(
+        <TourLocationMap preview={locationPreview} paused={state.status === 'paused'} onReady={onPreviewReady} />,
+        document.body,
+      )}
       {active && !blocked && stop && createPortal(
         <TourPhotoOverlay photo={stop.photo} size={state.photoSize} />,
         document.body,
@@ -103,7 +109,7 @@ export function PhotoTour({ viewer, geoNode, journey, onOpenGeoNode, blocked, on
           role="status"
           aria-label="Current photo capture time"
           aria-atomic="true"
-          className={`pointer-events-none fixed top-6 z-30 flex max-w-[calc(100vw-2rem)] transition-[left,translate] duration-500 ease-in-out motion-reduce:transition-none ${isMinimized ? 'left-4 translate-x-0' : 'left-1/2 -translate-x-1/2'} items-center gap-2 whitespace-nowrap rounded-2xl border border-jade-border-soft bg-black/80 px-3 py-2 font-suse-mono text-lg tabular-nums text-white shadow-lg backdrop-blur-md sm:gap-3 sm:px-4 sm:text-2xl lg:text-3xl`}
+          className={`pointer-events-none fixed top-6 z-30 flex max-w-[calc(100vw-2rem)] transition-[left,translate] duration-500 ease-in-out motion-reduce:transition-none ${isMinimized ? 'left-4 translate-x-0' : `left-1/2 -translate-x-1/2 ${locationPreview ? 'sm:top-auto sm:bottom-4 sm:left-auto sm:right-4 sm:translate-x-0 sm:max-[1100px]:top-6 sm:max-[1100px]:bottom-auto sm:max-[1100px]:left-4 sm:max-[1100px]:right-auto' : ''}`} items-center gap-2 whitespace-nowrap rounded-2xl border border-jade-border-soft bg-black/80 px-3 py-2 font-suse-mono text-lg tabular-nums text-white shadow-lg backdrop-blur-md sm:gap-3 sm:px-4 sm:text-2xl lg:text-3xl`}
         >
           <ClockIcon aria-hidden="true" className="size-5 shrink-0 sm:size-7" />
           <time dateTime={stop.photo.takenAt ?? undefined}>{formatTourPlaybackTime(stop.photo)}</time>
@@ -116,7 +122,7 @@ export function PhotoTour({ viewer, geoNode, journey, onOpenGeoNode, blocked, on
           aria-label="Photo Journey controls"
           className={isMinimized
             ? 'fixed left-4 top-1/2 z-20 w-fit max-w-[calc(100vw-2rem)] -translate-y-1/2 rounded-2xl border border-slate-500 ring ring-offset-1 bg-jade-panel/95 px-3 py-2 text-sm text-jade-text shadow-2xl backdrop-blur-md max-sm:top-[calc(24dvh+6rem)] max-sm:translate-y-0'
-            : 'fixed left-18 top-1/2 z-20 max-h-[calc(100dvh-2rem)] w-72 max-w-[calc(100vw-5.5rem)] -translate-y-1/2 space-y-4 overflow-y-auto rounded-2xl border border-slate-500 ring ring-offset-1 bg-jade-panel/95 p-4 text-sm text-jade-text shadow-2xl backdrop-blur-md max-sm:top-[calc(24dvh+6rem)] max-sm:max-h-[calc(76dvh-7rem)] max-sm:translate-y-0'}
+            : `fixed left-18 top-1/2 z-20 max-h-[calc(100dvh-2rem)] w-72 max-w-[calc(100vw-5.5rem)] -translate-y-1/2 space-y-4 overflow-y-auto rounded-2xl border border-slate-500 ring ring-offset-1 bg-jade-panel/95 p-4 text-sm text-jade-text shadow-2xl backdrop-blur-md max-sm:translate-y-0 ${locationPreview ? 'max-[1100px]:top-auto max-[1100px]:bottom-4 max-[1100px]:max-h-[30dvh] max-[1100px]:translate-y-0' : 'max-sm:top-[calc(24dvh+6rem)] max-sm:max-h-[calc(76dvh-7rem)]'}`}
         >
           <header className={isMinimized ? 'flex flex-col items-center gap-2' : 'flex items-start justify-between gap-2'}>
             {isMinimized ? (

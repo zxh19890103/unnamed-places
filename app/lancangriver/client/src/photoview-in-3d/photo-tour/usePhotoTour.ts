@@ -9,6 +9,15 @@ import { waitForTransition, WorldTransition } from './_worldTransition';
 
 const EMPTY_PHOTOS: readonly PhotoRecord[] = [];
 
+export type LocationPreview = {
+  origin: JourneyGeoNode;
+  destination: JourneyGeoNode;
+  phase: 'arrow' | 'overview';
+  remaining: number;
+  activeSince: number | null;
+  presented: boolean;
+};
+
 async function waitForTourWorld(
   viewer: PhotoviewViewer,
   photo: PhotoRecord,
@@ -59,6 +68,9 @@ export function usePhotoTour(
   const [state, dispatch] = useReducer(tourReducer, initialTourState);
   const [loading, setLoading] = useState(false);
   const [departurePhase, setDeparturePhase] = useState<'orienting' | 'looking-ahead' | null>(null);
+  const [locationPreview, setLocationPreview] = useState<LocationPreview | null>(null);
+  const previewRef = useRef<LocationPreview | null>(null);
+  const previewReady = useRef<{ preview: LocationPreview; resolve: () => void } | null>(null);
   const data = state.mode === 'all' ? allData : chipData;
   const flight = useRef<AbortController | null>(null);
   const snapshot = useRef<{ position: Vector3; target: Vector3 } | null>(null);
@@ -75,6 +87,17 @@ export function usePhotoTour(
   stateRef.current = state;
   const active = state.status !== 'idle';
 
+  const clearPreview = useCallback(() => {
+    previewRef.current = null;
+    setLocationPreview(null);
+  }, []);
+
+  const onPreviewReady = useCallback((preview: LocationPreview) => {
+    if (previewRef.current !== preview) return;
+    preview.presented = true;
+    if (previewReady.current?.preview === preview) previewReady.current.resolve();
+  }, []);
+
   const pause = useCallback(() => {
     flight.current?.abort();
     dispatch({ type: 'pause' });
@@ -82,6 +105,7 @@ export function usePhotoTour(
 
   const exit = useCallback((restore = true) => {
     flight.current?.abort();
+    clearPreview();
     firstPersonCamera.current.reset();
     failedWorld.current = null;
     pendingWorld.current = null;
@@ -98,7 +122,7 @@ export function usePhotoTour(
         dispatch({ type: 'fail', message: 'Could not restore the pre-journey camera.' });
       });
     }
-  }, [viewer]);
+  }, [viewer, clearPreview]);
 
   const start = (mode: TourMode, restart = false) => {
     const stops = mode === 'all' ? allData.stops : chipData.stops;
@@ -110,6 +134,7 @@ export function usePhotoTour(
       return;
     }
     flight.current?.abort();
+    clearPreview();
     viewer.photosManager.hidePhoto();
     firstPersonCamera.current.reset();
     failedWorld.current = null;
@@ -126,8 +151,9 @@ export function usePhotoTour(
 
   const select = useCallback((index: number) => {
     flight.current?.abort();
+    clearPreview();
     dispatch({ type: 'select', index: Math.max(0, Math.min(data.stops.length - 1, index)) });
-  }, [data.stops.length]);
+  }, [data.stops.length, clearPreview]);
 
   useEffect(() => {
     const sceneChanged = () => { if (!switching.current) exit(false); };
@@ -153,8 +179,11 @@ export function usePhotoTour(
   }, [viewer, data.stops, exit, pause, select]);
 
   useEffect(() => {
-    if (blocked) pause();
-  }, [blocked, pause]);
+    if (blocked) {
+      pause();
+      clearPreview();
+    }
+  }, [blocked, pause, clearPreview]);
 
   useEffect(() => {
     try {
@@ -188,7 +217,7 @@ export function usePhotoTour(
         (element.closest('input, textarea, select, button, [contenteditable]'))) return;
       if (event.code === 'Space') {
         event.preventDefault();
-        if (stateRef.current.autoplay || stateRef.current.viewChanging) pause();
+        if (stateRef.current.autoplay || stateRef.current.status === 'flying' || stateRef.current.viewChanging) pause();
         else if (stateRef.current.status === 'ended') {
           dispatch({ type: 'start', mode: stateRef.current.mode, index: startIndex.current });
         }
@@ -241,6 +270,64 @@ export function usePhotoTour(
       if (state.mode === 'all') {
         node = photoNodes.get(photo.id);
         if (!node) throw new Error('The journey photo does not belong to a timeline location.');
+        const origin = viewer.photosManager.chip?.geoNode;
+        if (origin && origin.chipKey !== node.chipKey) {
+          let preview = previewRef.current;
+          if (!preview || preview.origin.chipKey !== origin.chipKey ||
+              preview.destination.chipKey !== node.chipKey) {
+            preview = { origin, destination: node, phase: 'arrow', remaining: 6000, activeSince: null, presented: false };
+            previewRef.current = preview;
+            setLocationPreview(preview);
+          }
+          while (preview.remaining > 0) {
+            if (!preview.presented) {
+              const ready = await new Promise<boolean>((resolve) => {
+                if (controller.signal.aborted) { resolve(false); return; }
+                const finish = (presented: boolean) => {
+                  controller.signal.removeEventListener('abort', abort);
+                  if (previewReady.current?.resolve === onReady) previewReady.current = null;
+                  resolve(presented);
+                };
+                const onReady = () => finish(true);
+                const abort = () => finish(false);
+                previewReady.current = { preview, resolve: onReady };
+                controller.signal.addEventListener('abort', abort, { once: true });
+              });
+              if (!ready || controller.signal.aborted) return false;
+            }
+            const presented = await new Promise<boolean>((resolve) => {
+              if (controller.signal.aborted) { resolve(false); return; }
+              const frame = requestAnimationFrame(() => {
+                controller.signal.removeEventListener('abort', abort);
+                resolve(true);
+              });
+              const abort = () => { cancelAnimationFrame(frame); resolve(false); };
+              controller.signal.addEventListener('abort', abort, { once: true });
+            });
+            if (!presented || controller.signal.aborted) return false;
+            const started = performance.now();
+            const activePreview = preview;
+            activePreview.activeSince = started;
+            const retainRemaining = () => {
+              activePreview.remaining = Math.max(0, activePreview.remaining - (performance.now() - started));
+              activePreview.activeSince = null;
+            };
+            controller.signal.addEventListener('abort', retainRemaining, { once: true });
+            const finished = await waitForTransition(preview.remaining, controller.signal);
+            controller.signal.removeEventListener('abort', retainRemaining);
+            if (!finished || controller.signal.aborted) return false;
+            preview.remaining = 0;
+            preview.activeSince = null;
+            if (preview.phase === 'arrow') {
+              preview = { ...preview, phase: 'overview', remaining: 6000, presented: false };
+              previewRef.current = preview;
+              setLocationPreview(preview);
+            }
+          }
+          setLocationPreview(null);
+        } else if (previewRef.current) {
+          clearPreview();
+        }
         const openWorld = async (destination: JourneyGeoNode) => {
           if (!await prepareWorldTransition()) return false;
           setLoading(true);
@@ -331,7 +418,7 @@ export function usePhotoTour(
       controller.abort();
       setLoading(false);
     };
-  }, [viewer, data.stops, photoNodes, state.mode, state.index, state.navigation, state.status, state.speed, state.firstPerson, state.cameraHeight, state.viewChanging, state.waitForTiles, blocked]);
+  }, [viewer, data.stops, photoNodes, state.mode, state.index, state.navigation, state.status, state.speed, state.firstPerson, state.cameraHeight, state.viewChanging, state.waitForTiles, blocked, clearPreview]);
 
   useEffect(() => {
     if (state.status !== 'holding' || state.viewChanging || blocked) return;
@@ -407,5 +494,5 @@ export function usePhotoTour(
     );
   }, [viewer, data.stops, active, state.index, state.photoIndex, state.firstPerson, state.visited, state.showVisited]);
 
-  return { data, chipData, allData, state, dispatch, active, loading, departurePhase, start, pause, select, exit };
+  return { data, chipData, allData, state, dispatch, active, loading, departurePhase, locationPreview, onPreviewReady, start, pause, select, exit };
 }
