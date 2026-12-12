@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { getPosition } from 'suncalc';
 import type { LatLng } from '@/calc/types';
 
-export const DEFAULT_DAYTIME = '13:00';
+export const DEFAULT_DAYTIME = '13:40';
 
 function parseDaytime(timeStr: string): { elevation: number; azimuth: number } {
   const [hours, minutes] = timeStr.split(':').map(Number);

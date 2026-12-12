@@ -112,10 +112,10 @@ export class Sky extends THREE.Mesh<THREE.SphereGeometry, SkyMaterial> {
 
     const skyUniforms = this.material.uniforms;
 
-    skyUniforms['turbidity'].value = 2;
-    skyUniforms['rayleigh'].value = 3.5;
+    skyUniforms['turbidity'].value = 1;
+    skyUniforms['rayleigh'].value = 1;
     skyUniforms['mieCoefficient'].value = 0.002;
-    skyUniforms['mieDirectionalG'].value = 0.8;
+    skyUniforms['mieDirectionalG'].value = 0.6;
 
     this.solarMesh = new SolarMesh({ r });
     this.add(this.solarMesh);
