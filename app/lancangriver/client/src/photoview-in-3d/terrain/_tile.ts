@@ -1055,6 +1055,11 @@ const tileFragmentShader = /*glsl */ `
     vec3 hillshade = mix(sunAmbient, sunTint, sunFactor);
     // Floor illumination, not imagery, so satellite contrast remains visible.
     hillshade = max(hillshade, terrainLightFloor);
+    // lightDir.y is sin(elevation): fade in from -18 to 0 degrees, out from 8 to 34.
+    float lowSunFill = 0.16
+      * smoothstep(-0.309016994, 0.0, lightDir.y)
+      * (1.0 - smoothstep(0.139173101, 0.559192903, lightDir.y));
+    hillshade += min(vec3(lowSunFill), max(vec3(1.5) - hillshade, vec3(0.0)));
     finalColor *= hillshade;
 
     gl_FragColor = vec4(finalColor, 1.0);
