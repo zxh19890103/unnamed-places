@@ -10,7 +10,7 @@ const rootElement = document.getElementById('App') ?? document.body;
 
 createRoot(rootElement).render(
   <React.StrictMode>
-    <DesktopNavigation page="jobs-create">
+    <DesktopNavigation>
       <App />
     </DesktopNavigation>
   </React.StrictMode>,

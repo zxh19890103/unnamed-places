@@ -18,7 +18,17 @@ app.setPath('sessionData', sessionDataPath);
 const DEV_CLIENT_URL = process.env.ELECTRON_RENDERER_URL || 'http://localhost:5173';
 const SERVICE_PORT = process.env.PORT || '4050';
 
+const DESKTOP_PAGES = [
+  { label: 'Home', route: '/', file: 'index.html' },
+  { label: 'Photos', route: '/photoview-in-3d', file: 'src/photoview-in-3d/index.html' },
+  { label: 'Jobs', route: '/jobs', file: 'src/jobs/index.html' },
+  { label: 'Create Jobs', route: '/jobs-create', file: 'src/jobs-create/index.html' },
+  { label: 'Settings', route: '/photo-settings', file: 'src/photo-settings/index.html' },
+  { label: 'About', route: '/about', file: 'src/about/index.html' },
+];
+
 let bundledServiceProcess = null;
+let mainWindow = null;
 
 const IMAGE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.heic', '.webp']);
 
@@ -106,6 +116,29 @@ const waitForDevClient = async () => {
   );
 };
 
+const navigateToPage = async (page) => {
+  const win = mainWindow;
+  if (!win || win.isDestroyed()) {
+    console.warn(`Cannot open ${page.label}: no application window is available`);
+    return;
+  }
+
+  try {
+    if (app.isPackaged) {
+      await win.loadFile(join(__dirname, 'lancangriver', 'client', 'dist', page.file));
+    } else {
+      await win.loadURL(new URL(page.route, DEV_CLIENT_URL).href);
+    }
+  } catch (error) {
+    if (error.code === 'ERR_ABORTED') {
+      console.info(`Navigation to ${page.label} was interrupted`);
+      return;
+    }
+    console.error(`Failed to open ${page.label}:`, error);
+    if (!win.isDestroyed()) dialog.showErrorBox(`Unable to open ${page.label}`, error.message);
+  }
+};
+
 const createWindow = async () => {
   const win = new BrowserWindow({
     title: app.getName(),
@@ -115,6 +148,11 @@ const createWindow = async () => {
       preload: path.join(__dirname, 'preload.js'),
       sandbox: true,
     },
+  });
+  mainWindow = win;
+
+  win.on('closed', () => {
+    if (mainWindow === win) mainWindow = null;
   });
 
   win.on('page-title-updated', (event) => {
@@ -139,6 +177,13 @@ app.whenReady().then(() => {
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
       ...(process.platform === 'darwin' ? [{ role: 'appMenu', label: app.getName() }] : []),
+      {
+        label: 'Menu',
+        submenu: DESKTOP_PAGES.map((page) => ({
+          label: page.label,
+          click: () => navigateToPage(page),
+        })),
+      },
       { role: 'viewMenu' },
       { role: 'windowMenu' },
     ]),

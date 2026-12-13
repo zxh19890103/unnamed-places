@@ -224,9 +224,9 @@ locations require Files and Folders access for the application launching Node
 (for example VS Code or Terminal) in System Settings > Privacy & Security.
 Folder selection does not bypass OS permissions.
 
-Electron's in-window navigation bar opens Home, Photos, Settings, and About directly;
-the Jobs menu opens the Jobs and Create Jobs pages. The production build includes
-these pages with relative assets for packaged Electron.
+Electron's native **Menu** provides Home, Photos, Jobs, Create Jobs, Settings, and
+About as separate entries. The production build includes these pages with relative
+assets for packaged Electron.
 The standalone `/about` page introduces the app, its features, and its technology.
 Browser uploads, remote-machine photo selection and automatic filesystem watching
 are not supported.

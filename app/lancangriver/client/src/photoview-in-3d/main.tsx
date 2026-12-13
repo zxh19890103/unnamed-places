@@ -7,7 +7,7 @@ const rootElement = document.getElementById('App') ?? document.body;
 
 createRoot(rootElement).render(
   <React.StrictMode>
-    <DesktopNavigation page="photos">
+    <DesktopNavigation>
       <App />
     </DesktopNavigation>
   </React.StrictMode>,

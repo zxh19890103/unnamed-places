@@ -6,7 +6,7 @@ import '../styles.css';
 
 createRoot(document.getElementById('App')!).render(
   <React.StrictMode>
-    <DesktopNavigation page="settings">
+    <DesktopNavigation>
       <App />
     </DesktopNavigation>
   </React.StrictMode>,
