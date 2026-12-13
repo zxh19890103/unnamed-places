@@ -10,6 +10,7 @@ import {
 } from '@radix-ui/react-icons';
 import { Button, IconButton, Tooltip } from '@/_components';
 import { BASE_URL } from '@/calc/constants';
+import { BackgroundMusicSettings } from './BackgroundMusicSettings';
 import {
   readPhotoFolders,
   savePhotoFolders,
@@ -533,6 +534,7 @@ export default function App() {
             </Button>
           </div>
         </footer>
+        <BackgroundMusicSettings />
       </div>
       {browsing && (
         <FolderBrowser

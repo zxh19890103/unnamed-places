@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { Vector3 } from 'three';
 import type { JourneyBuildResult, JourneyGeoNode, PhotoRecord } from '@/photos/types';
+import { readMusicPreferences, type MusicSource } from '@/photos/music';
 import type { PhotoviewViewer } from '../viewer/_viewer';
 import { buildPhotoTour, initialTourState, tourReducer, type TourMode } from './_tour';
 import { flyToTourPhoto } from './_tourScene';
@@ -66,6 +67,9 @@ export function usePhotoTour(
     return nodes;
   }, [journey]);
   const [state, dispatch] = useReducer(tourReducer, initialTourState);
+  const [music, setMusic] = useState<{ source: MusicSource | null; error: string | null }>({
+    source: null, error: null,
+  });
   const [loading, setLoading] = useState(false);
   const [worldLoading, setWorldLoading] = useState(false);
   const [departurePhase, setDeparturePhase] = useState<'orienting' | 'looking-ahead' | null>(null);
@@ -114,6 +118,7 @@ export function usePhotoTour(
     setLoading(false);
     const view = snapshot.current;
     snapshot.current = null;
+    setMusic({ source: null, error: null });
     dispatch({ type: 'exit' });
     if (restore && view) {
       const controller = new AbortController();
@@ -133,6 +138,18 @@ export function usePhotoTour(
     if (blocked || stops.length < (mode === 'all' ? 1 : 2) || index < 0 || index >= stops.length) {
       console.error('Cannot start the photo journey: the selected photo or eligible stops are unavailable.');
       return;
+    }
+    if (!active) {
+      try {
+        setMusic({ source: readMusicPreferences().source, error: null });
+      } catch (error) {
+        console.error('Failed to read Photo Journey background music:', error);
+        const reason = error instanceof Error ? error.message : 'Music preferences could not be read.';
+        setMusic({
+          source: null,
+          error: `Background music unavailable. ${reason} Check Photo Settings, then exit and start another journey.`,
+        });
+      }
     }
     flight.current?.abort();
     clearPreview();
@@ -507,5 +524,5 @@ export function usePhotoTour(
     );
   }, [viewer, data.stops, active, state.index, state.photoIndex, state.firstPerson, state.visited, state.showVisited]);
 
-  return { data, chipData, allData, state, dispatch, active, loading, worldLoading, departurePhase, locationPreview, onPreviewReady, start, pause, select, exit };
+  return { data, chipData, allData, state, music, dispatch, active, loading, worldLoading, departurePhase, locationPreview, onPreviewReady, start, pause, select, exit };
 }

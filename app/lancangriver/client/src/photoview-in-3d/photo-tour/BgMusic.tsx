@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { MusicSource } from '@/photos/music';
 
 type MusicPlayer = {
   playVideo: () => void;
@@ -9,10 +10,10 @@ type MusicPlayer = {
 
 type YouTubeApi = {
   Player: new (element: HTMLElement, options: {
-    videoId: string;
+    videoId?: string;
     width: number;
     height: number;
-    playerVars: { origin: string; playsinline: number; autoplay: number };
+    playerVars: { origin: string; playsinline: number; autoplay: number; listType?: 'playlist'; list?: string };
     events: {
       onReady: () => void;
       onError: (event: { data: number }) => void;
@@ -69,7 +70,7 @@ function loadYouTubeApi(): Promise<YouTubeApi> {
   return apiPromise;
 }
 
-export function TourBgMusicPlay({ playing }: { playing: boolean }) {
+export function TourBgMusicPlay({ source, playing }: { source: MusicSource; playing: boolean }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<MusicPlayer | null>(null);
   const playingRef = useRef(playing);
@@ -81,6 +82,9 @@ export function TourBgMusicPlay({ playing }: { playing: boolean }) {
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
+    setReady(false);
+    setError(null);
+    setAutoplayBlocked(false);
     let cancelled = false;
     let failed = false;
     const fail = (reason: unknown) => {
@@ -90,7 +94,7 @@ export function TourBgMusicPlay({ playing }: { playing: boolean }) {
       playerRef.current?.destroy();
       playerRef.current = null;
       console.error('Photo Journey background music failed:', reason);
-      setError('Background music unavailable. Restart the journey to retry.');
+      setError('Background music unavailable. Check the source in Photo Settings, then exit and start another journey to retry.');
     };
     const timeout = window.setTimeout(() => fail(new Error('The music player timed out.')), 30_000);
     void loadYouTubeApi().then((api) => {
@@ -98,10 +102,13 @@ export function TourBgMusicPlay({ playing }: { playing: boolean }) {
       const mount = document.createElement('div');
       host.appendChild(mount);
       const player = new api.Player(mount, {
-        videoId: 'Ze522tfDxvQ',
+        ...(source.kind === 'video' ? { videoId: source.id } : {}),
         width: 240,
         height: 200,
-        playerVars: { origin: window.location.origin, playsinline: 1, autoplay: 0 },
+        playerVars: {
+          origin: window.location.origin, playsinline: 1, autoplay: 0,
+          ...(source.kind === 'playlist' ? { listType: 'playlist' as const, list: source.id } : {}),
+        },
         events: {
           onReady: () => {
             if (cancelled || failed) return;
@@ -129,7 +136,7 @@ export function TourBgMusicPlay({ playing }: { playing: boolean }) {
       playerRef.current = null;
       host.replaceChildren();
     };
-  }, []);
+  }, [source]);
 
   useEffect(() => {
     const player = playerRef.current;

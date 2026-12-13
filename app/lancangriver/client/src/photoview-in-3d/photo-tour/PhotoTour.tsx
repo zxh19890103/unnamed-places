@@ -48,6 +48,7 @@ export function PhotoTour({
     chipData,
     allData,
     state,
+    music,
     dispatch,
     active,
     loading,
@@ -472,7 +473,10 @@ export function PhotoTour({
               <Button size="sm" variant="secondary" onClick={() => start(state.mode, true)}>
                 <ResetIcon aria-hidden="true" /> Restart Journey
               </Button>
-              <TourBgMusicPlay playing={active && state.autoplay && !blocked} />
+              {music.source && (
+                <TourBgMusicPlay source={music.source} playing={active && state.autoplay && !blocked} />
+              )}
+              {music.error && <p role="alert" className="text-xs text-jade-error">{music.error}</p>}
               {excluded && <p className="text-xs text-jade-text-muted">{excluded}</p>}
               {state.error && (
                 <p role="alert" className="text-xs text-jade-error">
