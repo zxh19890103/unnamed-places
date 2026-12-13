@@ -141,15 +141,35 @@ export function formatTourTime(photo: PhotoRecord): string {
   return time === null ? 'Capture time unavailable' : new Date(time).toLocaleString();
 }
 
-export function formatTourPlaybackTime(photo: PhotoRecord): string {
+function tourCaptureDate(photo: PhotoRecord): Date | null {
   const time = captureTime(photo);
-  if (time === null) return 'Capture time unavailable';
+  if (time === null) return null;
   const local = photo.captureDateTimeLocal;
   const date = new Date(local ? `${local}Z` : time);
   if (!Number.isFinite(date.getTime())) {
     console.warn('Invalid photo-local capture time for journey clock:', photo.id);
-    return 'Capture time unavailable';
+    return null;
   }
+  return date;
+}
+
+export function tourCaptureDay(photo: PhotoRecord): number | null {
+  const date = tourCaptureDate(photo);
+  if (!date) return null;
+  const local = photo.captureDateTimeLocal;
+  const day = new Date(0);
+  day.setUTCFullYear(
+    local ? date.getUTCFullYear() : date.getFullYear(),
+    local ? date.getUTCMonth() : date.getMonth(),
+    local ? date.getUTCDate() : date.getDate(),
+  );
+  return day.getTime() / 86_400_000;
+}
+
+export function formatTourPlaybackTime(photo: PhotoRecord): string {
+  const date = tourCaptureDate(photo);
+  if (!date) return 'Capture time unavailable';
+  const local = photo.captureDateTimeLocal;
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
     weekday: 'short',
     year: 'numeric',

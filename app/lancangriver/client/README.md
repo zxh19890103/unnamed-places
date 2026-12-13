@@ -160,23 +160,35 @@ The display updates with each photo and hides when paused, finished, or exited,
 and while a modal or export blocks the journey.
 
 Every current-photo change also shows a capture-time gap at the viewport center
-for four wall-clock seconds when the new photo is at least one minute later.
+for four wall-clock seconds when the new photo is at least one hour later,
+or a positive gap matches a following-calendar-unit rule below.
 It compares the actual previous and new current photos, including timeline jumps
 and same-location changes, without waiting for image loading. The existing
 first-person current photo still changes on arrival. Backward changes, equal
-timestamps, and gaps under one minute show no label; starting, restarting, or
-replaying establishes a new baseline without a label.
+timestamps, and ordinary gaps under one hour show no label. Every photo becomes
+the next comparison's previous photo, even if its label is suppressed or the
+journey is blocked; short gaps never accumulate across several photos.
+Starting, restarting, or replaying establishes a fresh previous-photo reference
+without labeling the first photo.
 
-The wording uses calendar-aware UTC year/month anniversaries, preserving the
-source time of day and clamping to month-end. For example, January 31 to February
-28, 2023 at the same UTC time is `1 month later`, not a fixed 30-day month.
-Counts use `Math.floor`; the patterns are years/months, months/days, days/hours,
-hours/minutes, or minutes alone. Zero secondary units are omitted, and an
-hours-leading label includes its remaining minutes only at 15 or more:
-`2 years 3 months later`, `3 days 2 hours later`, `1 hour later` for 74 minutes,
-`1 hour 15 minutes later` for 75 minutes, and `30 minutes later`.
+For a positive gap, calendar rules take precedence: an immediately following
+capture-clock year shows `Next year`, otherwise an immediately following calendar
+month shows `Next month`, otherwise an immediately following calendar date shows
+`Next day`. They apply regardless of elapsed gap size. December 31 to January 1
+shows `Next year`; January 10 to February 20 shows `Next month`; January 2026 to
+December 2027 shows `Next year`. Calendar dates follow the capture clock's
+photo-local metadata when available, otherwise browser-local time.
 
-The gap label is text-only, fading in and out within its four-second lifetime
+Other qualifying gaps show only the largest completed duration unit:
+`n years later`, `n months later`, `n days later`, or `n hours later`, with
+correct singular/plural wording and `Math.floor`. No minutes or smaller-unit
+remainders appear: 75 minutes is `1 hour later`, 3 days 2 hours is `3 days later`,
+and 2 years 3 months is `2 years later`. Completed duration years/months use
+UTC anniversaries, preserving the source time of day and clamping to month-end;
+days mean 24 elapsed hours. January 31 to March 30 or March 31, 2026 at the same
+UTC time gives `1 month later` or `2 months later`, respectively.
+
+The gap label fades in and out within its four-second lifetime
 (without animation when reduced motion is enabled). It does not avoid overlaps
 or refit the map. It remains eligible while
 paused, minimized, folded, or showing a location map. Pause, completion, and speed

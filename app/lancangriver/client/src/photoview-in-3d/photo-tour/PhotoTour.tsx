@@ -15,6 +15,7 @@ import type { PhotoviewViewer } from '../viewer/_viewer';
 import {
   formatTourPlaybackTime,
   formatTourTime,
+  tourCaptureDay,
   type TourSpeed,
   type TourCameraHeight,
   type TourPhotoSize,
@@ -184,6 +185,7 @@ export function PhotoTour({
           key={state.run}
           photoId={stop.photo.id}
           time={stop.time}
+          calendarDay={tourCaptureDay(stop.photo)}
           blocked={blocked}
         />,
         document.body,
