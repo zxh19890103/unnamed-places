@@ -10,6 +10,63 @@ const OVERLAY_SELECTOR =
   '#photo-tour-controls, figure[aria-label="Current journey photo"], [aria-label="Current photo capture time"]';
 const MAX_MAP_LATITUDE = 85.0511287798;
 const ENDPOINT_CLEARANCE = 48;
+const ARROW_GAP = 4;
+const ROUTE_OUTLINE_WIDTH = 11;
+const HEAD_STROKE_WIDTH = 4;
+
+function detachedShaft(sections: L.Point[][], tip: L.Point, before: L.Point): L.Point[][] | null {
+  const back = before.subtract(tip).divideBy(before.distanceTo(tip));
+  const right = L.point(back.y, -back.x);
+  // Leaflet rounds projected vertices and the marker anchor to CSS pixels.
+  tip = tip.round();
+  sections = sections.map((section) => section.map((point) => point.round()));
+  const head = [[0, 0], [11, 20], [0, 15], [-11, 20]].map(([x, y]) =>
+    tip.add(right.multiplyBy(x)).add(back.multiplyBy(y)),
+  );
+  // Distances are between centerlines; include the head border and the round shaft cap.
+  const clearance = ARROW_GAP + HEAD_STROKE_WIDTH / 2 + ROUTE_OUTLINE_WIDTH / 2;
+  const distance = (a: L.Point, b: L.Point) => {
+    let nearest = Infinity;
+    for (let i = 0; i < head.length; i++) {
+      const c = head[i];
+      const d = head[(i + 1) % head.length];
+      const cross = (p: L.Point, q: L.Point, r: L.Point) =>
+        (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+      if (cross(a, b, c) * cross(a, b, d) < 0 && cross(c, d, a) * cross(c, d, b) < 0) return 0;
+      nearest = Math.min(nearest,
+        L.LineUtil.pointToSegmentDistance(a, c, d),
+        L.LineUtil.pointToSegmentDistance(b, c, d),
+        L.LineUtil.pointToSegmentDistance(c, a, b),
+        L.LineUtil.pointToSegmentDistance(d, a, b),
+      );
+    }
+    return nearest;
+  };
+  const terminal = sections[sections.length - 1];
+  if (distance(terminal[0], terminal[0]) <= clearance) return null;
+  // Never join across endpoint-clipped breaks or leave another section underneath the head.
+  for (const section of sections.slice(0, -1)) {
+    for (let i = 1; i < section.length; i++) {
+      if (distance(section[i - 1], section[i]) < clearance) return null;
+    }
+  }
+  for (let i = 1; i < terminal.length; i++) {
+    const a = terminal[i - 1];
+    const b = terminal[i];
+    if (a.distanceTo(b) < 1e-8 || distance(a, b) >= clearance) continue;
+    let low = 0;
+    let high = 1;
+    for (let step = 0; step < 24; step++) {
+      const middle = (low + high) / 2;
+      if (distance(a, a.add(b.subtract(a).multiplyBy(middle))) < clearance) high = middle;
+      else low = middle;
+    }
+    const end = a.add(b.subtract(a).multiplyBy(low));
+    if (i === 1 && a.distanceTo(end) < 0.01) return null;
+    return [...sections.slice(0, -1), [...terminal.slice(0, i), end]];
+  }
+  return null;
+}
 
 function geodesic(start: L.LatLng, end: L.LatLng): L.LatLng[] {
   const vector = (point: L.LatLng): [number, number, number] => {
@@ -173,15 +230,16 @@ export function TourLocationMap({ preview, paused, onReady }: {
     const lotus = getComputedStyle(document.documentElement).getPropertyValue('--jade-lotus').trim();
     const outline = L.polyline([], {
       color: '#ffffff',
-      weight: 11,
+      weight: ROUTE_OUTLINE_WIDTH,
       opacity: 0.9,
       interactive: false,
+      smoothFactor: 0,
     }).addTo(direction);
     const line = L.polyline([], {
-      color: lotus, weight: 5, interactive: false,
+      color: lotus, weight: 5, interactive: false, smoothFactor: 0,
     }).addTo(direction);
     const arrow = document.createElement('div');
-    arrow.innerHTML = `<svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M14 4 L25 24 L14 19 L3 24 Z" fill="${lotus}" stroke="white" stroke-width="4" stroke-linejoin="round" paint-order="stroke"/></svg>`;
+    arrow.innerHTML = `<svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M14 4 L25 24 L14 19 L3 24 Z" fill="${lotus}" stroke="white" stroke-width="${HEAD_STROKE_WIDTH}" stroke-linejoin="round" paint-order="stroke"/></svg>`;
     const arrowMarker = L.marker(start, {
       icon: L.divIcon({ html: arrow, className: '', iconSize: [28, 28], iconAnchor: [14, 4] }),
       interactive: false,
@@ -210,9 +268,12 @@ export function TourLocationMap({ preview, paused, onReady }: {
           else sections.push([first, last]);
         }
       }
-      const latLngs = sections.map((section) => section.map((point) => map.unproject(point)));
-      outline.setLatLngs(latLngs);
-      line.setLatLngs(latLngs);
+      const drawShaft = (shaft: L.Point[][]) => {
+        const latLngs = shaft.map((section) => section.map((point) => map.unproject(point)));
+        outline.setLatLngs(latLngs);
+        line.setLatLngs(latLngs);
+      };
+      drawShaft(sections);
       const lastSection = sections[sections.length - 1];
       if (!lastSection || lastSection.length < 2) {
         arrowMarker.setOpacity(0);
@@ -225,6 +286,12 @@ export function TourLocationMap({ preview, paused, onReady }: {
         arrowMarker.setOpacity(0);
         return;
       }
+      const shaft = detachedShaft(sections, tip, before);
+      if (!shaft) {
+        arrowMarker.setOpacity(0);
+        return;
+      }
+      drawShaft(shaft);
       arrowMarker.setLatLng(map.unproject(tip));
       arrowMarker.setOpacity(1);
       arrow.style.transformOrigin = '14px 4px';

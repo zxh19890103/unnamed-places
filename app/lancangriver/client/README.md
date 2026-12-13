@@ -110,6 +110,9 @@ not the individual photo's GPS. If A is loaded while A-to-B is previewed,
 seeking C replaces it with A-to-C; after B is installed, seeking C shows B-to-C.
 Superseded seeks cannot reopen an obsolete destination or replace the latest
 preview. Seeking within the loaded location needs no cross-location map.
+The map's geodesic direction arrow has a small 4 CSS-pixel painted-edge gap
+between its shaft and arrowhead, without moving the tip or changing preview timing.
+Very short routes omit the head until there is room for the shaft and gap.
 
 The camera lifts, travels, and settles into a consistent oblique view of each
 marker. At 1x, a flight takes up to 1.8 seconds and the photo holds for 3 seconds.

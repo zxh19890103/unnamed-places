@@ -19,8 +19,16 @@ import { PhotoTour } from './photo-tour/PhotoTour';
 
 export default function App() {
   const printAbortRef = useRef<AbortController | null>(null);
-  const { mountRef, viewer, currentPhoto, setCurrentPhoto, photoError, setPhotoError, photoState, photoMarkerPreview } =
-    usePhotoViewer(printAbortRef);
+  const {
+    mountRef,
+    viewer,
+    currentPhoto,
+    setCurrentPhoto,
+    photoError,
+    setPhotoError,
+    photoState,
+    photoMarkerPreview,
+  } = usePhotoViewer(printAbortRef);
   const [controlsMode, setControlsMode] = useState<'orbit' | 'map'>('orbit');
   const [printProgress, setPrintProgress] = useState<string | null>(null);
   const [printError, setPrintError] = useState<string | null>(null);
@@ -166,6 +174,7 @@ export default function App() {
           controlsMode={controlsMode}
           onControlsModeChange={switchControls}
         />
+
         <PhotoActions
           hidden={isTourMinimized}
           viewer={viewer}
@@ -194,11 +203,16 @@ export default function App() {
             />
           )}
         </PhotoActions>
+
         {currentGeoNode && !isTourMinimized && <CaptureTimeLegend />}
 
         <div className="fixed left-4 top-4 z-30">
           {viewer && !isTourMinimized && (
-            <LoadLatlngSyncMap disabled={isTourActive} latlngReader={viewer.readLatLng} controls={viewer.currentControls} />
+            <LoadLatlngSyncMap
+              disabled={isTourActive}
+              latlngReader={viewer.readLatLng}
+              controls={viewer.currentControls}
+            />
           )}
         </div>
 
