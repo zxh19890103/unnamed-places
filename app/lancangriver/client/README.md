@@ -126,6 +126,13 @@ surrounding controls. Replay restarts from the same starting stop as the expande
 panel, preserving journey settings. Pausing a location-map preview retains its
 endpoints and remaining phase time; each of its two phases lasts six active
 seconds regardless of playback speed.
+The expanded panel includes a YouTube background-music player. Music follows
+journey autoplay: Pause, camera interruptions, manual seeking, completion, and
+blocking dialogs/exports pause it; Resume continues the same track position.
+Minimizing the panel hides the music tool without restarting or stopping playback.
+Exiting removes the player and stops its audio. If the browser blocks sound,
+restore the panel and press Play in the YouTube player while the journey is playing.
+Player or network failures are shown in the panel without stopping the journey.
 Arrived markers are marked visited when highlighting is enabled.
 The next chronological marker has a larger sky-blue accent, and the following
 marker has a smaller amber accent. These highlights remain visible when visited

@@ -22,6 +22,7 @@ import {
 import { usePhotoTour } from './usePhotoTour';
 import { TourPhotoOverlay } from './TourPhotoOverlay';
 import { TourLocationMap } from './TourLocationMap';
+import { TourBgMusicPlay } from './BgMusic';
 
 type Props = {
   viewer: PhotoviewViewer;
@@ -236,12 +237,12 @@ export function PhotoTour({
           document.body,
         )}
       {active &&
-        !blocked &&
         stop &&
         createPortal(
           <aside
             id="photo-tour-controls"
             aria-label="Photo Journey controls"
+            hidden={blocked}
             className={
               isMinimized
                 ? 'fixed bottom-4 left-4 z-20 w-fit max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-500 ring ring-offset-1 bg-jade-panel/95 px-3 py-2 text-sm text-jade-text shadow-2xl backdrop-blur-md'
@@ -471,6 +472,7 @@ export function PhotoTour({
               <Button size="sm" variant="secondary" onClick={() => start(state.mode, true)}>
                 <ResetIcon aria-hidden="true" /> Restart Journey
               </Button>
+              <TourBgMusicPlay playing={active && state.autoplay && !blocked} />
               {excluded && <p className="text-xs text-jade-text-muted">{excluded}</p>}
               {state.error && (
                 <p role="alert" className="text-xs text-jade-error">
