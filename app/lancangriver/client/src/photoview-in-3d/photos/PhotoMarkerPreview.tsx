@@ -47,6 +47,8 @@ export function PhotoMarkerPreview({ preview, onSelect, onDismiss, onPointerEnte
   }, [preview.pinned, preview.photos.length]);
 
   const grouped = preview.photos.length > 1;
+  const displayedPhotos = preview.photos.slice(0, 12);
+  const omittedCount = preview.photos.length - displayedPhotos.length;
   const margin = 8;
   const gap = 16;
   const availableWidth = Math.max(1, viewport.width - margin * 2);
@@ -81,7 +83,7 @@ export function PhotoMarkerPreview({ preview, onSelect, onDismiss, onPointerEnte
       role={grouped ? 'dialog' : 'tooltip'}
       onPointerEnter={grouped ? onPointerEnter : undefined}
       onPointerLeave={grouped ? onPointerLeave : undefined}
-      aria-label={grouped ? `${preview.photos.length} overlapping photos` : 'Photo preview'}
+      aria-label={grouped ? `${preview.photos.length} overlapping photos, showing ${displayedPhotos.length}` : 'Photo preview'}
       className={`fixed z-30 w-max ${grouped ? 'pointer-events-auto' : 'pointer-events-none'} ${
         grouped ? 'flex flex-col rounded-xl border border-jade-border-soft bg-jade-panel shadow-lg' : ''
       }`}
@@ -106,7 +108,7 @@ export function PhotoMarkerPreview({ preview, onSelect, onDismiss, onPointerEnte
             className="grid auto-rows-max min-h-0 overflow-y-auto overscroll-contain p-2 pt-0"
             style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gap: cellGap }}
           >
-            {preview.photos.map((photo) => {
+            {displayedPhotos.map((photo) => {
               const fileName = photo.filePath.split('/').pop() ?? photo.filePath;
               const time = photoDisplayTime(photo);
               const label = photo.captureDateTimeLocal?.replace('T', ' ') ??
@@ -130,6 +132,11 @@ export function PhotoMarkerPreview({ preview, onSelect, onDismiss, onPointerEnte
               );
             })}
           </div>
+          {omittedCount > 0 && (
+            <p className="shrink-0 px-3 pb-2 text-xs text-jade-text-muted">
+              {omittedCount} more {omittedCount === 1 ? 'photo' : 'photos'} not shown. Zoom in to explore them.
+            </p>
+          )}
         </>
       ) : (
         <PreviewImage photo={preview.photos[0]} maxWidth={maxWidth} maxHeight={maxHeight} />
