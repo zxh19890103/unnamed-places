@@ -113,6 +113,11 @@ preview. Seeking within the loaded location needs no cross-location map.
 The map's geodesic direction arrow has a small 4 CSS-pixel painted-edge gap
 between its shaft and arrowhead, without moving the tip or changing preview timing.
 Very short routes omit the head until there is room for the shaft and gap.
+An upright label at the full arrow's midpoint shows the geographic surface
+distance between the location's representative endpoints in `km`, not road
+distance or the distance between individual photos. It stays constant as the
+arrow grows and when the map refits. Positive distances below 0.1 km show
+`<0.1 km`; coincident endpoints show `0 km`.
 
 The camera lifts, travels, and settles into a consistent oblique view of each
 marker. At 1x, a flight takes up to 1.8 seconds and the photo holds for 3 seconds.
@@ -153,6 +158,31 @@ capture time, for example **Mon 1/3 4:41 PM**, with a clock icon and white text 
 local capture date/time when available, otherwise the browser's local time.
 The display updates with each photo and hides when paused, finished, or exited,
 and while a modal or export blocks the journey.
+
+Every current-photo change also shows a capture-time gap at the viewport center
+for four wall-clock seconds when the new photo is at least one minute later.
+It compares the actual previous and new current photos, including timeline jumps
+and same-location changes, without waiting for image loading. The existing
+first-person current photo still changes on arrival. Backward changes, equal
+timestamps, and gaps under one minute show no label; starting, restarting, or
+replaying establishes a new baseline without a label.
+
+The wording uses calendar-aware UTC year/month anniversaries, preserving the
+source time of day and clamping to month-end. For example, January 31 to February
+28, 2023 at the same UTC time is `1 month later`, not a fixed 30-day month.
+Counts use `Math.floor`; the patterns are years/months, months/days, days/hours,
+hours/minutes, or minutes alone. Zero secondary units are omitted, and an
+hours-leading label includes its remaining minutes only at 15 or more:
+`2 years 3 months later`, `3 days 2 hours later`, `1 hour later` for 74 minutes,
+`1 hour 15 minutes later` for 75 minutes, and `30 minutes later`.
+
+The gap label is text-only, fading in and out within its four-second lifetime
+(without animation when reduced motion is enabled). It does not avoid overlaps
+or refit the map. It remains eligible while
+paused, minimized, folded, or showing a location map. Pause, completion, and speed
+changes do not extend its four-second lifetime; another photo change replaces
+or clears it immediately. Exiting or a blocking modal/export clears it without
+replaying it on return.
 
 While a journey is open, the Photo timeline is hidden and other left-side actions
 are disabled, including while paused or completed. Journey controls remain usable.

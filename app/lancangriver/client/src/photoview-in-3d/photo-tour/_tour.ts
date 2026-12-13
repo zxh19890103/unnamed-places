@@ -28,6 +28,7 @@ export type TourState = {
   autoplay: boolean;
   index: number;
   photoIndex: number;
+  run: number;
   navigation: number;
   speed: TourSpeed;
   showVisited: boolean;
@@ -47,6 +48,7 @@ export const initialTourState: TourState = {
   autoplay: false,
   index: 0,
   photoIndex: 0,
+  run: 0,
   navigation: 0,
   speed: 1,
   showVisited: true,
@@ -78,9 +80,9 @@ type TourAction =
 export function tourReducer(state: TourState, action: TourAction): TourState {
   switch (action.type) {
     case 'start':
-      return { ...state, mode: action.mode, status: 'flying', autoplay: true, index: action.index, photoIndex: action.index, navigation: state.navigation + 1, visited: new Set(), viewChanging: false, error: null };
+      return { ...state, mode: action.mode, status: 'flying', autoplay: true, index: action.index, photoIndex: action.index, run: state.run + 1, navigation: state.navigation + 1, visited: new Set(), viewChanging: false, error: null };
     case 'exit':
-      return { ...initialTourState, speed: state.speed, showVisited: state.showVisited, firstPerson: state.firstPerson, cameraHeight: state.cameraHeight, photoSize: state.photoSize, photoSunlight: state.photoSunlight, waitForTiles: state.waitForTiles };
+      return { ...initialTourState, run: state.run, speed: state.speed, showVisited: state.showVisited, firstPerson: state.firstPerson, cameraHeight: state.cameraHeight, photoSize: state.photoSize, photoSunlight: state.photoSunlight, waitForTiles: state.waitForTiles };
     case 'pause':
       return state.status === 'idle' || (state.status === 'ended' && !state.viewChanging) ? state :
         { ...state, status: state.status === 'ended' ? 'ended' : 'paused', autoplay: false, viewChanging: false };

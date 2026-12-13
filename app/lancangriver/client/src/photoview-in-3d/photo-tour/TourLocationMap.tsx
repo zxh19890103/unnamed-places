@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import * as L from 'leaflet';
 import { usePhotoMapTiles } from '../photo-map/usePhotoMapTiles';
 import type { LocationPreview } from './usePhotoTour';
+import { formatTourDistance } from './_tourLabels';
 import 'leaflet/dist/leaflet.css';
 
 type Rectangle = { left: number; top: number; right: number; bottom: number };
@@ -176,6 +177,11 @@ export function TourLocationMap({ preview, paused, onReady }: {
   const previewRef = useRef(preview);
   const [area, setArea] = useState<Rectangle | null>(null);
   const { origin, destination } = preview;
+  const distance = formatTourDistance(
+    L.latLng(origin.representativeLat, origin.representativeLng).distanceTo(
+      L.latLng(destination.representativeLat, destination.representativeLng),
+    ),
+  );
   previewRef.current = preview;
 
   useLayoutEffect(() => {
@@ -206,6 +212,25 @@ export function TourLocationMap({ preview, paused, onReady }: {
     const start = path[0];
     const end = path[path.length - 1];
     const direction = L.layerGroup();
+    const middle = (path.length - 1) / 2;
+    const midpoint = map.unproject(
+      map.project(path[Math.floor(middle)]).add(map.project(path[Math.ceil(middle)])).divideBy(2),
+    );
+    const distanceLabel = document.createElement('span');
+    distanceLabel.textContent = distance;
+    distanceLabel.className =
+      'block w-max -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-lg bg-black/80 px-2 py-1 font-suse-mono text-base tabular-nums text-white shadow-lg sm:text-lg';
+    L.marker(midpoint, {
+      icon: L.divIcon({
+        html: distanceLabel,
+        className: 'pointer-events-none',
+        iconSize: [0, 0],
+        iconAnchor: [0, 0],
+      }),
+      interactive: false,
+      keyboard: false,
+      zIndexOffset: 1000,
+    }).addTo(direction);
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const endpoint = (point: L.LatLng, color: string) => {
       L.circleMarker(point, {
@@ -364,7 +389,7 @@ export function TourLocationMap({ preview, paused, onReady }: {
       map.remove();
       mapRef.current = null;
     };
-  }, [origin, destination]);
+  }, [origin, destination, distance]);
 
   useLayoutEffect(() => {
     updateDirectionRef.current?.();
@@ -386,7 +411,7 @@ export function TourLocationMap({ preview, paused, onReady }: {
       <div
         ref={containerRef}
         role="img"
-        aria-label={`Geodesic direction from A: ${origin.displayLabel} to B: ${destination.displayLabel}`}
+        aria-label={`Geodesic direction from A: ${origin.displayLabel} to B: ${destination.displayLabel}, ${distance}`}
         className="absolute inset-0"
       />
       {area && (tiles.loading || tiles.error) && (

@@ -22,6 +22,7 @@ import {
 import { usePhotoTour } from './usePhotoTour';
 import { TourPhotoOverlay } from './TourPhotoOverlay';
 import { TourLocationMap } from './TourLocationMap';
+import { TourElapsedTimeLabel } from './TourElapsedTimeLabel';
 import { TourBgMusicPlay } from './BgMusic';
 
 type Props = {
@@ -177,6 +178,15 @@ export function PhotoTour({
             </IconButton>
           </span>
         </Tooltip>
+      )}
+      {active && stop && createPortal(
+        <TourElapsedTimeLabel
+          key={state.run}
+          photoId={stop.photo.id}
+          time={stop.time}
+          blocked={blocked}
+        />,
+        document.body,
       )}
       {active &&
         !blocked &&

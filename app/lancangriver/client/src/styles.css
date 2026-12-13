@@ -233,6 +233,17 @@ body {
   background: transparent;
 }
 
+@keyframes tour-elapsed-fade {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  10%,
+  90% {
+    opacity: 1;
+  }
+}
+
 @keyframes tag-pulse {
   0%,
   100% {
