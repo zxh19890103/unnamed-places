@@ -1,9 +1,16 @@
 import { useEffect, useReducer } from 'react';
+import { ChevronUpIcon } from '@radix-ui/react-icons';
+import { Button, IconButton } from '@/_components';
 import type { PhotoRecord } from '@/photos/types';
 import { getPhotoUrl } from '../_fns';
 import { formatTourTime, type TourPhotoSize } from './_tour';
 
 const PHOTO_WIDTHS: Record<TourPhotoSize, number> = { sm: 420, md: 600, lg: 960 };
+const MOBILE_PHOTO_WIDTHS: Record<TourPhotoSize, string> = {
+  sm: 'max-sm:!w-[min(420px,calc(100vw-2rem),max(140px,24dvh))]',
+  md: 'max-sm:!w-[min(600px,calc(100vw-2rem),max(160px,32dvh))]',
+  lg: 'max-sm:!w-[min(960px,calc(100vw-2rem),max(180px,40dvh))]',
+};
 const FADE_MS = 500;
 
 type Layer = { key: number; photo: PhotoRecord; phase: 'loading' | 'shown' | 'leaving' };
@@ -52,7 +59,13 @@ function reducer(state: State, action: Action): State {
 const init = (photo: PhotoRecord): State =>
   ({ layers: [{ key: 0, photo, phase: 'loading' }], targetId: photo.id, failed: false, seq: 0 });
 
-export function TourPhotoOverlay({ photo, size }: { photo: PhotoRecord; size: TourPhotoSize }) {
+export function TourPhotoOverlay({ photo, size, onSizeChange, folded, onFoldedChange }: {
+  photo: PhotoRecord;
+  size: TourPhotoSize;
+  onSizeChange: (size: TourPhotoSize) => void;
+  folded: boolean;
+  onFoldedChange: (folded: boolean) => void;
+}) {
   const [{ layers, failed }, dispatch] = useReducer(reducer, photo, init);
 
   useEffect(() => {
@@ -74,8 +87,8 @@ export function TourPhotoOverlay({ photo, size }: { photo: PhotoRecord; size: To
     <figure
       aria-label="Current journey photo"
       aria-busy={loading}
-      style={{ width: `min(${PHOTO_WIDTHS[size]}px, calc(100vw - 24rem))` }}
-      className="pointer-events-none fixed right-4 top-6 z-20 m-0 aspect-[4/3] max-h-[calc(100dvh-6rem)] overflow-hidden rounded-2xl border border-jade-border-soft bg-black/80 shadow-2xl backdrop-blur-md max-sm:top-20 max-sm:h-[24dvh] max-sm:!w-[calc(100vw-6rem)]"
+      style={{ width: folded ? 'min(120px, calc(100vw - 2rem))' : `min(${PHOTO_WIDTHS[size]}px, calc(100vw - 24rem))` }}
+      className={`pointer-events-none fixed right-4 top-6 z-20 m-0 aspect-[4/3] max-h-[calc(100dvh-6rem)] overflow-hidden rounded-2xl border border-jade-border-soft bg-black/80 shadow-2xl backdrop-blur-md max-sm:top-20 ${folded ? '' : MOBILE_PHOTO_WIDTHS[size]}`}
     >
       {(loading || failed) && (
         <p role="status" className="absolute inset-0 flex items-center justify-center p-4 text-center text-sm text-white">
@@ -101,6 +114,45 @@ export function TourPhotoOverlay({ photo, size }: { photo: PhotoRecord; size: To
           className={`absolute inset-0 h-full w-full object-contain transition-opacity duration-500 ease-in-out motion-reduce:transition-none ${layer.phase === 'shown' ? 'opacity-100' : 'opacity-0'}`}
         />
       ))}
+      {folded ? (
+        <button
+          type="button"
+          aria-label={failed ? 'Restore photo preview; photo unavailable' : 'Restore photo preview'}
+          onPointerDown={(event) => event.stopPropagation()}
+          onPointerUp={(event) => event.stopPropagation()}
+          onKeyDown={(event) => event.stopPropagation()}
+          onKeyUp={(event) => event.stopPropagation()}
+          onClick={(event) => { event.stopPropagation(); onFoldedChange(false); }}
+          className="pointer-events-auto absolute inset-0 cursor-pointer rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-white"
+        />
+      ) : (
+        <div
+          role="group"
+          aria-label="Photo preview controls"
+          onPointerDown={(event) => event.stopPropagation()}
+          onPointerUp={(event) => event.stopPropagation()}
+          onKeyDown={(event) => event.stopPropagation()}
+          onKeyUp={(event) => event.stopPropagation()}
+          onClick={(event) => event.stopPropagation()}
+          className="pointer-events-auto absolute right-2 top-2 flex items-center gap-1 rounded-2xl bg-black/70 p-1"
+        >
+          {(['sm', 'md', 'lg'] satisfies TourPhotoSize[]).map((option) => (
+            <Button
+              key={option}
+              size="xs"
+              variant={size === option ? 'primary' : 'secondary'}
+              aria-label={`${{ sm: 'Small', md: 'Medium', lg: 'Large' }[option]} photo preview`}
+              aria-pressed={size === option}
+              onClick={() => onSizeChange(option)}
+            >
+              {option}
+            </Button>
+          ))}
+          <IconButton size="xs" variant="secondary" aria-label="Fold photo preview" onClick={() => onFoldedChange(true)}>
+            <ChevronUpIcon aria-hidden="true" />
+          </IconButton>
+        </div>
+      )}
     </figure>
   );
 }

@@ -8,6 +8,71 @@ type Rectangle = { left: number; top: number; right: number; bottom: number };
 
 const OVERLAY_SELECTOR =
   '#photo-tour-controls, figure[aria-label="Current journey photo"], [aria-label="Current photo capture time"]';
+const MAX_MAP_LATITUDE = 85.0511287798;
+const ENDPOINT_CLEARANCE = 48;
+
+function geodesic(start: L.LatLng, end: L.LatLng): L.LatLng[] {
+  const vector = (point: L.LatLng): [number, number, number] => {
+    const lat = point.lat * Math.PI / 180;
+    const lng = point.lng * Math.PI / 180;
+    return [Math.cos(lat) * Math.cos(lng), Math.cos(lat) * Math.sin(lng), Math.sin(lat)];
+  };
+  const a = vector(start);
+  const b = vector(end);
+  const dot = Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]));
+  const angle = Math.acos(dot);
+  let tangent = b.map((value, i) => value - dot * a[i]);
+  let length = Math.hypot(...tangent);
+  if (length < 1e-10) {
+    const axis = Math.abs(a[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+    const projection = axis[0] * a[0] + axis[1] * a[1] + axis[2] * a[2];
+    tangent = axis.map((value, i) => value - projection * a[i]);
+    length = Math.hypot(...tangent);
+  }
+  tangent = tangent.map((value) => value / length);
+  const count = Math.max(1, Math.ceil(angle / (Math.PI / 180)));
+  const path: L.LatLng[] = [];
+  let previousLng = start.lng;
+  for (let i = 0; i <= count; i++) {
+    const position = angle * i / count;
+    const x = a[0] * Math.cos(position) + tangent[0] * Math.sin(position);
+    const y = a[1] * Math.cos(position) + tangent[1] * Math.sin(position);
+    const z = a[2] * Math.cos(position) + tangent[2] * Math.sin(position);
+    let lng = Math.atan2(y, x) * 180 / Math.PI;
+    lng += 360 * Math.round((previousLng - lng) / 360);
+    const lat = Math.max(-MAX_MAP_LATITUDE, Math.min(MAX_MAP_LATITUDE, Math.atan2(z, Math.hypot(x, y)) * 180 / Math.PI));
+    path.push(L.latLng(lat, lng));
+    previousLng = lng;
+  }
+  return path;
+}
+
+function outsideEndpoints(a: L.Point, b: L.Point, endpoints: L.Point[]): Array<[number, number]> {
+  let intervals: Array<[number, number]> = [[0, 1]];
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const squaredLength = dx * dx + dy * dy;
+  if (squaredLength < 1e-12) return [];
+  for (const endpoint of endpoints) {
+    const x = a.x - endpoint.x;
+    const y = a.y - endpoint.y;
+    const projection = -(x * dx + y * dy) / squaredLength;
+    const discriminant = projection * projection -
+      (x * x + y * y - ENDPOINT_CLEARANCE * ENDPOINT_CLEARANCE) / squaredLength;
+    if (discriminant <= 0) continue;
+    const radius = Math.sqrt(discriminant);
+    const from = projection - radius;
+    const to = projection + radius;
+    intervals = intervals.flatMap(([low, high]) => {
+      if (to <= low || from >= high) return [[low, high]];
+      const result: Array<[number, number]> = [];
+      if (from > low) result.push([low, Math.min(from, high)]);
+      if (to < high) result.push([Math.max(to, low), high]);
+      return result;
+    });
+  }
+  return intervals;
+}
 
 function visibleMapArea(width: number, height: number): Rectangle {
   const obstacles = Array.from(document.querySelectorAll(OVERLAY_SELECTOR)).map((element) => {
@@ -77,64 +142,93 @@ export function TourLocationMap({ preview, paused, onReady }: {
     map.attributionControl.getContainer()?.style.setProperty('pointer-events', 'auto');
     mapRef.current = map;
 
-    const start = L.latLng(origin.representativeLat, origin.representativeLng);
-    const end = L.latLng(
-      destination.representativeLat,
-      destination.representativeLng +
-        360 * Math.round((start.lng - destination.representativeLng) / 360),
+    const path = geodesic(
+      L.latLng(origin.representativeLat, origin.representativeLng),
+      L.latLng(destination.representativeLat, destination.representativeLng),
     );
+    const start = path[0];
+    const end = path[path.length - 1];
     const direction = L.layerGroup();
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const endpoint = (point: L.LatLng, label: string, color: string) => {
-      const marker = L.circleMarker(point, {
-        radius: 16,
+    const endpoint = (point: L.LatLng, color: string) => {
+      L.circleMarker(point, {
+        radius: 21,
         color: '#ffffff',
-        weight: 3,
+        weight: 4,
+        fillColor: color,
+        fillOpacity: 0.25,
+        interactive: false,
+      }).addTo(direction);
+      L.circleMarker(point, {
+        radius: 13,
+        color: '#ffffff',
+        weight: 2,
         fillColor: color,
         fillOpacity: 1,
         interactive: false,
       }).addTo(direction);
-      const text = document.createElement('span');
-      text.textContent = label;
-      marker
-        .bindTooltip(text, {
-          permanent: true,
-          direction: 'top',
-          offset: [0, -9],
-          interactive: false,
-        });
     };
-    endpoint(start, `A: ${origin.displayLabel}`, '#0f766e');
-    endpoint(end, `B: ${destination.displayLabel}`, '#b45309');
-    const outline = L.polyline([start, start], {
+    endpoint(start, '#0f766e');
+    endpoint(end, '#b45309');
+    const lotus = getComputedStyle(document.documentElement).getPropertyValue('--jade-lotus').trim();
+    const outline = L.polyline([], {
       color: '#ffffff',
-      weight: 9,
+      weight: 11,
       opacity: 0.9,
       interactive: false,
     }).addTo(direction);
-    const line = L.polyline([start, start], {
-      color: '#0f766e', weight: 5, interactive: false,
+    const line = L.polyline([], {
+      color: lotus, weight: 5, interactive: false,
     }).addTo(direction);
     const arrow = document.createElement('div');
-    arrow.style.cssText =
-      'width:0;height:0;border-left:10px solid transparent;border-right:10px solid transparent;border-bottom:20px solid #0f766e;filter:drop-shadow(0 0 2px white);';
+    arrow.innerHTML = `<svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M14 4 L25 24 L14 19 L3 24 Z" fill="${lotus}" stroke="white" stroke-width="4" stroke-linejoin="round" paint-order="stroke"/></svg>`;
     const arrowMarker = L.marker(start, {
-      icon: L.divIcon({ html: arrow, className: '', iconSize: [20, 20], iconAnchor: [10, 10] }),
+      icon: L.divIcon({ html: arrow, className: '', iconSize: [28, 28], iconAnchor: [14, 4] }),
       interactive: false,
+      keyboard: false,
     }).addTo(direction);
     const updateDirection = () => {
       const current = previewRef.current;
       const elapsed = typeof current.activeSince === 'number' ? performance.now() - current.activeSince : 0;
       const progress = current.phase === 'overview' || reducedMotion.matches
         ? 1 : Math.max(0, Math.min(1, (6000 - current.remaining + elapsed) / 6000));
-      const a = map.project(start);
-      const b = map.project(end);
-      const position = a.multiplyBy(1 - progress).add(b.multiplyBy(progress));
-      const tip = map.unproject(position);
-      outline.setLatLngs([start, tip]);
-      line.setLatLngs([start, tip]);
-      arrowMarker.setLatLng(tip);
-      arrow.style.transform = `rotate(${Math.atan2(b.x - a.x, a.y - b.y)}rad)`;
+      const projected = path.map((point) => map.project(point));
+      const endpoints = [projected[0], projected[projected.length - 1]];
+      const progressIndex = progress * (path.length - 1);
+      const sections: L.Point[][] = [];
+      for (let i = 0; i < path.length - 1 && i < progressIndex; i++) {
+        const a = projected[i];
+        const b = projected[i + 1];
+        const fraction = Math.min(1, progressIndex - i);
+        const current = a.add(b.subtract(a).multiplyBy(fraction));
+        for (const [from, to] of outsideEndpoints(a, current, endpoints)) {
+          const delta = current.subtract(a);
+          const first = a.add(delta.multiplyBy(from));
+          const last = a.add(delta.multiplyBy(to));
+          const section = sections[sections.length - 1];
+          if (section && section[section.length - 1].distanceTo(first) < 0.01) section.push(last);
+          else sections.push([first, last]);
+        }
+      }
+      const latLngs = sections.map((section) => section.map((point) => map.unproject(point)));
+      outline.setLatLngs(latLngs);
+      line.setLatLngs(latLngs);
+      const lastSection = sections[sections.length - 1];
+      if (!lastSection || lastSection.length < 2) {
+        arrowMarker.setOpacity(0);
+        return;
+      }
+      const tip = lastSection[lastSection.length - 1];
+      let before = lastSection[lastSection.length - 2];
+      for (let i = lastSection.length - 2; i > 0 && before.distanceTo(tip) < 1; i--) before = lastSection[i - 1];
+      if (before.distanceTo(tip) < 0.01) {
+        arrowMarker.setOpacity(0);
+        return;
+      }
+      arrowMarker.setLatLng(map.unproject(tip));
+      arrowMarker.setOpacity(1);
+      arrow.style.transformOrigin = '14px 4px';
+      arrow.style.transform = `rotate(${Math.atan2(tip.x - before.x, before.y - tip.y)}rad)`;
     };
     updateDirectionRef.current = updateDirection;
     direction.addTo(map);
@@ -161,7 +255,7 @@ export function TourLocationMap({ preview, paused, onReady }: {
         attribution.style.maxWidth = `${area.right - area.left}px`;
         attribution.style.whiteSpace = 'normal';
       }
-      map.fitBounds(L.latLngBounds([start, end]), {
+      map.fitBounds(L.latLngBounds(path), {
         paddingTopLeft: [area.left + 45, area.top + 55],
         paddingBottomRight: [width - area.right + 45, height - area.bottom + 45],
         maxZoom: 14,
@@ -171,8 +265,13 @@ export function TourLocationMap({ preview, paused, onReady }: {
     };
     const observer = new ResizeObserver(fit);
     observer.observe(container);
+    const overlayPositions = new MutationObserver(fit);
     const observeOverlays = () => {
-      document.querySelectorAll(OVERLAY_SELECTOR).forEach((element) => observer.observe(element));
+      overlayPositions.disconnect();
+      document.querySelectorAll(OVERLAY_SELECTOR).forEach((element) => {
+        observer.observe(element);
+        overlayPositions.observe(element, { attributes: true, attributeFilter: ['class', 'style'] });
+      });
     };
     observeOverlays();
     const overlayChanges = new MutationObserver((records) => {
@@ -190,6 +289,7 @@ export function TourLocationMap({ preview, paused, onReady }: {
     fit();
     return () => {
       observer.disconnect();
+      overlayPositions.disconnect();
       overlayChanges.disconnect();
       document.removeEventListener('transitionend', onTransitionEnd);
       map.off('zoomend moveend', updateDirection);
@@ -219,7 +319,7 @@ export function TourLocationMap({ preview, paused, onReady }: {
       <div
         ref={containerRef}
         role="img"
-        aria-label={`Straight-line direction from A: ${origin.displayLabel} to B: ${destination.displayLabel}`}
+        aria-label={`Geodesic direction from A: ${origin.displayLabel} to B: ${destination.displayLabel}`}
         className="absolute inset-0"
       />
       {area && (tiles.loading || tiles.error) && (

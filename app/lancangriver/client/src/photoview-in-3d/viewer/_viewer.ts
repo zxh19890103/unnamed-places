@@ -116,6 +116,7 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
   private photoHoverPointer: { x: number; y: number } | null = null;
   private photoHoverFrame = 0;
   private photoHoverTimer: number | null = null;
+  private markerInteractionEnabled = true;
   private markerPreview: PhotoMarkerPreviewState | null = null;
   private markerPreviewEntered = false;
   private photoSelectionRevision = 0;
@@ -533,6 +534,7 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
   }
 
   selectPhoto(photo: PhotoRecord, source: 'timeline' | 'marker' | 'photo-map' | 'tour' = 'timeline') {
+    if (source === 'marker' && !this.markerInteractionEnabled) return;
     if (source !== 'tour') this.dispatchEvent({ type: 'cameraInterrupted' });
     this.dismissMarkerPreview();
     const revision = ++this.photoSelectionRevision;
@@ -615,6 +617,11 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
   };
 
   private onPhotoPointerDown = (event: PointerEvent) => {
+    if (!this.markerInteractionEnabled) {
+      this.cameraPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      this.photoPointer = null;
+      return;
+    }
     if (event.button === 0 && this.isPreviewMarkerPointer(event)) {
       cancelAnimationFrame(this.photoHoverFrame);
       this.photoHoverFrame = 0;
@@ -642,6 +649,7 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
       this.cancelCameraTransition();
       this.cameraPointers.delete(event.pointerId);
     }
+    if (!this.markerInteractionEnabled) return;
     const pointer = this.photoPointer;
     if (pointer?.id === event.pointerId &&
       Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) > 5) {
@@ -660,6 +668,7 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
     this.cameraPointers.delete(event.pointerId);
     const pointer = this.photoPointer;
     this.photoPointer = null;
+    if (!this.markerInteractionEnabled) return;
     if (event.isPrimary && event.pointerType !== 'touch') {
       this.photoHoverPointer = { x: event.clientX, y: event.clientY };
     }
@@ -707,10 +716,10 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
   }
 
   private schedulePhotoHover = () => {
-    if (this.isDisposed || this.markerPreview?.pinned || this.markerPreviewEntered || this.photoHoverFrame || !this.photoHoverPointer) return;
+    if (!this.markerInteractionEnabled || this.isDisposed || this.markerPreview?.pinned || this.markerPreviewEntered || this.photoHoverFrame || !this.photoHoverPointer) return;
     this.photoHoverFrame = requestAnimationFrame(() => {
       this.photoHoverFrame = 0;
-      if (this.isDisposed || this.printActive || this.markerPreview?.pinned || this.markerPreviewEntered) return;
+      if (!this.markerInteractionEnabled || this.isDisposed || this.printActive || this.markerPreview?.pinned || this.markerPreviewEntered) return;
       const pointer = this.photoHoverPointer;
       const mouse = pointer ? this.photoPointerNdc(pointer.x, pointer.y) : null;
       const group = mouse && Math.abs(mouse.x) <= 1 && Math.abs(mouse.y) <= 1 &&
@@ -764,6 +773,7 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
   }
 
   private queueMarkerPreview(group: PhotoMarkerGroup | null) {
+    if (!this.markerInteractionEnabled) return;
     if (group) {
       this.cancelPhotoHoverTimer();
       this.publishMarkerPreview(this.markerGroupPreview(group, false));
@@ -798,6 +808,7 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
   };
 
   enterMarkerPreview = () => {
+    if (!this.markerInteractionEnabled) return;
     this.markerPreviewEntered = true;
     this.cancelPhotoHoverTimer();
     cancelAnimationFrame(this.photoHoverFrame);
@@ -823,6 +834,15 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
     this.publishMarkerPreview(null);
     this.photosManager.setHoveredPhotos([]);
   };
+
+  setMarkerInteractionEnabled(enabled: boolean): void {
+    if (this.isDisposed || this.markerInteractionEnabled === enabled) return;
+    this.markerInteractionEnabled = enabled;
+    if (!enabled) {
+      this.photoPointer = null;
+      this.clearPhotoHover();
+    }
+  }
 
   setCloudsEnabled(enabled: boolean): void {
     if (this.isDisposed) return;

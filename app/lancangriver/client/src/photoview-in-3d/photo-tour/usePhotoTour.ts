@@ -67,6 +67,7 @@ export function usePhotoTour(
   }, [journey]);
   const [state, dispatch] = useReducer(tourReducer, initialTourState);
   const [loading, setLoading] = useState(false);
+  const [worldLoading, setWorldLoading] = useState(false);
   const [departurePhase, setDeparturePhase] = useState<'orienting' | 'looking-ahead' | null>(null);
   const [locationPreview, setLocationPreview] = useState<LocationPreview | null>(null);
   const previewRef = useRef<LocationPreview | null>(null);
@@ -235,6 +236,10 @@ export function usePhotoTour(
     if ((state.status !== 'flying' && !state.viewChanging) || blocked) return;
     const controller = new AbortController();
     flight.current = controller;
+    const updateWorldLoading = (value: boolean) => {
+      if (flight.current === controller) setWorldLoading(value);
+    };
+    controller.signal.addEventListener('abort', () => updateWorldLoading(false), { once: true });
     const photo = data.stops[state.index]?.photo;
     if (!photo) {
       dispatch({ type: 'fail', message: 'The selected journey photo is unavailable.' });
@@ -248,6 +253,7 @@ export function usePhotoTour(
         : null;
       const prepareWorldTransition = async () => {
         setLoading(true);
+        updateWorldLoading(true);
         if (!worldTransition.current.active) {
           const position = viewer.camera.position.clone();
           const target = viewer.currentControls.target.clone();
@@ -347,6 +353,7 @@ export function usePhotoTour(
           if (!await openWorld(node)) return false;
         } else if (pendingWorld.current && pendingWorld.current === viewer.tileGrid) {
           setLoading(true);
+          updateWorldLoading(true);
         }
         if (controller.signal.aborted) return false;
         if (state.waitForTiles) {
@@ -364,6 +371,7 @@ export function usePhotoTour(
         failedWorld.current = null;
         pendingWorld.current = null;
         setLoading(false);
+        updateWorldLoading(false);
         const current = stateRef.current;
         const progressIndex = current.firstPerson ? current.photoIndex : current.index;
         viewer.photosManager.setTourProgress(
@@ -494,5 +502,5 @@ export function usePhotoTour(
     );
   }, [viewer, data.stops, active, state.index, state.photoIndex, state.firstPerson, state.visited, state.showVisited]);
 
-  return { data, chipData, allData, state, dispatch, active, loading, departurePhase, locationPreview, onPreviewReady, start, pause, select, exit };
+  return { data, chipData, allData, state, dispatch, active, loading, worldLoading, departurePhase, locationPreview, onPreviewReady, start, pause, select, exit };
 }

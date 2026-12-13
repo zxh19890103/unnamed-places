@@ -150,6 +150,7 @@ export function formatTourPlaybackTime(photo: PhotoRecord): string {
   }
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
     weekday: 'short',
+    year: 'numeric',
     month: 'numeric',
     day: 'numeric',
     hour: 'numeric',
@@ -157,5 +158,5 @@ export function formatTourPlaybackTime(photo: PhotoRecord): string {
     hour12: true,
     ...(local ? { timeZone: 'UTC' } : {}),
   }).formatToParts(date).map(({ type, value }) => [type, value]));
-  return `${parts.weekday} ${parts.month}/${parts.day} ${parts.hour}:${parts.minute} ${parts.dayPeriod.toUpperCase()}`;
+  return `${parts.weekday} ${parts.month}/${parts.day}/${parts.year.padStart(4, '0')} ${parts.hour}:${parts.minute} ${parts.dayPeriod.toUpperCase()}`;
 }
