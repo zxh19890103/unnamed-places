@@ -43,7 +43,7 @@ export function TourElapsedTimeLabel({ photoId, time, blocked }: Props) {
       aria-label="Elapsed time between photos"
       aria-live="polite"
       aria-atomic="true"
-      className="pointer-events-none fixed left-1/2 top-1/2 z-30 max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 animate-[tour-elapsed-fade_4s_ease-in-out_both] text-center text-xl text-white motion-reduce:animate-none sm:text-3xl"
+      className="pointer-events-none fixed left-1/2 top-1/2 z-30 max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 animate-[tour-elapsed-fade_4s_ease-in-out_both] text-center text-xl text-jade-950 motion-reduce:animate-none sm:text-3xl"
     >
       {label}
     </div>
