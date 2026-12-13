@@ -236,6 +236,8 @@ export function usePhotoTour(
     if ((state.status !== 'flying' && !state.viewChanging) || blocked) return;
     const controller = new AbortController();
     flight.current = controller;
+    const ownsNavigation = () => !controller.signal.aborted &&
+      flight.current === controller && stateRef.current.navigation === state.navigation;
     const updateWorldLoading = (value: boolean) => {
       if (flight.current === controller) setWorldLoading(value);
     };
@@ -247,11 +249,13 @@ export function usePhotoTour(
     }
     let node: JourneyGeoNode | undefined;
     const navigate = async () => {
+      if (!ownsNavigation()) return false;
       const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       let hold = worldTransition.current.active
         ? waitForTransition(reducedMotion ? 0 : 1700 / state.speed, controller.signal)
         : null;
       const prepareWorldTransition = async () => {
+        if (!ownsNavigation()) return false;
         setLoading(true);
         updateWorldLoading(true);
         if (!worldTransition.current.active) {
@@ -268,7 +272,7 @@ export function usePhotoTour(
             state.firstPerson,
           )) return false;
         }
-        if (controller.signal.aborted) return false;
+        if (!ownsNavigation()) return false;
         worldTransition.current.capture(viewer);
         hold ??= waitForTransition(reducedMotion ? 0 : 1700 / state.speed, controller.signal);
         return true;
@@ -299,7 +303,7 @@ export function usePhotoTour(
                 previewReady.current = { preview, resolve: onReady };
                 controller.signal.addEventListener('abort', abort, { once: true });
               });
-              if (!ready || controller.signal.aborted) return false;
+              if (!ready || !ownsNavigation()) return false;
             }
             const presented = await new Promise<boolean>((resolve) => {
               if (controller.signal.aborted) { resolve(false); return; }
@@ -310,7 +314,7 @@ export function usePhotoTour(
               const abort = () => { cancelAnimationFrame(frame); resolve(false); };
               controller.signal.addEventListener('abort', abort, { once: true });
             });
-            if (!presented || controller.signal.aborted) return false;
+            if (!presented || !ownsNavigation()) return false;
             const started = performance.now();
             const activePreview = preview;
             activePreview.activeSince = started;
@@ -321,7 +325,7 @@ export function usePhotoTour(
             controller.signal.addEventListener('abort', retainRemaining, { once: true });
             const finished = await waitForTransition(preview.remaining, controller.signal);
             controller.signal.removeEventListener('abort', retainRemaining);
-            if (!finished || controller.signal.aborted) return false;
+            if (!finished || !ownsNavigation() || previewRef.current !== preview) return false;
             preview.remaining = 0;
             preview.activeSince = null;
             if (preview.phase === 'arrow') {
@@ -335,7 +339,7 @@ export function usePhotoTour(
           clearPreview();
         }
         const openWorld = async (destination: JourneyGeoNode) => {
-          if (!await prepareWorldTransition()) return false;
+          if (!await prepareWorldTransition() || !ownsNavigation()) return false;
           setLoading(true);
           firstPersonCamera.current.reset();
           switching.current = true;
@@ -347,7 +351,7 @@ export function usePhotoTour(
             switching.current = false;
           }
           await opening;
-          return !controller.signal.aborted;
+          return ownsNavigation();
         };
         if (viewer.photosManager.chip?.geoNode.chipKey !== node.chipKey || failedWorld.current === node.chipKey) {
           if (!await openWorld(node)) return false;
@@ -355,19 +359,20 @@ export function usePhotoTour(
           setLoading(true);
           updateWorldLoading(true);
         }
-        if (controller.signal.aborted) return false;
+        if (!ownsNavigation()) return false;
         if (state.waitForTiles) {
           setLoading(true);
           let readiness = await waitForTourWorld(viewer, photo, controller.signal);
           if (readiness === 'outside') {
             if (!await openWorld({ ...node, representativeLat: photo.lat, representativeLng: photo.lng })) return false;
-            if (controller.signal.aborted) return false;
+            if (!ownsNavigation()) return false;
             readiness = await waitForTourWorld(viewer, photo, controller.signal);
           }
           if (readiness === 'outside') throw new Error('The journey photo is outside the loaded terrain.');
-          if (controller.signal.aborted) return false;
+          if (!ownsNavigation()) return false;
         }
         if (hold && !await hold) return false;
+        if (!ownsNavigation()) return false;
         failedWorld.current = null;
         pendingWorld.current = null;
         setLoading(false);
@@ -383,10 +388,10 @@ export function usePhotoTour(
       } else if (state.waitForTiles) {
         setLoading(true);
         const readiness = await waitForTourWorld(viewer, photo, controller.signal);
-        if (controller.signal.aborted || readiness === 'aborted') return false;
+        if (!ownsNavigation() || readiness === 'aborted') return false;
         setLoading(false);
       }
-      if (controller.signal.aborted) return false;
+      if (!ownsNavigation()) return false;
       const selectPhoto = () => {
         selecting.current = true;
         try {
@@ -407,15 +412,15 @@ export function usePhotoTour(
         fly(),
         worldTransition.current.fade(reducedMotion ? 0 : 1800 / state.speed, controller.signal),
       ]);
-      if (finished && revealed && !controller.signal.aborted && state.firstPerson) selectPhoto();
+      if (finished && revealed && ownsNavigation() && state.firstPerson) selectPhoto();
       return finished && revealed;
     };
     void navigate().then((finished) => {
-      if (controller.signal.aborted) return;
+      if (!ownsNavigation()) return;
       if (finished) dispatch(state.status === 'flying' ? { type: 'arrive', id: photo.id } : { type: 'view-ready' });
       else dispatch({ type: 'pause' });
     }).catch((error) => {
-      if (controller.signal.aborted) return;
+      if (!ownsNavigation()) return;
       controller.abort();
       if (state.mode === 'all' && node) failedWorld.current = node.chipKey;
       setLoading(false);

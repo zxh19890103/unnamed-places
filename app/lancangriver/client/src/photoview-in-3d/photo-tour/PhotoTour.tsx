@@ -105,6 +105,13 @@ export function PhotoTour({
       ? 'No photos with valid location and capture time.'
       : 'The selected photo needs a valid location and capture time.';
   const moving = state.autoplay || state.status === 'flying' || state.viewChanging;
+  const playbackLabel = moving ? 'Pause' : state.status === 'ended' ? 'Replay' : 'Resume';
+  const PlaybackIcon = moving ? PauseIcon : PlayIcon;
+  const handlePlayback = () => {
+    if (moving) pause();
+    else if (state.status === 'ended') start(state.mode, true);
+    else dispatch({ type: 'resume' });
+  };
   const status = locationPreview
     ? state.status === 'paused'
       ? 'Paused'
@@ -268,6 +275,16 @@ export function PhotoTour({
                 </div>
               )}
               <div className="flex items-center gap-2">
+                {isMinimized && (
+                  <IconButton
+                    size="xs"
+                    variant="secondary"
+                    aria-label={playbackLabel}
+                    onClick={handlePlayback}
+                  >
+                    <PlaybackIcon aria-hidden="true" />
+                  </IconButton>
+                )}
                 <IconButton
                   size="xs"
                   variant="secondary"
@@ -329,16 +346,9 @@ export function PhotoTour({
                 >
                   <ChevronLeftIcon aria-hidden="true" />
                 </IconButton>
-                <Button
-                  variant="primary"
-                  onClick={() => {
-                    if (moving) pause();
-                    else if (state.status === 'ended') start(state.mode, true);
-                    else dispatch({ type: 'resume' });
-                  }}
-                >
-                  {moving ? <PauseIcon aria-hidden="true" /> : <PlayIcon aria-hidden="true" />}
-                  {moving ? 'Pause' : state.status === 'ended' ? 'Replay' : 'Resume'}
+                <Button variant="primary" onClick={handlePlayback}>
+                  <PlaybackIcon aria-hidden="true" />
+                  {playbackLabel}
                 </Button>
                 <IconButton
                   variant="secondary"

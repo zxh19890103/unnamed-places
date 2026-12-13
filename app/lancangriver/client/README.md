@@ -103,6 +103,14 @@ and Resume retries. A location is re-centered if a photo lies beyond its current
 terrain window. The timeline and navigation controls span all eligible
 photos; marker highlights are visible only in the loaded location.
 
+For cross-location timeline seeks, the location map starts at the terrain
+location currently installed in the viewer and ends at the selected photo's
+location. Both endpoints retain their location's representative coordinates,
+not the individual photo's GPS. If A is loaded while A-to-B is previewed,
+seeking C replaces it with A-to-C; after B is installed, seeking C shows B-to-C.
+Superseded seeks cannot reopen an obsolete destination or replace the latest
+preview. Seeking within the loaded location needs no cross-location map.
+
 The camera lifts, travels, and settles into a consistent oblique view of each
 marker. At 1x, a flight takes up to 1.8 seconds and the photo holds for 3 seconds.
 Consecutive photos at the same camera stop change the preview without another
@@ -111,6 +119,13 @@ flight. Reduced-motion preferences skip camera animation.
 The journey panel provides progress, Previous/Next, Pause/Resume, Restart,
 an index-based timeline, 0.5x/1x/2x speeds, and a visited-marker toggle.
 Manual navigation pauses autoplay; Resume explicitly restarts it.
+Minimizing the panel keeps progress above compact **Pause / Resume / Replay**
+and **Restore Photo Journey panel** controls. Pause or resume playback, including
+after a drag or zoom interruption, without expanding the panel or revealing the
+surrounding controls. Replay restarts from the same starting stop as the expanded
+panel, preserving journey settings. Pausing a location-map preview retains its
+endpoints and remaining phase time; each of its two phases lasts six active
+seconds regardless of playback speed.
 Arrived markers are marked visited when highlighting is enabled.
 The next chronological marker has a larger sky-blue accent, and the following
 marker has a smaller amber accent. These highlights remain visible when visited
