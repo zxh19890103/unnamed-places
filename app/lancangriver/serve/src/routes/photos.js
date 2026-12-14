@@ -305,20 +305,22 @@ export function createPhotosRouter(options = {}) {
 
     try {
       const [data, stats] = await Promise.all([
-        exifr.parse(filePath, {
-          exif: true,
-          gps: true,
-          iptc: true,
-          icc: false,
-          xmp: true,
-          ifd0: true,
-          ifd1: false,
-          makerNote: false,
-          userComment: true,
-          translateKeys: true,
-          translateValues: true,
-          reviveValues: true,
-        }),
+        readFile(filePath).then((bytes) =>
+          exifr.parse(bytes, {
+            exif: true,
+            gps: true,
+            iptc: true,
+            icc: false,
+            xmp: true,
+            ifd0: true,
+            ifd1: false,
+            makerNote: false,
+            userComment: true,
+            translateKeys: true,
+            translateValues: true,
+            reviveValues: true,
+          }),
+        ),
         stat(filePath),
       ]);
 

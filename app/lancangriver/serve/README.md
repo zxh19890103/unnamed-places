@@ -113,6 +113,8 @@ This applies SQL files in `src/sql/migrations/` and creates the service tables a
 - Missing or unreadable selected roots return an error. Unreadable nested
   directories and corrupt image metadata generate warnings while valid photos
   continue loading. Source files are never modified.
+- Photo scans and the EXIF endpoint parse in-memory buffers after Node closes the
+  source file, avoiding parser-owned file handles leaking when metadata is corrupt.
 
 Browser directory browsing defaults to the current user's home directory. Optional
 `PHOTO_BROWSE_ROOTS` is a nonempty JSON array of existing absolute paths, for example

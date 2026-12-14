@@ -63,6 +63,18 @@ npm test
 and export. `usePhotoJourney.ts` manages journey and photo selection.
 The `viewer/` folder contains the 3D viewer and the `usePhotoViewer.ts` hook,
 which owns viewer setup, photo event subscriptions, and cleanup.
+Without an explicit `initialChip`, the terrain view starts on the forested slopes
+near Baihualing in Yunnan's Gaoligong Mountains at `25.3000, 98.7900`.
+This does not select a photo chip.
+The initial camera starts 4,500 scene meters from the origin at a 26-degree
+elevation angle. These startup settings are separate from the unchanged
+3,800-meter / 45-degree defaults used by **Reset camera**.
+`INITIAL_CAMERA_AUTO_ROTATE` in `viewer/_cameraSettings.ts` enables orbit rotation
+for the initial scene, unless reduced motion is preferred.
+`INITIAL_CAMERA_AUTO_ROTATE_SPEED` sets its speed to `0.3`, 15% of Three.js's
+default speed of `2`. Resetting the camera
+or loading another terrain location turns it off; ordinary views and photo
+journeys retain their existing non-rotating behavior.
 The `controls/` folder contains the map controls, photo actions, map windows,
 OSM job action, and capture-time legend; layer visibility state stays with the
 map controls.

@@ -23,8 +23,8 @@ describe('photo directory browsing and recursive scanning', () => {
     browseRoot = join(temporaryRoot, 'allowed');
     await mkdir(join(browseRoot, 'nested'), { recursive: true });
     await mkdir(join(temporaryRoot, 'outside'));
-    await writeFile(join(browseRoot, 'first.jpg'), 'fixture');
-    await writeFile(join(browseRoot, 'nested', 'second.jpg'), 'fixture');
+    await writeFile(join(browseRoot, 'first.jpg'), 'first fixture');
+    await writeFile(join(browseRoot, 'nested', 'second.jpg'), 'second fixture');
     await symlink(join(temporaryRoot, 'outside'), join(browseRoot, 'escape'));
     await symlink(browseRoot, join(browseRoot, 'loop'));
     await symlink(browseRoot, join(temporaryRoot, 'alias'));
@@ -232,8 +232,8 @@ describe('photo directory browsing and recursive scanning', () => {
   });
 
   it('keeps valid photos when another photo has unreadable metadata', async () => {
-    vi.spyOn(exifr, 'parse').mockImplementation(async (filePath) => {
-      if (filePath.endsWith('first.jpg')) throw new Error('Bad EXIF');
+    vi.spyOn(exifr, 'parse').mockImplementation(async (bytes) => {
+      if (bytes.toString() === 'first fixture') throw new Error('Bad EXIF');
       return { latitude: 23, longitude: 112 };
     });
     const onWarning = vi.fn();
@@ -243,6 +243,24 @@ describe('photo directory browsing and recursive scanning', () => {
       path: join(browseRoot, 'first.jpg'),
       reason: 'Photo metadata could not be read',
     });
+  });
+
+  it('parses both metadata passes from the same buffer without opening a parser-owned file', async () => {
+    const parse = vi.spyOn(exifr, 'parse').mockImplementation(async (bytes, options) => {
+      expect(Buffer.isBuffer(bytes)).toBe(true);
+      expect(bytes.toString()).toBe('first fixture');
+      return {
+        latitude: 23,
+        longitude: 102,
+        DateTimeOriginal:
+          options.reviveValues === false ? '2024:07:01 06:30:45' : new Date('2024-07-01T06:30:45Z'),
+      };
+    });
+
+    const [photo] = await scanGeotaggedPhotos(browseRoot);
+    expect(photo.captureDateTimeLocal).toBe('2024-07-01T06:30:45');
+    expect(parse).toHaveBeenCalledTimes(2);
+    expect(parse.mock.calls[0][0]).toBe(parse.mock.calls[1][0]);
   });
 
   it('stops scanning when cancelled', async () => {
@@ -357,6 +375,57 @@ describe('GET /photos/geotagged', () => {
         reason: 'Internal server error',
       },
     });
+  });
+});
+
+describe('GET /photos/exif/:id', () => {
+  let temporaryRoot;
+  let imagePath;
+
+  beforeAll(async () => {
+    temporaryRoot = await mkdtemp(join(tmpdir(), 'photo-exif-'));
+    imagePath = join(temporaryRoot, 'sample.jpg');
+    await sharp({
+      create: { width: 10, height: 10, channels: 3, background: '#333333' },
+    })
+      .jpeg()
+      .withExif({ IFD0: { Make: 'Test Camera' } })
+      .toFile(imagePath);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  afterAll(async () => {
+    await rm(temporaryRoot, { recursive: true, force: true });
+  });
+
+  it('reads EXIF from a buffer while preserving the response', async () => {
+    const parse = vi.spyOn(exifr, 'parse');
+    const response = await request(createApp()).get(
+      `/photos/exif/${encodeURIComponent(imagePath)}`,
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.body.exif).toMatchObject({
+      filePath: imagePath,
+      fileName: 'sample.jpg',
+      make: 'Test Camera',
+    });
+    expect(Buffer.isBuffer(parse.mock.calls[0][0])).toBe(true);
+  });
+
+  it('reports parsing errors without giving the parser a file handle', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const parse = vi.spyOn(exifr, 'parse').mockRejectedValue(new Error('Bad EXIF'));
+    const response = await request(createApp()).get(
+      `/photos/exif/${encodeURIComponent(imagePath)}`,
+    );
+
+    expect(response.status).toBe(500);
+    expect(response.body.error.code).toBe('PHOTO_EXIF_FAILED');
+    expect(Buffer.isBuffer(parse.mock.calls[0][0])).toBe(true);
   });
 });
 

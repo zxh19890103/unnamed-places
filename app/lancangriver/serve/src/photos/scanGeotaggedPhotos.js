@@ -1,4 +1,4 @@
-import { readdir, realpath } from 'node:fs/promises';
+import { readFile, readdir, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import exifr from 'exifr';
 
@@ -55,10 +55,15 @@ export async function scanGeotaggedPhotos(root, options = {}) {
       checkCancelled();
       const batch = await Promise.all(
         files.slice(offset, offset + 4).map(async (filePath) => {
-          const exif = await exifr.parse(filePath, { gps: true, exif: true }).catch(() => {
+          let bytes;
+          let exif;
+          try {
+            bytes = await readFile(filePath);
+            exif = await exifr.parse(bytes, { gps: true, exif: true });
+          } catch {
             warn(filePath, 'Photo metadata could not be read');
             return null;
-          });
+          }
 
           if (!Number.isFinite(exif?.latitude) || !Number.isFinite(exif?.longitude)) {
             return null;
@@ -74,7 +79,7 @@ export async function scanGeotaggedPhotos(root, options = {}) {
           let captureOffset = null;
           if (exif.DateTimeOriginal) {
             try {
-              const rawExif = await exifr.parse(filePath, {
+              const rawExif = await exifr.parse(bytes, {
                 pick: ['DateTimeOriginal', 'OffsetTimeOriginal'],
                 reviveValues: false,
               });

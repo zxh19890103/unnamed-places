@@ -39,11 +39,18 @@ import {
   HIGHWAY_WIDTHS_METERS,
   WATERWAY_WIDTHS_METERS,
 } from '../terrain/osm-mask/_bwOSMMaskAtlas.js';
-import { CAMERA_ALTITUDE_RAD, CAMERA_DISTANCE } from './_cameraSettings.js';
+import {
+  CAMERA_ALTITUDE_RAD,
+  CAMERA_DISTANCE,
+  INITIAL_CAMERA_ALTITUDE_RAD,
+  INITIAL_CAMERA_AUTO_ROTATE,
+  INITIAL_CAMERA_AUTO_ROTATE_SPEED,
+  INITIAL_CAMERA_DISTANCE,
+} from './_cameraSettings.js';
 import { CameraTransition } from './_cameraTransition.js';
 import type { PhotoMarkerGroup } from '../photos/_photoMarkerGroups';
 
-const DEFAULT_INITIAL_CHIP: LatLng = { lat: 23.1831, lng: 113.3268 };
+const DEFAULT_INITIAL_CHIP: LatLng = { lat: 25.3, lng: 98.79 };
 const PHOTO_VIEWPORT_FRACTION = 0.6;
 const CAMERA_TRANSITION_MS = 700;
 const PHOTO_HOVER_SETTLE_MS = 200;
@@ -220,6 +227,8 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
 
     const initialChip = options.initialChip ?? DEFAULT_INITIAL_CHIP;
     this.setupTileGrid(initialChip);
+    this.orbitControls.autoRotateSpeed = INITIAL_CAMERA_AUTO_ROTATE_SPEED;
+    this.orbitControls.autoRotate = INITIAL_CAMERA_AUTO_ROTATE && !this.reducedMotion.matches;
 
     const onControlsEnd = () => {
       this._tileGrid?.onEyesMove(this.camera);
@@ -370,14 +379,15 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
   private setInitialCameraView() {
     this.camera.position.set(
       0,
-      CAMERA_DISTANCE * Math.sin(CAMERA_ALTITUDE_RAD),
-      CAMERA_DISTANCE * Math.cos(CAMERA_ALTITUDE_RAD),
+      INITIAL_CAMERA_DISTANCE * Math.sin(INITIAL_CAMERA_ALTITUDE_RAD),
+      INITIAL_CAMERA_DISTANCE * Math.cos(INITIAL_CAMERA_ALTITUDE_RAD),
     );
     this.camera.lookAt(0, 0, 0);
   }
 
   resetCameraView(animate = true) {
     if (this.isDisposed || this.printActive) return;
+    this.orbitControls.autoRotate = false;
     this.dispatchEvent({ type: 'cameraInterrupted' });
     this.photoSelectionRevision++;
     const position = new THREE.Vector3(
@@ -991,6 +1001,7 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
   };
 
   private setupTileGrid(chip: LatLng): TileGrid {
+    this.orbitControls.autoRotate = false;
     this.cleanupVectors();
     this.tileGridReady = false;
     this.removeClouds();
