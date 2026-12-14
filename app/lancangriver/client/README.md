@@ -115,8 +115,10 @@ between its shaft and arrowhead, without moving the tip or changing preview timi
 Very short routes omit the head until there is room for the shaft and gap.
 An upright label at the full arrow's midpoint shows the geographic surface
 distance between the location's representative endpoints in `km`, not road
-distance or the distance between individual photos. It stays constant as the
-arrow grows and when the map refits. Positive distances below 0.1 km show
+distance or the distance between individual photos. The label appears only after
+the arrow's six-second growth ends, gets a two-active-second distance phase, then
+stays visible throughout the six-second overview and fades out with the map.
+Its value stays constant when the map refits. Positive distances below 0.1 km show
 `<0.1 km`; coincident endpoints show `0 km`.
 
 The camera lifts, travels, and settles into a consistent oblique view of each
@@ -132,8 +134,14 @@ and **Restore Photo Journey panel** controls. Pause or resume playback, includin
 after a drag or zoom interruption, without expanding the panel or revealing the
 surrounding controls. Replay restarts from the same starting stop as the expanded
 panel, preserving journey settings. Pausing a location-map preview retains its
-endpoints and remaining phase time; each of its two phases lasts six active
-seconds regardless of playback speed.
+endpoints, opacity, and remaining phase time. The map fades in over about 250 ms,
+grows the arrow for six active seconds, displays its distance label for two active
+seconds, holds the completed overview with the label for six active seconds,
+then fades out over about 250 ms before the existing terrain transition starts.
+These durations do not scale with playback speed. Reduced motion skips the fades
+and shows the complete arrow immediately, but preserves the six/two/six-second
+informational phases. Pausing freezes map phases and fades; Resume continues their
+remaining time. The map stays mounted until its normal fade-out completes.
 The expanded panel includes a YouTube background-music player for the video or
 playlist saved in Photo Settings. A journey captures its source on opening:
 settings changes apply only after exiting and starting another journey, without
@@ -170,6 +178,17 @@ the next comparison's previous photo, even if its label is suppressed or the
 journey is blocked; short gaps never accumulate across several photos.
 Starting, restarting, or replaying establishes a fresh previous-photo reference
 without labeling the first photo.
+
+The label is a dedicated four-second presentation stage: camera position and
+orientation stay fixed, and automatic navigation and observation wait until its
+original wall-clock deadline. Normal flight, observation, and first-person
+orientation continue afterward, rather than consuming the label's four seconds.
+Oblique navigation waits before its flight; first-person playback holds its
+arrived pose before observation and departure. Photos without a label keep their
+existing timing. This is not a playback pause: autoplay stays enabled, the Pause
+action remains available, and background music continues. Manual navigation
+remains available and supersedes the pending stage. Genuine Pause does not extend
+label expiry, and expiry cannot resume a genuinely paused journey.
 
 For a positive gap, calendar rules take precedence: an immediately following
 capture-clock year shows `Next year`, otherwise an immediately following calendar

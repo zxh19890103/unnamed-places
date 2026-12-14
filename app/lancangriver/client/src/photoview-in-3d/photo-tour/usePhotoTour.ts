@@ -7,13 +7,22 @@ import { buildPhotoTour, initialTourState, tourReducer, type TourMode } from './
 import { flyToTourPhoto } from './_tourScene';
 import { FirstPersonCamera } from './_firstPersonCamera';
 import { waitForTransition, WorldTransition } from './_worldTransition';
+import { useTourElapsedTimeLabel } from './TourElapsedTimeLabel';
 
 const EMPTY_PHOTOS: readonly PhotoRecord[] = [];
+const LOCATION_PREVIEW_PHASES = ['entering', 'arrow', 'distance', 'overview', 'exiting'] as const;
+export const LOCATION_PREVIEW_DURATIONS = {
+  entering: 250,
+  arrow: 6000,
+  distance: 2000,
+  overview: 6000,
+  exiting: 250,
+};
 
 export type LocationPreview = {
   origin: JourneyGeoNode;
   destination: JourneyGeoNode;
-  phase: 'arrow' | 'overview';
+  phase: typeof LOCATION_PREVIEW_PHASES[number];
   remaining: number;
   activeSince: number | null;
   presented: boolean;
@@ -91,6 +100,11 @@ export function usePhotoTour(
   const stateRef = useRef(state);
   stateRef.current = state;
   const active = state.status !== 'idle';
+  const { elapsedLabel, waitForElapsedLabel } = useTourElapsedTimeLabel(
+    active ? data.stops[state.firstPerson ? state.photoIndex : state.index] ?? null : null,
+    state.run,
+    blocked,
+  );
 
   const clearPreview = useCallback(() => {
     previewRef.current = null;
@@ -266,6 +280,7 @@ export function usePhotoTour(
     }
     let node: JourneyGeoNode | undefined;
     const navigate = async () => {
+      if (!await waitForElapsedLabel(controller.signal)) return false;
       if (!ownsNavigation()) return false;
       const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       let hold = worldTransition.current.active
@@ -302,11 +317,15 @@ export function usePhotoTour(
           let preview = previewRef.current;
           if (!preview || preview.origin.chipKey !== origin.chipKey ||
               preview.destination.chipKey !== node.chipKey) {
-            preview = { origin, destination: node, phase: 'arrow', remaining: 6000, activeSince: null, presented: false };
+            preview = {
+              origin, destination: node, phase: 'entering',
+              remaining: reducedMotion ? 0 : LOCATION_PREVIEW_DURATIONS.entering,
+              activeSince: null, presented: false,
+            };
             previewRef.current = preview;
             setLocationPreview(preview);
           }
-          while (preview.remaining > 0) {
+          while (preview.phase !== 'exiting' || preview.remaining > 0) {
             if (!preview.presented) {
               const ready = await new Promise<boolean>((resolve) => {
                 if (controller.signal.aborted) { resolve(false); return; }
@@ -345,11 +364,15 @@ export function usePhotoTour(
             if (!finished || !ownsNavigation() || previewRef.current !== preview) return false;
             preview.remaining = 0;
             preview.activeSince = null;
-            if (preview.phase === 'arrow') {
-              preview = { ...preview, phase: 'overview', remaining: 6000, presented: false };
-              previewRef.current = preview;
-              setLocationPreview(preview);
-            }
+            const phase = LOCATION_PREVIEW_PHASES[LOCATION_PREVIEW_PHASES.indexOf(preview.phase) + 1];
+            if (!phase) break;
+            preview = {
+              ...preview, phase,
+              remaining: reducedMotion && phase === 'exiting' ? 0 : LOCATION_PREVIEW_DURATIONS[phase],
+              presented: false,
+            };
+            previewRef.current = preview;
+            setLocationPreview(preview);
           }
           setLocationPreview(null);
         } else if (previewRef.current) {
@@ -448,13 +471,14 @@ export function usePhotoTour(
       controller.abort();
       setLoading(false);
     };
-  }, [viewer, data.stops, photoNodes, state.mode, state.index, state.navigation, state.status, state.speed, state.firstPerson, state.cameraHeight, state.viewChanging, state.waitForTiles, blocked, clearPreview]);
+  }, [viewer, data.stops, photoNodes, state.mode, state.index, state.navigation, state.status, state.speed, state.firstPerson, state.cameraHeight, state.viewChanging, state.waitForTiles, blocked, clearPreview, waitForElapsedLabel]);
 
   useEffect(() => {
     if (state.status !== 'holding' || state.viewChanging || blocked) return;
     const controller = new AbortController();
     flight.current = controller;
     const depart = async () => {
+      if (!await waitForElapsedLabel(controller.signal)) return;
       if (!await waitForTransition((state.firstPerson ? 2000 : 3000) / state.speed, controller.signal)) return;
       const current = data.stops[state.index]?.photo;
       const next = data.stops[state.index + 1]?.photo;
@@ -475,7 +499,11 @@ export function usePhotoTour(
           if (!await waitForTransition(700 / state.speed, controller.signal)) return;
         }
       }
-      if (!controller.signal.aborted) dispatch({ type: 'select', index: state.index + 1, autoplay: true });
+      setDeparturePhase(null);
+      if (!controller.signal.aborted && flight.current === controller &&
+          stateRef.current.navigation === state.navigation) {
+        dispatch({ type: 'select', index: state.index + 1, autoplay: true });
+      }
     };
     void depart().catch((error) => {
       if (controller.signal.aborted) return;
@@ -486,7 +514,7 @@ export function usePhotoTour(
       controller.abort();
       setDeparturePhase(null);
     };
-  }, [viewer, state.status, state.index, state.navigation, state.speed, state.firstPerson, state.viewChanging, data.stops, blocked]);
+  }, [viewer, state.status, state.index, state.navigation, state.speed, state.firstPerson, state.viewChanging, data.stops, blocked, waitForElapsedLabel]);
 
   useEffect(() => {
     if (!active) return;
@@ -524,5 +552,5 @@ export function usePhotoTour(
     );
   }, [viewer, data.stops, active, state.index, state.photoIndex, state.firstPerson, state.visited, state.showVisited]);
 
-  return { data, chipData, allData, state, music, dispatch, active, loading, worldLoading, departurePhase, locationPreview, onPreviewReady, start, pause, select, exit };
+  return { data, chipData, allData, state, music, dispatch, active, loading, worldLoading, departurePhase, elapsedLabel, locationPreview, onPreviewReady, start, pause, select, exit };
 }

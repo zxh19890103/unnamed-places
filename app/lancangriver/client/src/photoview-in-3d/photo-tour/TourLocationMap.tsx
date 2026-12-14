@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import * as L from 'leaflet';
 import { usePhotoMapTiles } from '../photo-map/usePhotoMapTiles';
-import type { LocationPreview } from './usePhotoTour';
+import { LOCATION_PREVIEW_DURATIONS, type LocationPreview } from './usePhotoTour';
 import { formatTourDistance } from './_tourLabels';
 import 'leaflet/dist/leaflet.css';
 
@@ -171,6 +171,7 @@ export function TourLocationMap({ preview, paused, onReady }: {
   paused: boolean;
   onReady: (preview: LocationPreview) => void;
 }) {
+  const wrapperRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const updateDirectionRef = useRef<(() => void) | null>(null);
@@ -273,8 +274,20 @@ export function TourLocationMap({ preview, paused, onReady }: {
     const updateDirection = () => {
       const current = previewRef.current;
       const elapsed = typeof current.activeSince === 'number' ? performance.now() - current.activeSince : 0;
-      const progress = current.phase === 'overview' || reducedMotion.matches
-        ? 1 : Math.max(0, Math.min(1, (6000 - current.remaining + elapsed) / 6000));
+      const remaining = Math.max(0, current.remaining - elapsed);
+      distanceLabel.style.visibility = current.phase === 'entering' || current.phase === 'arrow'
+        ? 'hidden' : 'visible';
+      if (wrapperRef.current) {
+        const opacity = reducedMotion.matches ? 1
+          : current.phase === 'entering' ? 1 - remaining / LOCATION_PREVIEW_DURATIONS.entering
+          : current.phase === 'exiting' ? remaining / LOCATION_PREVIEW_DURATIONS.exiting
+          : 1;
+        wrapperRef.current.style.opacity = String(Math.max(0, Math.min(1, opacity)));
+      }
+      const progress = reducedMotion.matches ? 1
+        : current.phase === 'entering' ? 0
+        : current.phase === 'arrow' ? Math.max(0, Math.min(1, 1 - remaining / LOCATION_PREVIEW_DURATIONS.arrow))
+        : 1;
       const projected = path.map((point) => map.project(point));
       const endpoints = [projected[0], projected[projected.length - 1]];
       const progressIndex = progress * (path.length - 1);
@@ -394,7 +407,7 @@ export function TourLocationMap({ preview, paused, onReady }: {
   useLayoutEffect(() => {
     updateDirectionRef.current?.();
     onReady(preview);
-    if (paused || preview.phase !== 'arrow') return;
+    if (paused || (preview.phase !== 'arrow' && preview.phase !== 'entering' && preview.phase !== 'exiting')) return;
     let frame: number;
     const animate = () => {
       updateDirectionRef.current?.();
@@ -407,7 +420,11 @@ export function TourLocationMap({ preview, paused, onReady }: {
   const tiles = usePhotoMapTiles(mapRef, true);
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-10 isolate bg-stone-100">
+    <div
+      ref={wrapperRef}
+      style={{ opacity: preview.phase === 'entering' ? 0 : 1 }}
+      className="pointer-events-none fixed inset-0 z-10 isolate bg-stone-100"
+    >
       <div
         ref={containerRef}
         role="img"

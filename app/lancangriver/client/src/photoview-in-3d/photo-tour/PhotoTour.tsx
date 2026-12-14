@@ -15,7 +15,6 @@ import type { PhotoviewViewer } from '../viewer/_viewer';
 import {
   formatTourPlaybackTime,
   formatTourTime,
-  tourCaptureDay,
   type TourSpeed,
   type TourCameraHeight,
   type TourPhotoSize,
@@ -56,6 +55,7 @@ export function PhotoTour({
     loading,
     worldLoading,
     departurePhase,
+    elapsedLabel,
     locationPreview,
     onPreviewReady,
     start,
@@ -180,13 +180,10 @@ export function PhotoTour({
           </span>
         </Tooltip>
       )}
-      {active && stop && createPortal(
+      {active && !blocked && elapsedLabel && createPortal(
         <TourElapsedTimeLabel
-          key={state.run}
-          photoId={stop.photo.id}
-          time={stop.time}
-          calendarDay={tourCaptureDay(stop.photo)}
-          blocked={blocked}
+          key={`${elapsedLabel.run}:${elapsedLabel.photoId}`}
+          label={elapsedLabel}
         />,
         document.body,
       )}
