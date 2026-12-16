@@ -23,6 +23,7 @@ import { usePhotoTour } from './usePhotoTour';
 import { TourPhotoOverlay } from './TourPhotoOverlay';
 import { TourLocationMap } from './TourLocationMap';
 import { TourElapsedTimeLabel } from './TourElapsedTimeLabel';
+import { TourLocationAddress } from './TourLocationAddress';
 import { TourBgMusicPlay } from './BgMusic';
 
 type Props = {
@@ -56,7 +57,10 @@ export function PhotoTour({
     worldLoading,
     departurePhase,
     elapsedLabel,
+    onElapsedLabelTyped,
+    onPhotoPresented,
     locationPreview,
+    addressLocation,
     onPreviewReady,
     start,
     pause,
@@ -184,6 +188,16 @@ export function PhotoTour({
         <TourElapsedTimeLabel
           key={`${elapsedLabel.run}:${elapsedLabel.photoId}`}
           label={elapsedLabel}
+          onTyped={onElapsedLabelTyped}
+        />,
+        document.body,
+      )}
+      {createPortal(
+        <TourLocationAddress
+          node={active ? addressLocation : null}
+          run={state.run}
+          blocked={blocked}
+          elapsedVisible={Boolean(elapsedLabel)}
         />,
         document.body,
       )}
@@ -204,7 +218,10 @@ export function PhotoTour({
         createPortal(
           <TourPhotoOverlay
             photo={stop.photo}
+            run={state.run}
             size={state.photoSize}
+            addressVisible={Boolean(addressLocation)}
+            onPresented={onPhotoPresented}
             onSizeChange={(size) => dispatch({ type: 'photo-size', size })}
             folded={photoFolded}
             onFoldedChange={setPhotoFolded}
@@ -218,6 +235,7 @@ export function PhotoTour({
           <div
             role="status"
             aria-live="polite"
+            data-tour-world-loading
             className="pointer-events-none fixed bottom-4 left-1/2 z-30 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-xl border border-jade-border-soft bg-black/80 px-3 py-2 text-sm text-white shadow-lg"
           >
             <span
@@ -256,7 +274,7 @@ export function PhotoTour({
             className={
               isMinimized
                 ? 'fixed bottom-4 left-4 z-20 w-fit max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-500 ring ring-offset-1 bg-jade-panel/95 px-3 py-2 text-sm text-jade-text shadow-2xl backdrop-blur-md'
-                : `fixed left-18 top-1/2 z-20 max-h-[calc(100dvh-2rem)] w-72 max-w-[calc(100vw-5.5rem)] -translate-y-1/2 space-y-4 overflow-y-auto rounded-2xl border border-slate-500 ring ring-offset-1 bg-jade-panel/95 p-4 text-sm text-jade-text shadow-2xl backdrop-blur-md max-sm:translate-y-0 ${locationPreview ? 'max-[1100px]:top-auto max-[1100px]:bottom-4 max-[1100px]:max-h-[30dvh] max-[1100px]:translate-y-0' : 'max-sm:top-[calc(24dvh+6rem)] max-sm:max-h-[calc(76dvh-7rem)]'}`
+                : `fixed left-18 top-1/2 z-20 max-h-[calc(100dvh-2rem)] w-72 max-w-[calc(100vw-5.5rem)] -translate-y-1/2 space-y-4 overflow-y-auto rounded-2xl border border-slate-500 ring ring-offset-1 bg-jade-panel/95 p-4 text-sm text-jade-text shadow-2xl backdrop-blur-md max-sm:translate-y-0 ${locationPreview ? 'max-[1100px]:top-auto max-[1100px]:bottom-4 max-[1100px]:max-h-[30dvh] max-[1100px]:translate-y-0' : `max-sm:top-[calc(24dvh+6rem)] ${addressLocation ? 'max-sm:max-h-[calc(76dvh-14rem)]' : 'max-sm:max-h-[calc(76dvh-7rem)]'}`}`
             }
           >
             <header

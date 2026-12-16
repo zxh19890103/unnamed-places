@@ -90,6 +90,17 @@ Sky, cloud, and solar modules are grouped in `environment/`.
 Animated 3D Photo Journey playback lives in the isolated `photo-tour/` folder;
 it is separate from the original-photo modal's `photo-journey/` map panel.
 
+## Solar color tuning
+
+Open `/solar-color-tuning` while the client dev server is running to preview
+terrain and clouds at different solar elevations. Select a keyframe tab and
+edit its colors to update the preview; reset any color to its source value
+using the button beside it. Copy the complete JSON array to
+replace `SOLAR_COLOR_KEYFRAMES` in
+[`_solar.ts`](./src/photoview-in-3d/environment/_solar.ts). Edits stay in the
+preview until copied into code; they are not saved or synchronized with an
+open PhotoView page.
+
 ## Animated 3D Photo Journey
 
 Select a photo chip in PhotoView, then use **Start Photo Journey** in the left
@@ -137,6 +148,22 @@ The camera lifts, travels, and settles into a consistent oblique view of each
 marker. At 1x, a flight takes up to 1.8 seconds and the photo holds for 3 seconds.
 Consecutive photos at the same camera stop change the preview without another
 flight. Reduced-motion preferences skip camera animation.
+
+Elapsed labels start after arrival and after the destination photo is shown
+(or reported unavailable), then type in and remain fully visible for two
+seconds before the journey continues. A photo that has not loaded after ten
+seconds is reported unavailable so playback can continue. Reduced motion shows
+the complete label immediately. For
+labels of four or more days, months, or years, the destination photo's local
+calendar date replaces the duration; existing `Next day`, `Next month`, and
+`Next year` labels retain priority.
+
+On arrival, the journey looks up an approximate place address using the average
+coordinates of the location's photos. The existing reverse-geocoding service
+sends those coordinates to its configured external provider. The address loads
+and animates independently of playback, then remains in the lower-right area;
+reduced motion skips typing and movement. A failed or empty lookup displays
+`Address unavailable`, and a later revisit retries it.
 
 The journey panel provides progress, Previous/Next, Pause/Resume, Restart,
 an index-based timeline, 0.5x/1x/2x speeds, and a visited-marker toggle.

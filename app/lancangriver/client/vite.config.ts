@@ -17,6 +17,7 @@ const pagesCfg = {
   ['explore-controls']: `./src/(experiments)/explore-controls`,
   ['tile12-osm']: `./src/tile12-osm`,
   ['photoview-in-3d']: `./src/photoview-in-3d`,
+  ['solar-color-tuning']: `./src/solar-color-tuning`,
   ['photos-on-map']: `./src/photos-on-map`,
   ['photo-settings']: `./src/photo-settings`,
 };
@@ -76,6 +77,9 @@ export default defineConfig({
         about: fileURLToPath(new URL('./src/about/index.html', import.meta.url)),
         'photoview-in-3d': fileURLToPath(
           new URL('./src/photoview-in-3d/index.html', import.meta.url),
+        ),
+        'solar-color-tuning': fileURLToPath(
+          new URL('./src/solar-color-tuning/index.html', import.meta.url),
         ),
         jobs: fileURLToPath(new URL('./src/jobs/index.html', import.meta.url)),
         'jobs-create': fileURLToPath(new URL('./src/jobs-create/index.html', import.meta.url)),

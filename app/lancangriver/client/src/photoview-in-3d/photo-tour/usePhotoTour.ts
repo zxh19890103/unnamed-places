@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { Vector3 } from 'three';
 import type { JourneyBuildResult, JourneyGeoNode, PhotoRecord } from '@/photos/types';
 import { readMusicPreferences, type MusicSource } from '@/photos/music';
@@ -83,6 +83,11 @@ export function usePhotoTour(
   const [worldLoading, setWorldLoading] = useState(false);
   const [departurePhase, setDeparturePhase] = useState<'orienting' | 'looking-ahead' | null>(null);
   const [locationPreview, setLocationPreview] = useState<LocationPreview | null>(null);
+  const [arrivedLocation, setArrivedLocation] = useState<{ run: number; node: JourneyGeoNode } | null>(null);
+  const [arrivedPhoto, setArrivedPhoto] = useState<{ run: number; id: string } | null>(null);
+  const [presentedPhoto, setPresentedPhoto] = useState<{ run: number; id: string } | null>(null);
+  const presentedPhotoRef = useRef<{ run: number; id: string } | null>(null);
+  const presentationWaiters = useRef(new Set<() => void>());
   const previewRef = useRef<LocationPreview | null>(null);
   const previewReady = useRef<{ preview: LocationPreview; resolve: () => void } | null>(null);
   const data = state.mode === 'all' ? allData : chipData;
@@ -100,11 +105,42 @@ export function usePhotoTour(
   const stateRef = useRef(state);
   stateRef.current = state;
   const active = state.status !== 'idle';
-  const { elapsedLabel, waitForElapsedLabel } = useTourElapsedTimeLabel(
-    active ? data.stops[state.firstPerson ? state.photoIndex : state.index] ?? null : null,
+  const currentStop = active ? data.stops[state.firstPerson ? state.photoIndex : state.index] ?? null : null;
+  const elapsedStop = currentStop && currentStop.photo.id === data.stops[state.index]?.photo.id &&
+    arrivedPhoto?.run === state.run && arrivedPhoto.id === currentStop.photo.id &&
+    presentedPhoto?.run === state.run && presentedPhoto.id === currentStop.photo.id ? currentStop : null;
+  const { elapsedLabel, onElapsedLabelTyped, waitForElapsedLabel } = useTourElapsedTimeLabel(
+    elapsedStop,
     state.run,
     blocked,
   );
+
+  const onPhotoPresented = useCallback((id: string) => {
+    const current = stateRef.current;
+    const index = current.firstPerson ? current.photoIndex : current.index;
+    if (current.status === 'idle' || data.stops[index]?.photo.id !== id) return;
+    const value = { run: current.run, id };
+    presentedPhotoRef.current = value;
+    setPresentedPhoto((previous) => previous?.run === value.run && previous.id === id ? previous : value);
+    presentationWaiters.current.forEach((notify) => notify());
+  }, [data.stops]);
+
+  const waitForPhotoPresentation = useCallback((id: string, run: number, signal: AbortSignal) => {
+    const ready = () => presentedPhotoRef.current?.run === run && presentedPhotoRef.current.id === id;
+    if (signal.aborted) return Promise.resolve(false);
+    if (ready()) return Promise.resolve(true);
+    return new Promise<boolean>((resolve) => {
+      const finish = (presented: boolean) => {
+        presentationWaiters.current.delete(notify);
+        signal.removeEventListener('abort', abort);
+        resolve(presented);
+      };
+      const notify = () => { if (ready()) finish(true); };
+      const abort = () => finish(false);
+      presentationWaiters.current.add(notify);
+      signal.addEventListener('abort', abort, { once: true });
+    });
+  }, []);
 
   const clearPreview = useCallback(() => {
     previewRef.current = null;
@@ -280,7 +316,6 @@ export function usePhotoTour(
     }
     let node: JourneyGeoNode | undefined;
     const navigate = async () => {
-      if (!await waitForElapsedLabel(controller.signal)) return false;
       if (!ownsNavigation()) return false;
       const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       let hold = worldTransition.current.active
@@ -457,7 +492,18 @@ export function usePhotoTour(
     };
     void navigate().then((finished) => {
       if (!ownsNavigation()) return;
-      if (finished) dispatch(state.status === 'flying' ? { type: 'arrive', id: photo.id } : { type: 'view-ready' });
+      if (finished) {
+        const arrivedNode = state.mode === 'all' ? photoNodes.get(photo.id) : geoNode;
+        if (state.status === 'flying') {
+          setArrivedPhoto({ run: state.run, id: photo.id });
+          if (arrivedNode) {
+            setArrivedLocation((current) => current?.run === state.run && current.node.chipKey === arrivedNode.chipKey
+              ? current
+              : { run: state.run, node: arrivedNode });
+          }
+        }
+        dispatch(state.status === 'flying' ? { type: 'arrive', id: photo.id } : { type: 'view-ready' });
+      }
       else dispatch({ type: 'pause' });
     }).catch((error) => {
       if (!ownsNavigation()) return;
@@ -471,18 +517,19 @@ export function usePhotoTour(
       controller.abort();
       setLoading(false);
     };
-  }, [viewer, data.stops, photoNodes, state.mode, state.index, state.navigation, state.status, state.speed, state.firstPerson, state.cameraHeight, state.viewChanging, state.waitForTiles, blocked, clearPreview, waitForElapsedLabel]);
+  }, [viewer, data.stops, photoNodes, state.run, state.mode, state.index, state.navigation, state.status, state.speed, state.firstPerson, state.cameraHeight, state.viewChanging, state.waitForTiles, blocked, clearPreview]);
 
   useEffect(() => {
     if (state.status !== 'holding' || state.viewChanging || blocked) return;
     const controller = new AbortController();
     flight.current = controller;
     const depart = async () => {
+      const current = data.stops[state.index]?.photo;
+      if (!current) throw new Error('The current journey photo is unavailable.');
+      if (!await waitForPhotoPresentation(current.id, state.run, controller.signal)) return;
       if (!await waitForElapsedLabel(controller.signal)) return;
       if (!await waitForTransition((state.firstPerson ? 2000 : 3000) / state.speed, controller.signal)) return;
-      const current = data.stops[state.index]?.photo;
       const next = data.stops[state.index + 1]?.photo;
-      if (!current) throw new Error('The current journey photo is unavailable.');
       if (!next) {
         dispatch({ type: 'end' });
         return;
@@ -514,7 +561,7 @@ export function usePhotoTour(
       controller.abort();
       setDeparturePhase(null);
     };
-  }, [viewer, state.status, state.index, state.navigation, state.speed, state.firstPerson, state.viewChanging, data.stops, blocked, waitForElapsedLabel]);
+  }, [viewer, state.status, state.index, state.navigation, state.run, state.speed, state.firstPerson, state.viewChanging, data.stops, blocked, waitForElapsedLabel, waitForPhotoPresentation]);
 
   useEffect(() => {
     if (!active) return;
@@ -552,5 +599,12 @@ export function usePhotoTour(
     );
   }, [viewer, data.stops, active, state.index, state.photoIndex, state.firstPerson, state.visited, state.showVisited]);
 
-  return { data, chipData, allData, state, music, dispatch, active, loading, worldLoading, departurePhase, elapsedLabel, locationPreview, onPreviewReady, start, pause, select, exit };
+  const destination = state.mode === 'all' ? photoNodes.get(data.stops[state.index]?.photo.id ?? '') : geoNode;
+  useLayoutEffect(() => {
+    setArrivedLocation((current) => current && (!active || current.run !== state.run ||
+      current.node.chipKey !== destination?.chipKey) ? null : current);
+  }, [active, state.run, destination?.chipKey]);
+  const addressLocation = active && arrivedLocation?.run === state.run &&
+    arrivedLocation.node.chipKey === destination?.chipKey ? arrivedLocation.node : null;
+  return { data, chipData, allData, state, music, dispatch, active, loading, worldLoading, departurePhase, elapsedLabel, onElapsedLabelTyped, onPhotoPresented, locationPreview, addressLocation, onPreviewReady, start, pause, select, exit };
 }

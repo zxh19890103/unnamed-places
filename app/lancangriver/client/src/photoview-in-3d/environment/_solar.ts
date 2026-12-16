@@ -10,7 +10,7 @@ function parseDaytime(timeStr: string): { elevation: number; azimuth: number } {
   const solarNoon = 12;
   const hoursFromNoon = decimalHours - solarNoon;
   const maxElevation = 70;
-  const elevation = Math.max(0, maxElevation - Math.abs(hoursFromNoon) * 9);
+  const elevation = maxElevation - Math.abs(hoursFromNoon) * 9;
   const azimuth = 180 + hoursFromNoon * 15;
   return { elevation, azimuth };
 }
@@ -26,92 +26,92 @@ function parseDaytime(timeStr: string): { elevation: number; azimuth: number } {
  * - skyHorizon: Lower atmosphere horizon color
  * - skyHaze: Soft ambient haze rim at the ground edge
  */
-interface SolarColorKeyframe {
+export interface SolarColorKeyframe {
   elevation: number;
-  sunColor: THREE.Color;
-  sunAmbient: THREE.Color;
-  coronaColor: THREE.Color;
-  flareColor: THREE.Color;
-  skyZenith: THREE.Color;
-  skyHorizon: THREE.Color;
-  skyHaze: THREE.Color;
+  sunColor: string;
+  sunAmbient: string;
+  coronaColor: string;
+  flareColor: string;
+  skyZenith: string;
+  skyHorizon: string;
+  skyHaze: string;
 }
 
-const SOLAR_COLOR_KEYFRAMES: SolarColorKeyframe[] = [
+export const SOLAR_COLOR_KEYFRAMES: readonly SolarColorKeyframe[] = [
   {
     elevation: -18,
-    sunColor: new THREE.Color('#000000'),
-    sunAmbient: new THREE.Color('#10172e'),
-    coronaColor: new THREE.Color('#000000'),
-    flareColor: new THREE.Color('#000000'),
-    skyZenith: new THREE.Color('#020617'),
-    skyHorizon: new THREE.Color('#0b1026'),
-    skyHaze: new THREE.Color('#10172e'),
+    sunColor: '#374d72',
+    sunAmbient: '#566caa',
+    coronaColor: '#162b49',
+    flareColor: '#142640',
+    skyZenith: '#0d192e',
+    skyHorizon: '#1d304c',
+    skyHaze: '#233752',
   },
   {
     elevation: -6,
-    sunColor: new THREE.Color('#090b16'),
-    sunAmbient: new THREE.Color('#20243e'),
-    coronaColor: new THREE.Color('#5b315a'),
-    flareColor: new THREE.Color('#392544'),
-    skyZenith: new THREE.Color('#0e1530'),
-    skyHorizon: new THREE.Color('#4c325b'),
-    skyHaze: new THREE.Color('#292844'),
+    sunColor: '#5878a4',
+    sunAmbient: '#6c86bf',
+    coronaColor: '#435f80',
+    flareColor: '#304c6f',
+    skyZenith: '#1b2c47',
+    skyHorizon: '#395675',
+    skyHaze: '#354f6e',
   },
   {
     elevation: 0, // Sunset / Sunrise at horizon
-    sunColor: new THREE.Color('#ff4d17'),
-    sunAmbient: new THREE.Color('#384260'),
-    coronaColor: new THREE.Color('#ff7b29'),
-    flareColor: new THREE.Color('#d92b00'),
-    skyZenith: new THREE.Color('#1e2942'),
-    skyHorizon: new THREE.Color('#ff6e38'),
-    skyHaze: new THREE.Color('#ffb05c'),
+    sunColor: '#ff4d17',
+    sunAmbient: '#384260',
+    coronaColor: '#ff7b29',
+    flareColor: '#d92b00',
+    skyZenith: '#1e2942',
+    skyHorizon: '#ff6e38',
+    skyHaze: '#ffb05c',
   },
   {
     elevation: 6, // Golden hour (early sunset / dawn)
-    sunColor: new THREE.Color('#ff8533'),
+    sunColor: '#ff8533',
     // Satellite imagery already contains shadows; avoid multiplying them by near-night fill.
-    sunAmbient: new THREE.Color('#7890ad'),
-    coronaColor: new THREE.Color('#ffad42'),
-    flareColor: new THREE.Color('#ff5511'),
-    skyZenith: new THREE.Color('#537797'),
-    skyHorizon: new THREE.Color('#ffbd85'),
-    skyHaze: new THREE.Color('#ffdda3'),
+    sunAmbient: '#7890ad',
+    coronaColor: '#ffad42',
+    flareColor: '#ff5511',
+    skyZenith: '#537797',
+    skyHorizon: '#ffbd85',
+    skyHaze: '#ffdda3',
   },
   {
     elevation: 16, // Low afternoon / early morning sun
-    sunColor: new THREE.Color('#ffc066'),
-    sunAmbient: new THREE.Color('#7c98b5'),
-    coronaColor: new THREE.Color('#ffd175'),
-    flareColor: new THREE.Color('#ff8426'),
-    skyZenith: new THREE.Color('#659bd0'),
-    skyHorizon: new THREE.Color('#fbe5c4'),
-    skyHaze: new THREE.Color('#ffffff'),
+    sunColor: '#ffc066',
+    sunAmbient: '#7c98b5',
+    coronaColor: '#ffd175',
+    flareColor: '#ff8426',
+    skyZenith: '#659bd0',
+    skyHorizon: '#fbe5c4',
+    skyHaze: '#ffffff',
   },
   {
     elevation: 32, // Mid afternoon / mid morning
-    sunColor: new THREE.Color('#fff0d4'),
-    sunAmbient: new THREE.Color('#7e9cb8'),
-    coronaColor: new THREE.Color('#ffe299'),
-    flareColor: new THREE.Color('#ffa84d'),
-    skyZenith: new THREE.Color('#6ba4db'),
-    skyHorizon: new THREE.Color('#ebf5ff'),
-    skyHaze: new THREE.Color('#ffffff'),
+    sunColor: '#fff0d4',
+    sunAmbient: '#7e9cb8',
+    coronaColor: '#ffe299',
+    flareColor: '#ffa84d',
+    skyZenith: '#6ba4db',
+    skyHorizon: '#ebf5ff',
+    skyHaze: '#ffffff',
   },
   {
     elevation: 60, // High noon zenith
-    sunColor: new THREE.Color('#fffdf5'),
-    sunAmbient: new THREE.Color('#8ab4d8'),
-    coronaColor: new THREE.Color('#fff4cc'),
-    flareColor: new THREE.Color('#ffc266'),
-    skyZenith: new THREE.Color('#7ab6ea'),
-    skyHorizon: new THREE.Color('#edf7ff'),
-    skyHaze: new THREE.Color('#ffffff'),
+    sunColor: '#fffdf5',
+    sunAmbient: '#8ab4d8',
+    coronaColor: '#fff4cc',
+    flareColor: '#ffc266',
+    skyZenith: '#7ab6ea',
+    skyHorizon: '#edf7ff',
+    skyHaze: '#ffffff',
   },
 ];
 
-function computeSolarColors(elevationDeg: number): {
+type SolarColors = {
   sunColor: THREE.Color;
   sunAmbient: THREE.Color;
   coronaColor: THREE.Color;
@@ -119,55 +119,53 @@ function computeSolarColors(elevationDeg: number): {
   skyZenith: THREE.Color;
   skyHorizon: THREE.Color;
   skyHaze: THREE.Color;
-} {
+};
+
+function computeSolarColors(
+  elevationDeg: number,
+  keyframes: readonly SolarColorKeyframe[] = SOLAR_COLOR_KEYFRAMES,
+): SolarColors {
   const elev = elevationDeg;
+  const colors = (frame: SolarColorKeyframe): SolarColors => ({
+    sunColor: new THREE.Color(frame.sunColor),
+    sunAmbient: new THREE.Color(frame.sunAmbient),
+    coronaColor: new THREE.Color(frame.coronaColor),
+    flareColor: new THREE.Color(frame.flareColor),
+    skyZenith: new THREE.Color(frame.skyZenith),
+    skyHorizon: new THREE.Color(frame.skyHorizon),
+    skyHaze: new THREE.Color(frame.skyHaze),
+  });
 
   // Find adjacent keyframes
-  if (elev <= SOLAR_COLOR_KEYFRAMES[0].elevation) {
-    const kf = SOLAR_COLOR_KEYFRAMES[0];
-    return {
-      sunColor: kf.sunColor.clone(),
-      sunAmbient: kf.sunAmbient.clone(),
-      coronaColor: kf.coronaColor.clone(),
-      flareColor: kf.flareColor.clone(),
-      skyZenith: kf.skyZenith.clone(),
-      skyHorizon: kf.skyHorizon.clone(),
-      skyHaze: kf.skyHaze.clone(),
-    };
+  if (elev <= keyframes[0].elevation) {
+    return colors(keyframes[0]);
   }
 
-  const lastIndex = SOLAR_COLOR_KEYFRAMES.length - 1;
-  if (elev >= SOLAR_COLOR_KEYFRAMES[lastIndex].elevation) {
-    const kf = SOLAR_COLOR_KEYFRAMES[lastIndex];
-    return {
-      sunColor: kf.sunColor.clone(),
-      sunAmbient: kf.sunAmbient.clone(),
-      coronaColor: kf.coronaColor.clone(),
-      flareColor: kf.flareColor.clone(),
-      skyZenith: kf.skyZenith.clone(),
-      skyHorizon: kf.skyHorizon.clone(),
-      skyHaze: kf.skyHaze.clone(),
-    };
+  const lastIndex = keyframes.length - 1;
+  if (elev >= keyframes[lastIndex].elevation) {
+    return colors(keyframes[lastIndex]);
   }
 
   let i = 0;
-  while (i < lastIndex && SOLAR_COLOR_KEYFRAMES[i + 1].elevation < elev) {
+  while (i < lastIndex && keyframes[i + 1].elevation < elev) {
     i += 1;
   }
 
-  const kf0 = SOLAR_COLOR_KEYFRAMES[i];
-  const kf1 = SOLAR_COLOR_KEYFRAMES[i + 1];
+  const kf0 = keyframes[i];
+  const kf1 = keyframes[i + 1];
   const t = (elev - kf0.elevation) / (kf1.elevation - kf0.elevation);
   const smoothT = t * t * (3 - 2 * t);
 
+  const lower = colors(kf0);
+  const upper = colors(kf1);
   return {
-    sunColor: kf0.sunColor.clone().lerp(kf1.sunColor, smoothT),
-    sunAmbient: kf0.sunAmbient.clone().lerp(kf1.sunAmbient, smoothT),
-    coronaColor: kf0.coronaColor.clone().lerp(kf1.coronaColor, smoothT),
-    flareColor: kf0.flareColor.clone().lerp(kf1.flareColor, smoothT),
-    skyZenith: kf0.skyZenith.clone().lerp(kf1.skyZenith, smoothT),
-    skyHorizon: kf0.skyHorizon.clone().lerp(kf1.skyHorizon, smoothT),
-    skyHaze: kf0.skyHaze.clone().lerp(kf1.skyHaze, smoothT),
+    sunColor: lower.sunColor.lerp(upper.sunColor, smoothT),
+    sunAmbient: lower.sunAmbient.lerp(upper.sunAmbient, smoothT),
+    coronaColor: lower.coronaColor.lerp(upper.coronaColor, smoothT),
+    flareColor: lower.flareColor.lerp(upper.flareColor, smoothT),
+    skyZenith: lower.skyZenith.lerp(upper.skyZenith, smoothT),
+    skyHorizon: lower.skyHorizon.lerp(upper.skyHorizon, smoothT),
+    skyHaze: lower.skyHaze.lerp(upper.skyHaze, smoothT),
   };
 }
 
@@ -209,8 +207,12 @@ export const SolarUniforms = {
   skyHaze: { value: sharedSkyHaze },
 };
 
-function applySolarPosition(direction: THREE.Vector3, elevation: number): THREE.Vector3 {
-  const colors = computeSolarColors(elevation);
+function applySolarPosition(
+  direction: THREE.Vector3,
+  elevation: number,
+  keyframes?: readonly SolarColorKeyframe[],
+): THREE.Vector3 {
+  const colors = computeSolarColors(elevation, keyframes);
 
   sharedSunDirection.copy(direction);
   sharedSunColor.copy(colors.sunColor);
@@ -228,6 +230,17 @@ export function setSolarDaytime(timeStr: string): THREE.Vector3 {
   const { elevation, azimuth } = parseDaytime(timeStr);
   SolarUniforms.terrainLightFloor.value.set(0, 0, 0);
   return applySolarPosition(computeSunDirectionFromAngles(elevation, azimuth), elevation);
+}
+
+export function setSolarPreviewElevation(
+  elevation: number,
+  keyframes?: readonly SolarColorKeyframe[],
+): THREE.Vector3 {
+  if (!Number.isFinite(elevation) || elevation < -90 || elevation > 90) {
+    throw new Error('Solar elevation must be between -90 and 90 degrees.');
+  }
+  SolarUniforms.terrainLightFloor.value.set(0.35, 0.35, 0.38);
+  return applySolarPosition(computeSunDirectionFromAngles(elevation, 135), elevation, keyframes);
 }
 
 export function setSolarDateTime(date: Date, location: LatLng): THREE.Vector3 {

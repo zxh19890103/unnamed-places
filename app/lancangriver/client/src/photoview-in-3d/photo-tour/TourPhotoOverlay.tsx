@@ -1,4 +1,4 @@
-import { useEffect, useReducer } from 'react';
+import { useEffect, useLayoutEffect, useReducer } from 'react';
 import { ChevronUpIcon } from '@radix-ui/react-icons';
 import { Button, IconButton } from '@/_components';
 import type { PhotoRecord } from '@/photos/types';
@@ -12,6 +12,7 @@ const MOBILE_PHOTO_WIDTHS: Record<TourPhotoSize, string> = {
   lg: 'max-sm:!w-[min(960px,calc(100vw-2rem),max(180px,40dvh))]',
 };
 const FADE_MS = 500;
+const PHOTO_LOAD_TIMEOUT_MS = 10_000;
 
 type Layer = { key: number; photo: PhotoRecord; phase: 'loading' | 'shown' | 'leaving' };
 type State = { layers: Layer[]; targetId: PhotoRecord['id']; failed: boolean; seq: number };
@@ -59,18 +60,37 @@ function reducer(state: State, action: Action): State {
 const init = (photo: PhotoRecord): State =>
   ({ layers: [{ key: 0, photo, phase: 'loading' }], targetId: photo.id, failed: false, seq: 0 });
 
-export function TourPhotoOverlay({ photo, size, onSizeChange, folded, onFoldedChange }: {
+export function TourPhotoOverlay({ photo, run, size, addressVisible, onSizeChange, folded, onFoldedChange, onPresented }: {
   photo: PhotoRecord;
+  run: number;
   size: TourPhotoSize;
+  addressVisible: boolean;
   onSizeChange: (size: TourPhotoSize) => void;
   folded: boolean;
   onFoldedChange: (folded: boolean) => void;
+  onPresented: (photoId: string) => void;
 }) {
-  const [{ layers, failed }, dispatch] = useReducer(reducer, photo, init);
+  const [{ layers, failed, targetId }, dispatch] = useReducer(reducer, photo, init);
 
   useEffect(() => {
     dispatch({ type: 'show', photo });
   }, [photo]);
+
+  const pending = layers.find((layer) => layer.phase === 'loading' && layer.photo.id === targetId);
+  useEffect(() => {
+    if (!pending) return;
+    const timer = window.setTimeout(() => {
+      console.error('Loading journey photo overlay timed out:', pending.photo.id);
+      dispatch({ type: 'failed', key: pending.key });
+    }, PHOTO_LOAD_TIMEOUT_MS);
+    return () => window.clearTimeout(timer);
+  }, [pending]);
+
+  const presented = targetId === photo.id && (failed || layers.some((layer) =>
+    layer.phase === 'shown' && layer.photo.id === targetId));
+  useLayoutEffect(() => {
+    if (presented) onPresented(targetId);
+  }, [presented, targetId, run, onPresented]);
 
   // Fallback for when transitionend does not fire (reduced motion, hidden tab).
   const leavingKeys = layers.filter((layer) => layer.phase === 'leaving').map((layer) => layer.key).join(',');
@@ -88,10 +108,10 @@ export function TourPhotoOverlay({ photo, size, onSizeChange, folded, onFoldedCh
       aria-label="Current journey photo"
       aria-busy={loading}
       style={{ width: folded ? 'min(120px, calc(100vw - 2rem))' : `min(${PHOTO_WIDTHS[size]}px, calc(100vw - 24rem))` }}
-      className={`pointer-events-none fixed right-4 top-6 z-20 m-0 aspect-[4/3] max-h-[calc(100dvh-6rem)] overflow-hidden rounded-2xl border border-jade-border-soft bg-black/80 shadow-2xl backdrop-blur-md max-sm:top-20 ${folded ? '' : MOBILE_PHOTO_WIDTHS[size]}`}
+      className={`pointer-events-none fixed right-4 top-6 z-20 m-0 aspect-[4/3] ${addressVisible ? 'max-h-[calc(100dvh-10rem)]' : 'max-h-[calc(100dvh-6rem)]'} overflow-hidden rounded-2xl border border-jade-border-soft bg-black/80 shadow-2xl backdrop-blur-md max-sm:top-20 ${folded ? '' : MOBILE_PHOTO_WIDTHS[size]}`}
     >
       {(loading || failed) && (
-        <p role="status" className="absolute inset-0 flex items-center justify-center p-4 text-center text-sm text-white">
+        <p role="status" className="absolute inset-0 z-10 flex items-center justify-center bg-black/80 p-4 text-center text-sm text-white">
           {failed ? 'Photo unavailable.' : 'Loading photo...'}
         </p>
       )}

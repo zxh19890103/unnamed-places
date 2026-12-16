@@ -381,12 +381,12 @@ export async function saveZ12GeoInfo(
   return (await response.json()) as Z12GeoInfo;
 }
 
-export async function fetchGeoReverse(lat: number, lng: number): Promise<unknown> {
+export async function fetchGeoReverse(lat: number, lng: number, signal?: AbortSignal): Promise<unknown> {
   const search = new URLSearchParams({
     lat: String(lat),
     lng: String(lng),
   });
-  const response = await fetch(`${BASE_URL}/nominatim/geo-reverse?${search.toString()}`);
+  const response = await fetch(`${BASE_URL}/nominatim/geo-reverse?${search.toString()}`, { signal });
 
   if (!response.ok) {
     throw new Error(`Geo reverse API failed: ${response.status}`);

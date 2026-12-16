@@ -1000,7 +1000,7 @@ const tileVertexShader = /*glsl */ `
   }
 `;
 
-const tileFragmentShader = /*glsl */ `
+export const tileFragmentShader = /*glsl */ `
   #include <fog_pars_fragment>
   #include <logdepthbuf_pars_fragment>
 
