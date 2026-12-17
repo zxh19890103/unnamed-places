@@ -211,7 +211,7 @@ export const PhotoTimeline = memo(function PhotoTimeline({
                 </span>
                 <span className="mt-1 flex min-w-0 items-center justify-center gap-1 overflow-hidden">
                   {selected && (
-                    <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-300" />
+                    <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-slate-800 ring-1 ring-slate-200" />
                   )}
                   <span className="truncate">{shortLabel}</span>
                 </span>

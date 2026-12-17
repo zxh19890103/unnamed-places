@@ -154,7 +154,7 @@ export function PhotoTour({
               aria-controls={chipActive ? 'photo-tour-controls' : undefined}
               disabled={blocked || !canStart || allActive}
               onClick={() => (chipActive ? exit() : start('chip'))}
-              variant={chipActive ? 'primary' : 'default'}
+              variant={chipActive ? 'selected' : 'default'}
             >
               <PlayIcon className="size-5" aria-hidden="true" />
             </IconButton>
@@ -171,7 +171,7 @@ export function PhotoTour({
               aria-controls={allActive ? 'photo-tour-controls' : undefined}
               disabled={blocked || !canStartAll || chipActive}
               onClick={() => (allActive ? exit() : start('all'))}
-              variant={allActive ? 'primary' : 'default'}
+              variant={allActive ? 'selected' : 'default'}
             >
               <div
                 aria-hidden="true"
@@ -194,7 +194,7 @@ export function PhotoTour({
       )}
       {createPortal(
         <TourLocationAddress
-          node={active ? addressLocation : null}
+          visit={active ? addressLocation : null}
           run={state.run}
           blocked={blocked}
           elapsedVisible={Boolean(elapsedLabel)}
@@ -307,7 +307,7 @@ export function PhotoTour({
                 {isMinimized && (
                   <IconButton
                     size="xs"
-                    variant="secondary"
+                    variant="selected"
                     aria-label={playbackLabel}
                     onClick={handlePlayback}
                   >
@@ -375,7 +375,7 @@ export function PhotoTour({
                 >
                   <ChevronLeftIcon aria-hidden="true" />
                 </IconButton>
-                <Button variant="primary" onClick={handlePlayback}>
+                <Button variant="selected" onClick={handlePlayback}>
                   <PlaybackIcon aria-hidden="true" />
                   {playbackLabel}
                 </Button>
@@ -398,7 +398,7 @@ export function PhotoTour({
                   onChange={(event) => select(Number(event.target.value))}
                   aria-label="Journey timeline"
                   aria-valuetext={`Photo ${state.index + 1} of ${data.stops.length}: ${formatTourTime(stop.photo)}`}
-                  className="w-full cursor-pointer accent-jade-river"
+                  className="w-full cursor-pointer accent-slate-800"
                 />
                 <span className="flex justify-between gap-2 text-jade-text-muted">
                   <span>Earliest</span>
@@ -412,7 +412,7 @@ export function PhotoTour({
                     <Button
                       key={speed}
                       size="sm"
-                      variant={state.speed === speed ? 'primary' : 'secondary'}
+                      variant={state.speed === speed ? 'selected' : 'secondary'}
                       aria-pressed={state.speed === speed}
                       onClick={() => dispatch({ type: 'speed', speed })}
                     >
@@ -428,7 +428,7 @@ export function PhotoTour({
                     <Button
                       key={size}
                       size="sm"
-                      variant={state.photoSize === size ? 'primary' : 'secondary'}
+                      variant={state.photoSize === size ? 'selected' : 'secondary'}
                       aria-pressed={state.photoSize === size}
                       onClick={() => dispatch({ type: 'photo-size', size })}
                     >
@@ -443,7 +443,7 @@ export function PhotoTour({
                     type="checkbox"
                     checked={state.showVisited}
                     onChange={(event) => dispatch({ type: 'visited', value: event.target.checked })}
-                    className="accent-jade-river"
+                    className="accent-slate-800"
                   />
                   Highlight visited markers
                 </label>
@@ -454,7 +454,7 @@ export function PhotoTour({
                     onChange={(event) =>
                       dispatch({ type: 'first-person', value: event.target.checked })
                     }
-                    className="accent-jade-river"
+                    className="accent-slate-800"
                   />
                   First person view
                 </label>
@@ -465,7 +465,7 @@ export function PhotoTour({
                       <Button
                         key={height}
                         size="sm"
-                        variant={state.cameraHeight === height ? 'primary' : 'secondary'}
+                        variant={state.cameraHeight === height ? 'selected' : 'secondary'}
                         aria-pressed={state.cameraHeight === height}
                         onClick={() => dispatch({ type: 'camera-height', height })}
                       >
@@ -481,7 +481,7 @@ export function PhotoTour({
                     onChange={(event) =>
                       dispatch({ type: 'photo-sunlight', value: event.target.checked })
                     }
-                    className="accent-jade-river"
+                    className="accent-slate-800"
                   />
                   Use photo-time sunlight
                 </label>
@@ -492,7 +492,7 @@ export function PhotoTour({
                     onChange={(event) =>
                       dispatch({ type: 'wait-for-tiles', value: event.target.checked })
                     }
-                    className="accent-jade-river"
+                    className="accent-slate-800"
                   />
                   Wait for terrain and satellite tiles before continuing
                 </label>

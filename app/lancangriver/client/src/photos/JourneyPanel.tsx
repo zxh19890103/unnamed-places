@@ -34,11 +34,13 @@ export function JourneyPanel({
   byDay = true,
   byGeo = true,
   motions = true,
+  slateSelection = false,
 }: {
   capacities: JourneyPhotosCapacities;
   byDay?: boolean;
   byGeo?: boolean;
   motions?: boolean;
+  slateSelection?: boolean;
 }) {
   const [journeyData, setJourneyData] = useState<JourneyBuildResult | null>(null);
   const [selectedDayKey, setSelectedDayKey] = useState<string | null>(null);
@@ -358,17 +360,19 @@ export function JourneyPanel({
                       type="button"
                       onClick={() => onToggleGeo(geoNode.chipKey)}
                       aria-expanded={isOpen}
-                      className="flex w-full items-center justify-between gap-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-jade-river"
+                      className={`flex w-full items-center justify-between gap-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-jade-river ${
+                        slateSelection && isOpen ? 'rounded-lg bg-slate-800 px-2 py-1 text-white' : ''
+                      }`}
                     >
-                      <span className="min-w-0 truncate text-sm font-medium text-jade-text">
+                      <span className={`min-w-0 truncate text-sm font-medium ${slateSelection && isOpen ? 'text-white' : 'text-jade-text'}`}>
                         {geoNode.displayLabel}
                       </span>
                       <div className="flex items-center gap-2">
-                        <span className="shrink-0 text-xs tabular-nums text-jade-text-muted">
+                        <span className={`shrink-0 text-xs tabular-nums ${slateSelection && isOpen ? 'text-slate-200' : 'text-jade-text-muted'}`}>
                           {geoNode.photoCount} photos
                         </span>
                         {isOpen ? (
-                          <CaretDownIcon className="shrink-0 text-jade-text-muted" />
+                          <CaretDownIcon className={`shrink-0 ${slateSelection ? 'text-slate-200' : 'text-jade-text-muted'}`} />
                         ) : (
                           <CaretRightIcon className="shrink-0 text-jade-text-muted" />
                         )}
@@ -393,8 +397,8 @@ export function JourneyPanel({
                                       type="button"
                                       onClick={() => onPhotoClick(photo, geoNode)}
                                       aria-pressed={isSelected}
-                                      className={`h-16 w-16 shrink-0 overflow-hidden ring ring-offset-1 ring-slate-300 rounded-md transition-opacity hover:ring-slate-950 ${
-                                        isSelected ? 'ring-slate-950' : ''
+                                      className={`h-16 w-16 shrink-0 overflow-hidden ring ring-offset-1 rounded-md transition-opacity hover:ring-slate-950 ${
+                                        isSelected ? (slateSelection ? 'ring-2 ring-slate-800' : 'ring-slate-950') : 'ring-slate-300'
                                       }`}
                                     >
                                       <img

@@ -3,7 +3,7 @@ import clsx from 'clsx';
 import type React from 'react';
 import type { ComponentStoryBook } from './_types';
 
-type ButtonVariant = 'default' | 'primary' | 'secondary' | 'destructive' | 'success' | 'silt';
+type ButtonVariant = 'default' | 'primary' | 'secondary' | 'selected' | 'destructive' | 'success' | 'silt';
 type ButtonSize = 'xs' | 'sm' | 'base' | 'lg';
 
 type Props = React.ComponentPropsWithRef<'button'> & {
@@ -24,6 +24,8 @@ const buttonVariants: Record<ButtonVariant, string> = {
     'border-jade-river-800 ring-jade-river-700 bg-linear-to-b from-jade-river-400 via-jade-river to-jade-river-600 text-white drop-shadow-2xl drop-shadow-jade-river/40 focus-visible:outline-jade-river-700',
   secondary:
     'border-slate-600 ring-slate-600 bg-linear-to-b from-jade-panel-raised via-jade-depth to-jade-panel text-jade-text drop-shadow-2xl drop-shadow-jade-300 focus-visible:outline-slate-600',
+  selected:
+    'border-slate-700 ring-slate-600 bg-slate-800 text-white drop-shadow-2xl drop-shadow-slate-900/40 focus-visible:outline-slate-700',
   destructive:
     'border-jade-error-800 ring-jade-error-700 bg-linear-to-b from-jade-error-400 via-jade-error to-jade-error-600 text-white drop-shadow-2xl drop-shadow-jade-error/40 focus-visible:outline-jade-error-700',
   success:
@@ -108,6 +110,10 @@ Button.__storybook = (): ComponentStoryBook<Props> => [
     props: { children: 'Secondary Action', variant: 'secondary' },
   },
   {
+    description: 'Selected: Deep slate for a selected choice.',
+    props: { children: 'Selected', variant: 'selected', 'aria-pressed': true },
+  },
+  {
     description: 'Destructive: Warning/delete action with error gradient and glow.',
     props: { children: 'Delete Item', variant: 'destructive' },
   },
@@ -166,6 +172,15 @@ IconButton.__storybook = (): ComponentStoryBook<Props> => [
       children: <IconJarLogoIcon aria-hidden="true" />,
       variant: 'secondary',
       'aria-label': 'Secondary icon action',
+    },
+  },
+  {
+    description: 'Selected circular icon button.',
+    props: {
+      children: <IconJarLogoIcon aria-hidden="true" />,
+      variant: 'selected',
+      'aria-label': 'Selected icon action',
+      'aria-pressed': true,
     },
   },
   {

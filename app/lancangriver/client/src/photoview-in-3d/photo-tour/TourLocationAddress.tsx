@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { fetchGeoReverse } from '@/jobs/api';
-import type { JourneyGeoNode } from '@/photos/types';
-import { hasPhotoLocation } from '../photo-map/_photoMap';
+import type { TourVisit } from './_tour';
 
 type Address = { primary: string; secondary: string };
 type Position = { left: number; top: number; width: number };
@@ -52,21 +51,17 @@ function wait(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
-async function lookup(node: JourneyGeoNode, signal: AbortSignal): Promise<Address> {
-  const photos = node.photos.filter(hasPhotoLocation);
-  if (!photos.length) throw new Error('Journey location has no valid photo coordinates.');
-  const lat = photos.reduce((sum, photo) => sum + photo.lat, 0) / photos.length;
-  const lng = photos.reduce((sum, photo) => sum + photo.lng, 0) / photos.length;
+async function lookup(visit: TourVisit, signal: AbortSignal): Promise<Address> {
   while (performance.now() < nextRequestTime) {
     await wait(nextRequestTime - performance.now(), signal);
   }
   if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
   nextRequestTime = performance.now() + 1000;
-  return formatAddress(await fetchGeoReverse(lat, lng, signal));
+  return formatAddress(await fetchGeoReverse(visit.representativeLat, visit.representativeLng, signal));
 }
 
-export function TourLocationAddress({ node, run, blocked, elapsedVisible }: {
-  node: JourneyGeoNode | null;
+export function TourLocationAddress({ visit, run, blocked, elapsedVisible }: {
+  visit: TourVisit | null;
   run: number;
   blocked: boolean;
   elapsedVisible: boolean;
@@ -79,13 +74,13 @@ export function TourLocationAddress({ node, run, blocked, elapsedVisible }: {
   const [characters, setCharacters] = useState(0);
   const [corner, setCorner] = useState(false);
   const [position, setPosition] = useState<Position | null>(null);
-  const key = !blocked ? node?.chipKey ?? null : null;
+  const key = !blocked ? visit?.key ?? null : null;
   const address = result?.run === run && result.key === key ? result.address : null;
   const text = address ? [address.primary, address.secondary].filter(Boolean).join('\n') : '';
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   useLayoutEffect(() => {
-    if (!node || !key) return;
+    if (!visit || key === null) return;
     let current = true;
     const controller = new AbortController();
     const cached = cache.current.values.get(key);
@@ -100,7 +95,7 @@ export function TourLocationAddress({ node, run, blocked, elapsedVisible }: {
         controller.abort();
       }, 10_000);
       const requestKey = `${run}:${key}`;
-      const request = inFlight.current.get(requestKey) ?? lookup(node, controller.signal);
+      const request = inFlight.current.get(requestKey) ?? lookup(visit, controller.signal);
       inFlight.current.set(requestKey, request);
       void request.then((value) => {
         if (!current || controller.signal.aborted || cache.current.run !== run) return;
@@ -119,7 +114,7 @@ export function TourLocationAddress({ node, run, blocked, elapsedVisible }: {
       };
     }
     return () => { current = false; controller.abort(); };
-  }, [key, run, node]);
+  }, [key, run, visit]);
 
   useEffect(() => {
     if (!address) return;
@@ -137,7 +132,7 @@ export function TourLocationAddress({ node, run, blocked, elapsedVisible }: {
   }, [address, text, characters, reducedMotion]);
 
   useLayoutEffect(() => {
-    if (!key || !element.current) return;
+    if (key === null || !element.current) return;
     const selector = '#photo-tour-elapsed-label, #photo-tour-controls:not([hidden]), figure[aria-label="Current journey photo"], [aria-label="Current photo capture time"], [data-tour-world-loading]';
     let frame = 0;
     const update = () => {
@@ -197,7 +192,7 @@ export function TourLocationAddress({ node, run, blocked, elapsedVisible }: {
     };
   }, [key, corner, elapsedVisible]);
 
-  if (!key) return null;
+  if (key === null) return null;
   const visible = reducedMotion ? text : text.slice(0, characters);
   const [primary, secondary] = visible.split('\n');
   return (

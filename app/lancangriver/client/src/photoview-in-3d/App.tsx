@@ -165,7 +165,7 @@ export default function App() {
         )}
 
         <div hidden={isTourActive} className="pointer-events-auto fixed right-4 top-4 z-20">
-          <JourneyPanel motions={false} byDay={false} capacities={capacities} />
+          <JourneyPanel motions={false} byDay={false} slateSelection capacities={capacities} />
         </div>
 
         <MapControlsBar

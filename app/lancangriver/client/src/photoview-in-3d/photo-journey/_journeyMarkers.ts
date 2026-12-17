@@ -56,9 +56,9 @@ export function createJourneyMarkers(
       'relative block cursor-pointer rounded-md border-2 bg-stone-900 shadow-lg focus-visible:outline-2 focus-visible:outline-white';
     imageButton.style.width = `${width}px`;
     imageButton.style.height = `${height}px`;
-    imageButton.style.borderColor = selected ? '#fbbf24' : (colors.get(photo.id) ?? '#a8a29e');
+    imageButton.style.borderColor = selected ? '#1e293b' : (colors.get(photo.id) ?? '#a8a29e');
     if (selected) {
-      imageButton.style.boxShadow = '0 0 0 3px #1c1917, 0 0 0 6px #fbbf24, 0 6px 20px #0009';
+      imageButton.style.boxShadow = '0 0 0 3px #e2e8f0, 0 0 0 6px #1e293b, 0 6px 20px #0009';
     }
     const captionText = selected
       ? formatCaptureClockTime(photo)
@@ -79,8 +79,8 @@ export function createJourneyMarkers(
     imageFrame.append(image);
     imageButton.append(imageFrame);
     const sequenceBadge = document.createElement('span');
-    sequenceBadge.className = `absolute -left-2 -top-2 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ring-1 ring-stone-900 ${
-      selected ? 'bg-amber-300 text-stone-900' : 'bg-jade-river-700 text-white'
+    sequenceBadge.className = `absolute -left-2 -top-2 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ring-1 ${
+      selected ? 'bg-slate-800 text-white ring-slate-200' : 'bg-jade-river-700 text-white ring-stone-900'
     }`;
     sequenceBadge.textContent = String(sequence);
     imageButton.append(sequenceBadge);
@@ -124,7 +124,7 @@ export function createJourneyMarkers(
           button.type = 'button';
           button.className =
             'cursor-pointer rounded border-2 p-0.5 focus-visible:outline-2 focus-visible:outline-jade-river';
-          button.style.borderColor = item.id === activePhoto.id ? '#fbbf24' : '#8ea7b7';
+          button.style.borderColor = item.id === activePhoto.id ? '#1e293b' : '#8ea7b7';
           button.setAttribute(
             'aria-label',
             `View ${item.filePath.split('/').pop()}: ${formatCaptureTime(item)}`,
@@ -167,8 +167,8 @@ export function createJourneyMarkers(
       card.append(countBadge);
     }
     const caption = document.createElement('div');
-    caption.className = `max-w-full rounded bg-stone-900/90 px-2 py-1 text-[10px] leading-tight shadow-md ${
-      selected ? 'text-amber-200' : 'text-white'
+    caption.className = `max-w-full rounded px-2 py-1 text-[10px] leading-tight shadow-md ${
+      selected ? 'bg-slate-800 text-white ring-1 ring-slate-200' : 'bg-stone-900/90 text-white'
     }`;
     caption.textContent = captionText;
     if (!selected && activeMoment) {

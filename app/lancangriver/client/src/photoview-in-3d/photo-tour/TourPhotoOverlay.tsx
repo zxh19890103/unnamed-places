@@ -160,7 +160,7 @@ export function TourPhotoOverlay({ photo, run, size, addressVisible, onSizeChang
             <Button
               key={option}
               size="xs"
-              variant={size === option ? 'primary' : 'secondary'}
+              variant={size === option ? 'selected' : 'secondary'}
               aria-label={`${{ sm: 'Small', md: 'Medium', lg: 'Large' }[option]} photo preview`}
               aria-pressed={size === option}
               onClick={() => onSizeChange(option)}

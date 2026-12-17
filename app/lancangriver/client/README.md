@@ -126,18 +126,24 @@ and Resume retries. A location is re-centered if a photo lies beyond its current
 terrain window. The timeline and navigation controls span all eligible
 photos; marker highlights are visible only in the loaded location.
 
-For cross-location timeline seeks, the location map starts at the terrain
-location currently installed in the viewer and ends at the selected photo's
-location. Both endpoints retain their location's representative coordinates,
-not the individual photo's GPS. If A is loaded while A-to-B is previewed,
+Eligible photos in capture-time order form a visit whenever consecutive photos
+belong to the same location; a return after another location forms a new visit,
+even when it returns to the same place. Each visit uses the arithmetic average
+of its photos' coordinates.
+
+For cross-location timeline seeks, the location map starts at the visit associated
+with the terrain currently installed in the viewer and ends at the selected
+photo's visit. Both endpoints use their respective visit averages, even if terrain
+was recentered on one photo. If A is loaded while A-to-B is previewed,
 seeking C replaces it with A-to-C; after B is installed, seeking C shows B-to-C.
 Superseded seeks cannot reopen an obsolete destination or replace the latest
-preview. Seeking within the loaded location needs no cross-location map.
+preview. Seeking between visits in the same loaded location needs no
+cross-location map but refreshes the address after arrival.
 The map's geodesic direction arrow has a small 4 CSS-pixel painted-edge gap
 between its shaft and arrowhead, without moving the tip or changing preview timing.
 Very short routes omit the head until there is room for the shaft and gap.
 An upright label at the full arrow's midpoint shows the geographic surface
-distance between the location's representative endpoints in `km`, not road
+distance between the visit-average endpoints in `km`, not road
 distance or the distance between individual photos. The label appears only after
 the arrow's six-second growth ends, gets a two-active-second distance phase, then
 stays visible throughout the six-second overview and fades out with the map.
@@ -159,7 +165,8 @@ calendar date replaces the duration; existing `Next day`, `Next month`, and
 `Next year` labels retain priority.
 
 On arrival, the journey looks up an approximate place address using the average
-coordinates of the location's photos. The existing reverse-geocoding service
+coordinates of the current visit's eligible photos. Results are cached per visit,
+not per location. The existing reverse-geocoding service
 sends those coordinates to its configured external provider. The address loads
 and animates independently of playback, then remains in the lower-right area;
 reduced motion skips typing and movement. A failed or empty lookup displays

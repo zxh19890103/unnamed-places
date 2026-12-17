@@ -428,7 +428,7 @@ export function TourLocationMap({ preview, paused, onReady }: {
       <div
         ref={containerRef}
         role="img"
-        aria-label={`Geodesic direction from A: ${origin.displayLabel} to B: ${destination.displayLabel}, ${distance}`}
+        aria-label={`Geodesic direction from A: ${origin.node.displayLabel} to B: ${destination.node.displayLabel}, ${distance}`}
         className="absolute inset-0"
       />
       {area && (tiles.loading || tiles.error) && (

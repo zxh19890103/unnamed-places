@@ -216,7 +216,7 @@ export function PhotoModal({ photo: initialPhoto, photos, osmBbox, onClose }: Ph
             aria-controls="photo-map-panel"
             className={`flex h-8 w-8 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
               leftPanel === 'map'
-                ? 'border-jade-river bg-jade-river/20 text-white'
+                ? 'border-slate-600 bg-slate-800 text-white'
                 : 'border-white/10 bg-white/5 text-white/80 hover:bg-white/15 hover:text-white'
             }`}
           >
@@ -232,7 +232,7 @@ export function PhotoModal({ photo: initialPhoto, photos, osmBbox, onClose }: Ph
               aria-controls="photo-journey-panel"
               className={`flex h-8 w-8 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
                 leftPanel === 'journey'
-                  ? 'border-jade-river bg-jade-river/20 text-white'
+                  ? 'border-slate-600 bg-slate-800 text-white'
                   : 'border-white/10 bg-white/5 text-white/80 hover:bg-white/15 hover:text-white'
               }`}
             >
@@ -248,7 +248,7 @@ export function PhotoModal({ photo: initialPhoto, photos, osmBbox, onClose }: Ph
             title="Toggle EXIF drawer (I)"
             className={`flex h-8 w-8 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
               showExif
-                ? 'border-jade-river bg-jade-river/20 text-white'
+                ? 'border-slate-600 bg-slate-800 text-white'
                 : 'border-white/10 bg-white/5 text-white/80 hover:bg-white/15 hover:text-white'
             }`}
           >

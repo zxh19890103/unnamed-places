@@ -114,7 +114,7 @@ export function createPhotoMapMarkers(
       }
       marker.setZIndexOffset(selected ? 2000 : isSpread ? 1000 : 0);
       location.marker.setRadius(selected ? 8 : 4).setStyle({
-        color: selected ? '#fbbf24' : '#ffffff',
+        color: selected ? '#1e293b' : '#ffffff',
       });
       location.outline.setRadius(selected ? 8 : 4);
     }

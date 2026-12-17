@@ -3,7 +3,7 @@ import type { Vector3 } from 'three';
 import type { JourneyBuildResult, JourneyGeoNode, PhotoRecord } from '@/photos/types';
 import { readMusicPreferences, type MusicSource } from '@/photos/music';
 import type { PhotoviewViewer } from '../viewer/_viewer';
-import { buildPhotoTour, initialTourState, tourReducer, type TourMode } from './_tour';
+import { buildPhotoTour, buildTourVisits, initialTourState, tourReducer, type TourMode, type TourVisit } from './_tour';
 import { flyToTourPhoto } from './_tourScene';
 import { FirstPersonCamera } from './_firstPersonCamera';
 import { waitForTransition, WorldTransition } from './_worldTransition';
@@ -20,8 +20,8 @@ export const LOCATION_PREVIEW_DURATIONS = {
 };
 
 export type LocationPreview = {
-  origin: JourneyGeoNode;
-  destination: JourneyGeoNode;
+  origin: TourVisit;
+  destination: TourVisit;
   phase: typeof LOCATION_PREVIEW_PHASES[number];
   remaining: number;
   activeSince: number | null;
@@ -75,6 +75,12 @@ export function usePhotoTour(
     }
     return nodes;
   }, [journey]);
+  const allVisits = useMemo(() => buildTourVisits(allData.stops, photoNodes), [allData.stops, photoNodes]);
+  const chipVisits = useMemo(() => {
+    const nodes = new Map<string, JourneyGeoNode>();
+    if (geoNode) for (const stop of chipData.stops) nodes.set(stop.photo.id, geoNode);
+    return buildTourVisits(chipData.stops, nodes);
+  }, [chipData.stops, geoNode]);
   const [state, dispatch] = useReducer(tourReducer, initialTourState);
   const [music, setMusic] = useState<{ source: MusicSource | null; error: string | null }>({
     source: null, error: null,
@@ -83,7 +89,8 @@ export function usePhotoTour(
   const [worldLoading, setWorldLoading] = useState(false);
   const [departurePhase, setDeparturePhase] = useState<'orienting' | 'looking-ahead' | null>(null);
   const [locationPreview, setLocationPreview] = useState<LocationPreview | null>(null);
-  const [arrivedLocation, setArrivedLocation] = useState<{ run: number; node: JourneyGeoNode } | null>(null);
+  const [arrivedVisit, setArrivedVisit] = useState<{ run: number; visit: TourVisit } | null>(null);
+  const installedVisit = useRef<{ run: number; visit: TourVisit } | null>(null);
   const [arrivedPhoto, setArrivedPhoto] = useState<{ run: number; id: string } | null>(null);
   const [presentedPhoto, setPresentedPhoto] = useState<{ run: number; id: string } | null>(null);
   const presentedPhotoRef = useRef<{ run: number; id: string } | null>(null);
@@ -91,6 +98,7 @@ export function usePhotoTour(
   const previewRef = useRef<LocationPreview | null>(null);
   const previewReady = useRef<{ preview: LocationPreview; resolve: () => void } | null>(null);
   const data = state.mode === 'all' ? allData : chipData;
+  const visits = state.mode === 'all' ? allVisits : chipVisits;
   const flight = useRef<AbortController | null>(null);
   const snapshot = useRef<{ position: Vector3; target: Vector3 } | null>(null);
   const selecting = useRef(false);
@@ -164,6 +172,7 @@ export function usePhotoTour(
     firstPersonCamera.current.reset();
     failedWorld.current = null;
     pendingWorld.current = null;
+    installedVisit.current = null;
     worldTransition.current.clear();
     setLoading(false);
     const view = snapshot.current;
@@ -206,6 +215,11 @@ export function usePhotoTour(
     viewer.photosManager.hidePhoto();
     firstPersonCamera.current.reset();
     failedWorld.current = null;
+    const selectedIndex = selected ? stops.findIndex((stop) => stop.photo.id === selected.id) : -1;
+    const selectedVisit = (mode === 'all' ? allVisits : chipVisits)[selectedIndex];
+    installedVisit.current = selectedVisit &&
+      viewer.photosManager.chip?.geoNode.chipKey === selectedVisit.node.chipKey
+      ? { run: state.run + 1, visit: selectedVisit } : null;
     if (!restart) startIndex.current = index;
     if (mode === 'all') snapshot.current = null;
     else if (!snapshot.current) {
@@ -287,6 +301,9 @@ export function usePhotoTour(
         event.preventDefault();
         if (stateRef.current.autoplay || stateRef.current.status === 'flying' || stateRef.current.viewChanging) pause();
         else if (stateRef.current.status === 'ended') {
+          if (installedVisit.current) {
+            installedVisit.current = { ...installedVisit.current, run: stateRef.current.run + 1 };
+          }
           dispatch({ type: 'start', mode: stateRef.current.mode, index: startIndex.current });
         }
         else dispatch({ type: 'resume' });
@@ -310,8 +327,13 @@ export function usePhotoTour(
     };
     controller.signal.addEventListener('abort', () => updateWorldLoading(false), { once: true });
     const photo = data.stops[state.index]?.photo;
+    const visit = visits[state.index];
     if (!photo) {
       dispatch({ type: 'fail', message: 'The selected journey photo is unavailable.' });
+      return;
+    }
+    if (!visit) {
+      dispatch({ type: 'fail', message: 'The journey photo does not belong to a timeline location.' });
       return;
     }
     let node: JourneyGeoNode | undefined;
@@ -347,13 +369,15 @@ export function usePhotoTour(
       if (state.mode === 'all') {
         node = photoNodes.get(photo.id);
         if (!node) throw new Error('The journey photo does not belong to a timeline location.');
-        const origin = viewer.photosManager.chip?.geoNode;
-        if (origin && origin.chipKey !== node.chipKey) {
+        const installed = installedVisit.current;
+        const origin = installed?.run === state.run &&
+          installed.visit.node.chipKey === viewer.photosManager.chip?.geoNode.chipKey ? installed.visit : null;
+        if (origin && origin.node.chipKey !== node.chipKey) {
           let preview = previewRef.current;
-          if (!preview || preview.origin.chipKey !== origin.chipKey ||
-              preview.destination.chipKey !== node.chipKey) {
+          if (!preview || preview.origin.key !== origin.key ||
+              preview.destination.key !== visit.key) {
             preview = {
-              origin, destination: node, phase: 'entering',
+              origin, destination: visit, phase: 'entering',
               remaining: reducedMotion ? 0 : LOCATION_PREVIEW_DURATIONS.entering,
               activeSince: null, presented: false,
             };
@@ -422,6 +446,9 @@ export function usePhotoTour(
           try {
             opening = openGeoNode.current(destination);
             pendingWorld.current = viewer.tileGrid;
+            if (viewer.photosManager.chip?.geoNode.chipKey === destination.chipKey) {
+              installedVisit.current = { run: state.run, visit };
+            }
           } finally {
             switching.current = false;
           }
@@ -493,14 +520,11 @@ export function usePhotoTour(
     void navigate().then((finished) => {
       if (!ownsNavigation()) return;
       if (finished) {
-        const arrivedNode = state.mode === 'all' ? photoNodes.get(photo.id) : geoNode;
         if (state.status === 'flying') {
           setArrivedPhoto({ run: state.run, id: photo.id });
-          if (arrivedNode) {
-            setArrivedLocation((current) => current?.run === state.run && current.node.chipKey === arrivedNode.chipKey
-              ? current
-              : { run: state.run, node: arrivedNode });
-          }
+          installedVisit.current = { run: state.run, visit };
+          setArrivedVisit((current) => current?.run === state.run && current.visit.key === visit.key
+            ? current : { run: state.run, visit });
         }
         dispatch(state.status === 'flying' ? { type: 'arrive', id: photo.id } : { type: 'view-ready' });
       }
@@ -517,7 +541,7 @@ export function usePhotoTour(
       controller.abort();
       setLoading(false);
     };
-  }, [viewer, data.stops, photoNodes, state.run, state.mode, state.index, state.navigation, state.status, state.speed, state.firstPerson, state.cameraHeight, state.viewChanging, state.waitForTiles, blocked, clearPreview]);
+  }, [viewer, data.stops, photoNodes, visits, state.run, state.mode, state.index, state.navigation, state.status, state.speed, state.firstPerson, state.cameraHeight, state.viewChanging, state.waitForTiles, blocked, clearPreview]);
 
   useEffect(() => {
     if (state.status !== 'holding' || state.viewChanging || blocked) return;
@@ -599,12 +623,12 @@ export function usePhotoTour(
     );
   }, [viewer, data.stops, active, state.index, state.photoIndex, state.firstPerson, state.visited, state.showVisited]);
 
-  const destination = state.mode === 'all' ? photoNodes.get(data.stops[state.index]?.photo.id ?? '') : geoNode;
+  const destination = visits[state.index];
   useLayoutEffect(() => {
-    setArrivedLocation((current) => current && (!active || current.run !== state.run ||
-      current.node.chipKey !== destination?.chipKey) ? null : current);
-  }, [active, state.run, destination?.chipKey]);
-  const addressLocation = active && arrivedLocation?.run === state.run &&
-    arrivedLocation.node.chipKey === destination?.chipKey ? arrivedLocation.node : null;
+    setArrivedVisit((current) => current && (!active || current.run !== state.run ||
+      current.visit.key !== destination?.key) ? null : current);
+  }, [active, state.run, destination?.key]);
+  const addressLocation = active && arrivedVisit?.run === state.run &&
+    arrivedVisit.visit.key === destination?.key ? arrivedVisit.visit : null;
   return { data, chipData, allData, state, music, dispatch, active, loading, worldLoading, departurePhase, elapsedLabel, onElapsedLabelTyped, onPhotoPresented, locationPreview, addressLocation, onPreviewReady, start, pause, select, exit };
 }

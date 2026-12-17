@@ -1,4 +1,4 @@
-import type { PhotoRecord } from '@/photos/types';
+import type { JourneyGeoNode, PhotoRecord } from '@/photos/types';
 import { hasPhotoLocation } from '../photo-map/_photoMap';
 import { captureTime } from '../photo-utils/_photoDaylight';
 
@@ -16,6 +16,44 @@ export function buildPhotoTour(photos: readonly PhotoRecord[]) {
   stops.sort((a, b) => a.time - b.time ||
     (a.photo.id < b.photo.id ? -1 : a.photo.id > b.photo.id ? 1 : 0));
   return { stops, missingLocation, missingTime, excluded: photos.length - stops.length };
+}
+
+export type TourVisit = {
+  key: string;
+  node: JourneyGeoNode;
+  representativeLat: number;
+  representativeLng: number;
+};
+
+export function buildTourVisits(
+  stops: ReadonlyArray<{ photo: PhotoRecord }>,
+  locations: ReadonlyMap<string, JourneyGeoNode>,
+): Array<TourVisit | null> {
+  const visits: Array<TourVisit | null> = [];
+  for (let start = 0; start < stops.length;) {
+    const node = locations.get(stops[start].photo.id);
+    if (!node) {
+      visits.push(null);
+      start++;
+      continue;
+    }
+    let end = start;
+    let lat = 0;
+    let lng = 0;
+    while (end < stops.length && locations.get(stops[end].photo.id)?.chipKey === node.chipKey) {
+      lat += stops[end].photo.lat;
+      lng += stops[end].photo.lng;
+      end++;
+    }
+    const visit: TourVisit = {
+      key: String(start),
+      node,
+      representativeLat: lat / (end - start),
+      representativeLng: lng / (end - start),
+    };
+    while (start < end) { visits.push(visit); start++; }
+  }
+  return visits;
 }
 
 export type TourSpeed = 0.5 | 1 | 2;

@@ -198,7 +198,7 @@ export const PhotoFilmstrip = memo(function PhotoFilmstrip({
                     onClick={() => onSelect(photo)}
                     className={`absolute top-1 z-10 h-16 w-24 overflow-hidden rounded-md cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
                       photoIndex === activeIndex
-                        ? 'border-jade-river-100 border-2'
+                        ? 'border-2 border-slate-800 ring-1 ring-slate-200'
                         : 'border-white/20 hover:border-2 hover:border-white/60'
                     }`}
                     style={{ left: photoIndex * ITEM_STRIDE + 4 }}

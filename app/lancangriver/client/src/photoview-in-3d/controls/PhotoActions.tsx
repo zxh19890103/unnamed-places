@@ -73,6 +73,7 @@ export function PhotoActions({
             size="lg"
             aria-label="Photo visibility"
             aria-pressed={photoState.requested}
+            variant={photoState.requested ? 'selected' : 'default'}
             disabled={disabled || !viewer || !photoState.selected}
             onClick={() => {
               if (photoState.requested) viewer?.photosManager.hidePhoto();
