@@ -3,7 +3,7 @@ import type { PhotoRecord } from '@/photos/types';
 import { tourCaptureDay } from './_tour';
 import { formatTourElapsed } from './_tourLabels';
 
-const TYPING_INTERVAL_MS = 50;
+const TYPING_INTERVAL_MS = 80;
 const FINAL_HOLD_MS = 2000;
 
 type ElapsedTimeLabel = {
@@ -51,14 +51,22 @@ export function useTourElapsedTimeLabel(
       return;
     }
     previous.current = { photoId, time, calendarDay, run };
-    const text = !blocked && photoId !== null && time !== null &&
-      from.photoId !== null && from.photoId !== photoId && from.time !== null && from.run === run
-      ? formatTourElapsed(from.time, time, from.calendarDay, calendarDay)
-      : null;
+    const text =
+      !blocked &&
+      photoId !== null &&
+      time !== null &&
+      from.photoId !== null &&
+      from.photoId !== photoId &&
+      from.time !== null &&
+      from.run === run
+        ? formatTourElapsed(from.time, time, from.calendarDay, calendarDay)
+        : null;
     let presentation: ElapsedPresentation | null = null;
     if (text && photoId !== null) {
       let finish!: (completed: boolean) => void;
-      const completed = new Promise<boolean>((resolve) => { finish = resolve; });
+      const completed = new Promise<boolean>((resolve) => {
+        finish = resolve;
+      });
       presentation = {
         photoId,
         run,
@@ -74,37 +82,47 @@ export function useTourElapsedTimeLabel(
 
   useLayoutEffect(() => () => finishCurrent(false), [finishCurrent]);
 
-  const onLabelTyped = useCallback((typed: ElapsedTimeLabel) => {
-    if (current.current !== typed || timer.current !== null) return;
-    timer.current = window.setTimeout(() => {
-      if (current.current !== typed) return;
-      finishCurrent(true);
-      setLabel(null);
-    }, FINAL_HOLD_MS);
-  }, [finishCurrent]);
+  const onLabelTyped = useCallback(
+    (typed: ElapsedTimeLabel) => {
+      if (current.current !== typed || timer.current !== null) return;
+      timer.current = window.setTimeout(() => {
+        if (current.current !== typed) return;
+        finishCurrent(true);
+        setLabel(null);
+      }, FINAL_HOLD_MS);
+    },
+    [finishCurrent],
+  );
 
-  const waitForLabel = useCallback((signal: AbortSignal): Promise<boolean> => {
-    if (signal.aborted) return Promise.resolve(false);
-    const presentation = current.current;
-    if (!presentation) return Promise.resolve(true);
-    return new Promise((resolve) => {
-      const finish = (completed: boolean) => {
-        signal.removeEventListener('abort', abort);
-        resolve(completed && !signal.aborted);
-      };
-      const abort = () => {
-        if (current.current === presentation) {
-          finishCurrent(false);
-          setLabel(null);
-        }
-        finish(false);
-      };
-      signal.addEventListener('abort', abort, { once: true });
-      void presentation.completed.then(finish);
-    });
-  }, [finishCurrent]);
+  const waitForLabel = useCallback(
+    (signal: AbortSignal): Promise<boolean> => {
+      if (signal.aborted) return Promise.resolve(false);
+      const presentation = current.current;
+      if (!presentation) return Promise.resolve(true);
+      return new Promise((resolve) => {
+        const finish = (completed: boolean) => {
+          signal.removeEventListener('abort', abort);
+          resolve(completed && !signal.aborted);
+        };
+        const abort = () => {
+          if (current.current === presentation) {
+            finishCurrent(false);
+            setLabel(null);
+          }
+          finish(false);
+        };
+        signal.addEventListener('abort', abort, { once: true });
+        void presentation.completed.then(finish);
+      });
+    },
+    [finishCurrent],
+  );
 
-  return { elapsedLabel: label, onElapsedLabelTyped: onLabelTyped, waitForElapsedLabel: waitForLabel };
+  return {
+    elapsedLabel: label,
+    onElapsedLabelTyped: onLabelTyped,
+    waitForElapsedLabel: waitForLabel,
+  };
 }
 
 export function TourElapsedTimeLabel({
@@ -131,7 +149,7 @@ export function TourElapsedTimeLabel({
       role="status"
       aria-live="polite"
       aria-atomic="true"
-      className="pointer-events-none rounded-2xl px-1 bg-jade-100/60 fixed left-1/2 top-1/2 z-30 max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 text-center text-xl text-jade-950 sm:text-3xl"
+      className="pointer-events-none fixed left-1/2 top-1/2 z-30 max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-slate-500 bg-jade-panel/95 px-4 py-2 text-center text-xl text-jade-text shadow-lg backdrop-blur-md sm:text-3xl"
     >
       <span className="sr-only">{label.text}</span>
       <span aria-hidden="true">{label.text.slice(0, characters)}</span>

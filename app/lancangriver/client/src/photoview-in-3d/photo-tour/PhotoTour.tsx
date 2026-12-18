@@ -255,9 +255,9 @@ export function PhotoTour({
             role="status"
             aria-label="Current photo capture time"
             aria-atomic="true"
-            className={`pointer-events-none fixed top-6 z-30 flex max-w-[calc(100vw-2rem)] transition-[left,translate] duration-500 ease-in-out motion-reduce:transition-none ${isMinimized ? 'left-4 translate-x-0' : `left-1/2 -translate-x-1/2 ${locationPreview ? 'sm:top-auto sm:bottom-4 sm:left-auto sm:right-4 sm:translate-x-0 sm:max-[1100px]:top-6 sm:max-[1100px]:bottom-auto sm:max-[1100px]:left-4 sm:max-[1100px]:right-auto' : ''}`} ${isMinimized || locationPreview ? 'sm:max-[1100px]:!text-xl' : ''} items-center gap-2 whitespace-nowrap rounded-2xl border border-jade-border-soft bg-black/80 px-3 py-2 font-suse-mono text-lg tabular-nums text-white shadow-lg backdrop-blur-md sm:gap-3 sm:px-4 sm:text-2xl lg:text-3xl`}
+            className={`pointer-events-none fixed top-6 z-30 flex max-w-[calc(100vw-2rem)] transition-[left,translate] duration-500 ease-in-out motion-reduce:transition-none ${isMinimized ? 'left-4 translate-x-0' : `left-1/2 -translate-x-1/2 ${locationPreview ? 'sm:top-auto sm:bottom-4 sm:left-auto sm:right-4 sm:translate-x-0 sm:max-[1100px]:top-6 sm:max-[1100px]:bottom-auto sm:max-[1100px]:left-4 sm:max-[1100px]:right-auto' : ''}`} items-center gap-2 whitespace-nowrap rounded-2xl border border-slate-500 bg-jade-panel/95 px-3 py-2 font-suse-mono text-sm tabular-nums text-jade-text shadow-lg backdrop-blur-md sm:text-lg lg:text-xl`}
           >
-            <ClockIcon aria-hidden="true" className="size-5 shrink-0 sm:size-7" />
+            <ClockIcon aria-hidden="true" className="size-4 shrink-0 sm:size-5" />
             <time dateTime={stop.photo.takenAt ?? undefined}>
               {formatTourPlaybackTime(stop.photo)}
             </time>

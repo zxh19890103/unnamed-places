@@ -203,16 +203,16 @@ export function TourLocationAddress({ visit, run, blocked, elapsedVisible }: {
         aria-hidden="true"
         style={position ? { left: position.left, top: position.top, width: position.width }
           : { left: '50%', top: 'calc(50% + 2rem)', transform: 'translateX(-50%)' }}
-        className="pointer-events-none fixed z-30 max-w-[calc(100vw-2rem)] whitespace-pre-line rounded-xl border border-jade-border-soft bg-black/80 px-3 py-2 text-center text-sm text-white shadow-lg transition-[left,top] duration-700 ease-in-out motion-reduce:transition-none"
+        className="pointer-events-none fixed z-30 max-w-[calc(100vw-2rem)] whitespace-pre-line rounded-2xl border border-slate-500 bg-jade-panel/95 px-3 py-2 text-center text-sm text-jade-text shadow-lg backdrop-blur-md transition-[left,top] duration-700 ease-in-out motion-reduce:transition-none"
       >
         {address ? (
           <>
             <div className="font-semibold">{primary}</div>
-            {secondary && <div className="text-xs text-white/80">{secondary}</div>}
+            {secondary && <div className="text-xs text-jade-text-muted">{secondary}</div>}
           </>
         ) : (
-          <div className="flex items-center gap-2">
-            <span className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white motion-reduce:animate-none" />
+          <div className="flex items-center justify-center gap-2">
+            <span className="size-4 animate-spin rounded-full border-2 border-slate-400 border-t-jade-text motion-reduce:animate-none" />
             Loading address...
           </div>
         )}
