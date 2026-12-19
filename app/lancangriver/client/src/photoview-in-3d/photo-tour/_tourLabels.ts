@@ -17,8 +17,9 @@ function monthAnniversary(source: Date, months: number): number {
   return date.getTime();
 }
 
-function durationLabel(count: number, unit: string): string {
-  return `${count} ${unit}${count === 1 ? '' : 's'} later`;
+function durationLabel(count: number, unit: 'hour' | 'day' | 'month' | 'year'): string {
+  if (count === 1) return `${unit === 'hour' ? 'an' : 'a'} ${unit} later`;
+  return `${count} ${unit}s later`;
 }
 
 function destinationDateLabel(unit: 'day' | 'month' | 'year', destination: Date, destinationDay: number | null): string {

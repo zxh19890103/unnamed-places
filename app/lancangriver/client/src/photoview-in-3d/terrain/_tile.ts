@@ -284,12 +284,13 @@ class TileGridCell extends THREE.Group {
     readonly demAvg: number,
     readonly tileSizeMeters: number,
     readonly onTextureReady: () => void,
-    readonly onBoundsChange: (volume: THREE.Box3) => void,
+    readonly onBoundsChange: ((volume: THREE.Box3) => void) | undefined,
     readonly clampThreshold = DEM_CLAMP_THRESHOLD_METERS,
     parentCell?: TileGridCell,
     readonly demAtlas?: DemAtlas,
     readonly satelliteAtlas?: SatelliteAtlas,
     readonly bwOSMMaskAtlas?: BwOSMMaskAtlas,
+    readonly fixedLod = false,
   ) {
     super();
 
@@ -309,7 +310,7 @@ class TileGridCell extends THREE.Group {
       new THREE.Vector3(offset.x - half, 0, offset.z - half),
       new THREE.Vector3(offset.x + half, 0, offset.z + half),
     );
-    this.onBoundsChange(this.volume);
+    this.onBoundsChange?.(this.volume);
 
     // this.add(new THREE.Box3Helper(this.volume));
 
@@ -574,6 +575,8 @@ class TileGridCell extends THREE.Group {
   }
 
   reconcile(camera: THREE.PerspectiveCamera): boolean {
+    if (this.fixedLod) return this.ready;
+
     const viewDistance = Math.max(this.getDistanceToCamera(camera), 300);
     const targetZoom = Math.max(this.zoom, distToZoomLevel(viewDistance));
 
@@ -643,18 +646,19 @@ export class TileGrid extends THREE.Group<TileEvents> {
 
     const centerX = Math.floor(tileXY.x);
     const centerY = Math.floor(tileXY.y);
+    const terrainExpand = expand + 1;
 
     this.demAtlas = new DemAtlas({
       centerX,
       centerY,
-      expand,
+      expand: terrainExpand,
       zoom,
       demMedian: 0,
     });
     this.satelliteAtlas = new SatelliteAtlas({
       centerX,
       centerY,
-      expand,
+      expand: terrainExpand,
       zoom,
       tilePixelSize: 256,
     });
@@ -662,7 +666,7 @@ export class TileGrid extends THREE.Group<TileEvents> {
       centerX,
       centerY,
       centerLat: chip.lat,
-      expand,
+      expand: terrainExpand,
       zoom,
       tilePixelSize: 256,
     });
@@ -806,10 +810,11 @@ export class TileGrid extends THREE.Group<TileEvents> {
           this.dispatchEvent({ type: 'terrainBoundsChanged' });
         };
 
-        for (let row = -expand; row <= expand; row += 1) {
-          for (let col = -expand; col <= expand; col += 1) {
+        for (let row = -terrainExpand; row <= terrainExpand; row += 1) {
+          for (let col = -terrainExpand; col <= terrainExpand; col += 1) {
             const x = centerX + col;
             const y = centerY + row;
+            const isOuterRing = Math.abs(row) > expand || Math.abs(col) > expand;
 
             if (x < 0 || x > xyMax || y < 0 || y > xyMax) {
               continue;
@@ -827,15 +832,16 @@ export class TileGrid extends THREE.Group<TileEvents> {
               demAvg,
               tileSizeMeters,
               onTextureReady,
-              onBoundsChange,
+              isOuterRing ? undefined : onBoundsChange,
               this.clampThreshold,
               undefined,
               this.demAtlas,
               this.satelliteAtlas,
               this.bwOSMMaskAtlas,
+              isOuterRing,
             );
 
-            box.union(mesh.volume);
+            if (!isOuterRing) box.union(mesh.volume);
             this.add(mesh);
           }
         }
