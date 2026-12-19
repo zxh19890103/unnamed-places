@@ -72,7 +72,7 @@ export class FirstPersonCamera {
     photo: PhotoRecord,
     speed: number,
     signal: AbortSignal,
-    cameraHeight: TourCameraHeight = 360,
+    cameraHeight: TourCameraHeight = 300,
   ): Promise<boolean> {
     const chip = viewer.photosManager.chip;
     if (!chip) throw new Error('Select a photo chip before starting a journey.');

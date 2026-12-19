@@ -37,9 +37,10 @@ const SKY_RADIUS_MARGIN = 1.01; // Allow for the faceted sphere surface.
 export const TILE_ZOOM = 15;
 export const THUMB_ELEVATION_ZOOM = 11;
 export const DEM_CLAMP_THRESHOLD_METERS = 1500;
+const ZOOM_DISTANCE_SCALE_METERS = 84_000_000;
 
 const distToZoomLevel = (dist: number) => {
-  const raw = Math.floor(Math.log2(56_000_000 / dist));
+  const raw = Math.floor(Math.log2(ZOOM_DISTANCE_SCALE_METERS / dist));
   if (Number.isNaN(raw)) return 0;
   const zoom = Math.max(0, Math.min(raw, MAX_ZOOM));
   return zoom;
@@ -242,8 +243,10 @@ class TileSegment extends THREE.Mesh<TileGeometry, THREE.ShaderMaterial> {
     super(geometry, material);
 
     segment = this;
+
     this.satelliteTexture = satelliteTexture;
     this.worldPosition = new THREE.Vector3(offset.x, demMedian, offset.z);
+    this.frustumCulled = false;
   }
 }
 
@@ -416,7 +419,9 @@ class TileGridCell extends THREE.Group {
   get tourTerrainStatus(): 'loading' | 'ready' | 'failed' {
     const satelliteSettled = !!this.tileMesh?.satelliteSettled;
     if (!(this.demReady || this.demFailed) || !satelliteSettled) return 'loading';
-    return this.demFailed || this.tileMesh?.material.uniforms.hasSatellite.value !== 1 ? 'failed' : 'ready';
+    return this.demFailed || this.tileMesh?.material.uniforms.hasSatellite.value !== 1
+      ? 'failed'
+      : 'ready';
   }
 
   getMaximumGroundElevation(bounds: THREE.Box2): number | null {
@@ -436,10 +441,22 @@ class TileGridCell extends THREE.Group {
     const maxU = (maxX - this.volume.min.x) / this.tileSizeMeters;
     const minV = (this.volume.max.z - maxZ) / this.tileSizeMeters;
     const maxV = (this.volume.max.z - minZ) / this.tileSizeMeters;
-    const startX = Math.max(0, Math.floor((minU * this.demUvScale.x + this.demUvOffset.x) * width - 0.5));
-    const endX = Math.min(width - 1, Math.ceil((maxU * this.demUvScale.x + this.demUvOffset.x) * width - 0.5));
-    const startY = Math.max(0, Math.floor((minV * this.demUvScale.y + this.demUvOffset.y) * height - 0.5));
-    const endY = Math.min(height - 1, Math.ceil((maxV * this.demUvScale.y + this.demUvOffset.y) * height - 0.5));
+    const startX = Math.max(
+      0,
+      Math.floor((minU * this.demUvScale.x + this.demUvOffset.x) * width - 0.5),
+    );
+    const endX = Math.min(
+      width - 1,
+      Math.ceil((maxU * this.demUvScale.x + this.demUvOffset.x) * width - 0.5),
+    );
+    const startY = Math.max(
+      0,
+      Math.floor((minV * this.demUvScale.y + this.demUvOffset.y) * height - 0.5),
+    );
+    const endY = Math.min(
+      height - 1,
+      Math.ceil((maxV * this.demUvScale.y + this.demUvOffset.y) * height - 0.5),
+    );
     let maximum = -Infinity;
     for (let y = startY; y <= endY; y += 1) {
       for (let x = startX; x <= endX; x += 1) {
@@ -772,12 +789,18 @@ export class TileGrid extends THREE.Group<TileEvents> {
           else this.dispatchEvent({ type: 'terrainChanged' });
         };
         // Processed DEM values are clamped around the mean; placeholders and skirts need separate bounds.
-        const minHeight = Math.min(demMin, demAvg - this.clampThreshold) - median - TILE_SKIRT_METERS;
+        const minHeight =
+          Math.min(demMin, demAvg - this.clampThreshold) - median - TILE_SKIRT_METERS;
         const maxHeight = Math.max(demMin, demAvg + this.clampThreshold) - median;
         const onBoundsChange = (volume: THREE.Box3) => {
           const bounds = this.terrainBounds;
-          if (volume.min.x >= bounds.min.x && volume.min.z >= bounds.min.z &&
-              volume.max.x <= bounds.max.x && volume.max.z <= bounds.max.z) return;
+          if (
+            volume.min.x >= bounds.min.x &&
+            volume.min.z >= bounds.min.z &&
+            volume.max.x <= bounds.max.x &&
+            volume.max.z <= bounds.max.z
+          )
+            return;
           bounds.expandByPoint(new THREE.Vector3(volume.min.x, minHeight, volume.min.z));
           bounds.expandByPoint(new THREE.Vector3(volume.max.x, maxHeight, volume.max.z));
           this.dispatchEvent({ type: 'terrainBoundsChanged' });
@@ -828,7 +851,8 @@ export class TileGrid extends THREE.Group<TileEvents> {
   printPaused = false;
 
   getSkyRadius(center: THREE.Vector3): number {
-    if (this.terrainBounds.isEmpty()) throw new Error('Cannot size the sky before terrain bounds are ready.');
+    if (this.terrainBounds.isEmpty())
+      throw new Error('Cannot size the sky before terrain bounds are ready.');
     const bounds = this.terrainBounds;
     const x = Math.max(Math.abs(bounds.min.x - center.x), Math.abs(bounds.max.x - center.x));
     const y = Math.max(Math.abs(bounds.min.y - center.y), Math.abs(bounds.max.y - center.y));
@@ -849,8 +873,13 @@ export class TileGrid extends THREE.Group<TileEvents> {
     let failed = false;
     this.traverseVisible((child) => {
       if (!(child instanceof TileGridCell) || !child.tileMesh?.visible) return;
-      if (point.x < child.volume.min.x || point.x > child.volume.max.x ||
-          point.z < child.volume.min.z || point.z > child.volume.max.z) return;
+      if (
+        point.x < child.volume.min.x ||
+        point.x > child.volume.max.x ||
+        point.z < child.volume.min.z ||
+        point.z > child.volume.max.z
+      )
+        return;
       found = true;
       const current = child.tourTerrainStatus;
       loading ||= current === 'loading';
@@ -1088,7 +1117,7 @@ export const tileFragmentShader = /*glsl */ `
       * smoothstep(-0.309016994, 0.0, lightDir.y)
       * (1.0 - smoothstep(0.139173101, 0.559192903, lightDir.y));
     hillshade += min(vec3(lowSunFill), max(vec3(1.5) - hillshade, vec3(0.0)));
-    finalColor *= hillshade;
+    finalColor *= mix(vec3(1.0), hillshade, 0.3);
 
     gl_FragColor = vec4(finalColor, 1.0);
 

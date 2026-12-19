@@ -197,7 +197,6 @@ export function PhotoTour({
           visit={active ? addressLocation : null}
           run={state.run}
           blocked={blocked}
-          elapsedVisible={Boolean(elapsedLabel)}
         />,
         document.body,
       )}
@@ -461,7 +460,7 @@ export function PhotoTour({
                 <fieldset disabled={!state.firstPerson} className="space-y-2 disabled:opacity-50">
                   <legend className="text-jade-text-muted">Camera height</legend>
                   <div className="flex flex-wrap gap-2">
-                    {([180, 360, 900, 1500] satisfies TourCameraHeight[]).map((height) => (
+                    {([300, 600, 1200, 2400] satisfies TourCameraHeight[]).map((height) => (
                       <Button
                         key={height}
                         size="sm"

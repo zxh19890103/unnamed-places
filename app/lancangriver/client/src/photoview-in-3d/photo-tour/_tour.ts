@@ -57,7 +57,7 @@ export function buildTourVisits(
 }
 
 export type TourSpeed = 0.5 | 1 | 2;
-export type TourCameraHeight = 180 | 360 | 900 | 1500;
+export type TourCameraHeight = 300 | 600 | 1200 | 2400;
 export type TourPhotoSize = 'sm' | 'md' | 'lg';
 export type TourMode = 'chip' | 'all';
 export type TourState = {
@@ -91,7 +91,7 @@ export const initialTourState: TourState = {
   speed: 1,
   showVisited: true,
   firstPerson: false,
-  cameraHeight: 360,
+  cameraHeight: 300,
   photoSize: 'md',
   photoSunlight: false,
   waitForTiles: true,

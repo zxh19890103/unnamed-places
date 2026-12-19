@@ -3,14 +3,12 @@ import { lookupAddress } from '../_reverseGeocode';
 import type { TourVisit } from './_tour';
 
 type Address = { primary: string; secondary: string };
-type Position = { left: number; top: number; width: number };
 const UNAVAILABLE: Address = { primary: 'Address unavailable', secondary: '' };
 
-export function TourLocationAddress({ visit, run, blocked, elapsedVisible }: {
+export function TourLocationAddress({ visit, run, blocked }: {
   visit: TourVisit | null;
   run: number;
   blocked: boolean;
-  elapsedVisible: boolean;
 }) {
   const cache = useRef<{ run: number; values: Map<string, Address> }>({ run, values: new Map() });
   if (cache.current.run !== run) cache.current = { run, values: new Map() };
@@ -18,8 +16,6 @@ export function TourLocationAddress({ visit, run, blocked, elapsedVisible }: {
   const element = useRef<HTMLDivElement>(null);
   const [result, setResult] = useState<{ key: string; run: number; address: Address } | null>(null);
   const [characters, setCharacters] = useState(0);
-  const [corner, setCorner] = useState(false);
-  const [position, setPosition] = useState<Position | null>(null);
   const key = !blocked ? visit?.key ?? null : null;
   const address = result?.run === run && result.key === key ? result.address : null;
   const text = address ? [address.primary, address.secondary].filter(Boolean).join('\n') : '';
@@ -32,8 +28,6 @@ export function TourLocationAddress({ visit, run, blocked, elapsedVisible }: {
     const cached = cache.current.values.get(key);
     setResult(cached ? { key, run, address: cached } : null);
     setCharacters(0);
-    setCorner(false);
-    setPosition(null);
     if (!cached) {
       let timedOut = false;
       const timeout = window.setTimeout(() => {
@@ -67,77 +61,13 @@ export function TourLocationAddress({ visit, run, blocked, elapsedVisible }: {
     if (!address) return;
     if (reducedMotion) {
       setCharacters(text.length);
-      setCorner(true);
       return;
     }
     if (characters < text.length) {
       const timer = window.setTimeout(() => setCharacters((value) => value + 1), 50);
       return () => window.clearTimeout(timer);
     }
-    const timer = window.setTimeout(() => setCorner(true), 2000);
-    return () => window.clearTimeout(timer);
   }, [address, text, characters, reducedMotion]);
-
-  useLayoutEffect(() => {
-    if (key === null || !element.current) return;
-    const selector = '#photo-tour-elapsed-label, #photo-tour-controls:not([hidden]), figure[aria-label="Current journey photo"], [aria-label="Current photo capture time"], [data-tour-world-loading]';
-    let frame = 0;
-    const update = () => {
-      frame = 0;
-      const box = element.current;
-      if (!box) return;
-      const width = window.innerWidth;
-      const height = window.innerHeight;
-      const obstacles = Array.from(document.querySelectorAll(selector), (item) => item.getBoundingClientRect())
-        .filter((rect) => rect.width && rect.height);
-      const xs = [16, width - 16, ...obstacles.flatMap((rect) => [Math.max(16, rect.left - 12), Math.min(width - 16, rect.right + 12)])];
-      const ys = [16, height - 16, ...obstacles.flatMap((rect) => [Math.max(16, rect.top - 12), Math.min(height - 16, rect.bottom + 12)])];
-      const elapsed = document.getElementById('photo-tour-elapsed-label')?.getBoundingClientRect();
-      const targetTop = Math.max(height / 2 + 32, (elapsed?.bottom ?? 0) + 12);
-      let best: Position | null = null;
-      let bestScore = Infinity;
-      for (const left of xs) for (const right of xs) for (const top of ys) for (const bottom of ys) {
-        const availableWidth = right - left;
-        const availableHeight = bottom - top;
-        if (availableWidth < Math.min(120, width - 32) || availableHeight < box.offsetHeight) continue;
-        if (obstacles.some((rect) => left < rect.right + 12 && right > rect.left - 12 &&
-          top < rect.bottom + 12 && bottom > rect.top - 12)) continue;
-        const candidateWidth = Math.min(352, availableWidth);
-        const x = Math.max(left, Math.min(right - candidateWidth, corner ? width - 16 - candidateWidth : (width - candidateWidth) / 2));
-        const y = Math.max(top, Math.min(bottom - box.offsetHeight, corner ? height - 16 - box.offsetHeight : targetTop));
-        const dx = corner ? width - 16 - (x + candidateWidth) : x + candidateWidth / 2 - width / 2;
-        const dy = corner ? height - 16 - (y + box.offsetHeight) : y - targetTop;
-        const score = dx * dx + dy * dy + (!corner && y < targetTop ? height * height : 0);
-        if (score < bestScore) { best = { left: x, top: y, width: candidateWidth }; bestScore = score; }
-      }
-      const next = best ?? { left: 16, top: targetTop, width: Math.min(352, width - 32) };
-      setPosition((previous) => previous?.left === next.left && previous.top === next.top && previous.width === next.width ? previous : next);
-    };
-    const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
-    const resize = new ResizeObserver(schedule);
-    const attributes = new MutationObserver(schedule);
-    const observe = () => {
-      resize.disconnect();
-      if (element.current) resize.observe(element.current);
-      document.querySelectorAll(selector).forEach((item) => {
-        resize.observe(item);
-        attributes.observe(item, { attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
-      });
-      schedule();
-    };
-    const children = new MutationObserver(observe);
-    children.observe(document.body, { childList: true });
-    observe();
-    update();
-    window.addEventListener('resize', schedule);
-    return () => {
-      cancelAnimationFrame(frame);
-      resize.disconnect();
-      attributes.disconnect();
-      children.disconnect();
-      window.removeEventListener('resize', schedule);
-    };
-  }, [key, corner, elapsedVisible]);
 
   if (key === null) return null;
   const visible = reducedMotion ? text : text.slice(0, characters);
@@ -148,9 +78,7 @@ export function TourLocationAddress({ visit, run, blocked, elapsedVisible }: {
       <div
         ref={element}
         aria-hidden="true"
-        style={position ? { left: position.left, top: position.top, width: position.width }
-          : { left: '50%', top: 'calc(50% + 2rem)', transform: 'translateX(-50%)' }}
-        className="pointer-events-none fixed z-30 max-w-[calc(100vw-2rem)] whitespace-pre-line rounded-2xl border border-slate-500 bg-jade-panel/95 px-3 py-2 text-center text-sm text-jade-text shadow-lg backdrop-blur-md transition-[left,top] duration-700 ease-in-out motion-reduce:transition-none"
+        className="pointer-events-none fixed bottom-4 right-4 z-30 max-w-[calc(100vw-2rem)] whitespace-pre-line rounded-2xl border border-slate-500 bg-jade-panel/95 px-3 py-2 text-center text-sm text-jade-text shadow-lg backdrop-blur-md"
       >
         {address ? (
           <>
