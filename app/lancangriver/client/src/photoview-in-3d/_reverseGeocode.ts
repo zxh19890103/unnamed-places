@@ -4,14 +4,32 @@ import type { LatLng } from './terrain/_tile';
 type Address = { primary: string; secondary: string };
 
 const FIELDS = [
-  'hamlet', 'village', 'town', 'locality', 'municipality', 'city_district',
-  'district', 'city', 'county', 'state_district', 'state', 'province', 'region', 'country',
+  'hamlet',
+  'village',
+  'town',
+  'locality',
+  'municipality',
+  'city_district',
+  'county',
+  'district',
+  'city',
+  'region',
+  'state_district',
+  'state',
+  'province',
+  'country',
 ];
 let nextRequestTime = 0;
 
 function formatAddress(value: unknown): Address {
-  if (!value || typeof value !== 'object' || !('address' in value) ||
-      !value.address || typeof value.address !== 'object' || Array.isArray(value.address)) {
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    !('address' in value) ||
+    !value.address ||
+    typeof value.address !== 'object' ||
+    Array.isArray(value.address)
+  ) {
     throw new Error('Reverse geocoder returned no usable address.');
   }
   const address = value.address as Record<string, unknown>;
