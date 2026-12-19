@@ -49,8 +49,8 @@ import {
 } from './_cameraSettings.js';
 import { CameraTransition } from './_cameraTransition.js';
 import type { PhotoMarkerGroup } from '../photos/_photoMarkerGroups';
+import { EXPLORE_LOCATIONS } from '../_exploreLocations';
 
-const DEFAULT_INITIAL_CHIP: LatLng = { lat: 25.3, lng: 98.79 };
 const PHOTO_VIEWPORT_FRACTION = 0.6;
 const CAMERA_TRANSITION_MS = 700;
 const PHOTO_HOVER_SETTLE_MS = 200;
@@ -225,7 +225,7 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
 
     // this.scene.add(new THREE.AxesHelper(20_000));
 
-    const initialChip = options.initialChip ?? DEFAULT_INITIAL_CHIP;
+    const initialChip = options.initialChip ?? EXPLORE_LOCATIONS[0];
     this.setupTileGrid(initialChip);
     this.orbitControls.autoRotateSpeed = INITIAL_CAMERA_AUTO_ROTATE_SPEED;
     this.orbitControls.autoRotate = INITIAL_CAMERA_AUTO_ROTATE && !this.reducedMotion.matches;
@@ -531,13 +531,31 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
     this.resetCameraView(false);
   }
 
-  renderAtLatLng(latlng: LatLng): void {
+  renderAtLatLng(latlng: LatLng, { preserveCamera = false }: { preserveCamera?: boolean } = {}): void {
     this.dispatchEvent({ type: 'sceneChanged' });
     this.clearPhotoHover();
     this.photoSelectionRevision++;
     this.cancelCameraTransition();
     this.photosManager.closeChip();
+    const autoRotate = this.orbitControls.autoRotate;
+    const previousChip = this._tileGrid?.chip;
+    const defaultLocation = EXPLORE_LOCATIONS[0];
+    const returningToDefault = latlng.lat === defaultLocation.lat && latlng.lng === defaultLocation.lng &&
+      (previousChip?.lat !== latlng.lat || previousChip.lng !== latlng.lng);
     this.setupTileGrid(latlng);
+    if (preserveCamera) {
+      this.orbitControls.autoRotate = autoRotate;
+      if (returningToDefault) {
+        const target = this._currentControls.target;
+        const direction = this.camera.position.clone().sub(target);
+        if (direction.lengthSq() === 0) direction.set(0, 0, 1).applyQuaternion(this.camera.quaternion);
+        this.camera.position.copy(target).add(direction.setLength(INITIAL_CAMERA_DISTANCE));
+        this.onMarkerCameraChange();
+        this.renderScene();
+      }
+      this.notifyCameraMoved();
+      return;
+    }
     this.camera.position.set(0, 15_000, 20_000);
     this.camera.lookAt(0, 0, 0);
     this.orbitControls.target.set(0, 0, 0);

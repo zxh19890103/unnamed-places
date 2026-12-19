@@ -16,6 +16,7 @@ type Options = {
   setPhotoError: (message: string | null) => void;
   closePhotoModal: () => void;
   onJourneyReload: () => void;
+  onGeoOpen: () => void;
 };
 
 export function usePhotoJourney({
@@ -25,6 +26,7 @@ export function usePhotoJourney({
   setPhotoError,
   closePhotoModal,
   onJourneyReload,
+  onGeoOpen,
 }: Options) {
   const [currentGeoNode, setCurrentGeoNode] = useState<JourneyGeoNode | null>(null);
   const [result, setResult] = useState<JourneyBuildResult | null>(null);
@@ -40,6 +42,7 @@ export function usePhotoJourney({
   };
 
   const handleGeoOpen = async (geoNode: JourneyGeoNode) => {
+    if (viewer) onGeoOpen();
     setPhotoError(null);
     setCurrentGeoNode(geoNode);
     await viewer?.openGeoNode(geoNode);

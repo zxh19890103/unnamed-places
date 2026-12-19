@@ -16,9 +16,14 @@ import { usePhotoViewer } from './viewer/usePhotoViewer';
 import { usePhotoJourney } from './usePhotoJourney';
 import { PhotoMarkerPreview } from './photos/PhotoMarkerPreview';
 import { PhotoTour } from './photo-tour/PhotoTour';
+import { ExploreLocations } from './ExploreLocations';
+import { ExploreLocationInfo } from './ExploreLocationInfo';
+import { EXPLORE_LOCATIONS, type ExploreLocation } from './_exploreLocations';
+import type { LatLng } from './terrain/_tile';
 
 export default function App() {
   const printAbortRef = useRef<AbortController | null>(null);
+  const timelineRef = useRef<HTMLDivElement>(null);
   const {
     mountRef,
     viewer,
@@ -34,6 +39,7 @@ export default function App() {
   const [printError, setPrintError] = useState<string | null>(null);
   const [isTourActive, setIsTourActive] = useState(false);
   const [isTourMinimized, setIsTourMinimized] = useState(false);
+  const [exploreLocation, setExploreLocation] = useState<ExploreLocation | null>(EXPLORE_LOCATIONS[0]);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalActivePhoto, setModalActivePhoto] = useState<PhotoRecord | null>(null);
@@ -63,6 +69,7 @@ export default function App() {
     setPhotoError,
     closePhotoModal,
     onJourneyReload: () => printAbortRef.current?.abort(),
+    onGeoOpen: () => setExploreLocation(null),
   });
 
   const handlePrint = async () => {
@@ -99,6 +106,18 @@ export default function App() {
 
   const [isLocating, setIsLocating] = useState(false);
 
+  const navigateToLocation = (location: LatLng, preserveCamera = false) => {
+    if (!viewer) return;
+    handleGeoClose();
+    viewer.renderAtLatLng(location, { preserveCamera });
+  };
+
+  const handleExploreSelect = (location: ExploreLocation) => {
+    if (!viewer) return;
+    navigateToLocation(location, true);
+    setExploreLocation(location);
+  };
+
   const handleCurrentGeo = () => {
     if (!viewer) return;
 
@@ -112,8 +131,8 @@ export default function App() {
       (position) => {
         setIsLocating(false);
         const { latitude, longitude } = position.coords;
-        handleGeoClose();
-        viewer.renderAtLatLng({ lat: latitude, lng: longitude });
+        navigateToLocation({ lat: latitude, lng: longitude });
+        setExploreLocation(null);
       },
       (error) => {
         setIsLocating(false);
@@ -132,6 +151,9 @@ export default function App() {
     viewer?.switchControls(mode);
     setControlsMode(mode);
   };
+
+  const showExploreInfo = viewer && exploreLocation && !currentGeoNode &&
+    !isTourActive && !isModalOpen && printProgress === null;
 
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-jade-foundation">
@@ -164,9 +186,24 @@ export default function App() {
           </div>
         )}
 
-        <div hidden={isTourActive} className="pointer-events-auto fixed right-4 top-4 z-20">
+        <div
+          ref={timelineRef}
+          hidden={isTourActive}
+          className={`pointer-events-auto fixed right-4 top-4 z-20 ${
+            showExploreInfo
+              ? '[&>section]:flex [&>section]:max-h-[45dvh] [&>section]:flex-col [&>section>div]:shrink-0 [&>section>div.overflow-auto]:min-h-0 [&>section>div.overflow-auto]:shrink'
+              : 'max-sm:[&>section>div.overflow-auto]:max-h-[calc(100dvh-14rem)]'
+          }`}
+        >
           <JourneyPanel motions={false} byDay={false} slateSelection capacities={capacities} />
         </div>
+
+        <ExploreLocations
+          hidden={isTourActive || isModalOpen || printProgress !== null}
+          disabled={!viewer}
+          onSelect={handleExploreSelect}
+          timelineRef={timelineRef}
+        />
 
         <MapControlsBar
           hidden={isTourMinimized}
@@ -216,18 +253,23 @@ export default function App() {
           )}
         </div>
 
-        {(printError || photoError) && (
-          <div className="fixed bottom-4 right-4 z-20 max-w-sm space-y-2">
-            {printError && (
-              <p role="alert" className="rounded-lg bg-jade-panel p-3 text-sm text-jade-error">
-                {printError}
-              </p>
+        {(printError || photoError || showExploreInfo) && (
+          <div className="pointer-events-none fixed bottom-[16px] right-[16px] z-20 flex max-h-[45dvh] w-[352px] max-w-[calc(100vw-96px)] flex-col gap-2">
+            {(printError || photoError) && (
+              <div className="pointer-events-auto max-h-[25dvh] shrink-0 space-y-2 overflow-y-auto wrap-break-word">
+                {printError && (
+                  <p role="alert" className="rounded-lg bg-jade-panel p-3 text-sm text-jade-error">
+                    {printError}
+                  </p>
+                )}
+                {photoError && (
+                  <p role="alert" className="rounded-lg bg-jade-panel p-3 text-sm text-jade-error">
+                    {photoError}
+                  </p>
+                )}
+              </div>
             )}
-            {photoError && (
-              <p role="alert" className="rounded-lg bg-jade-panel p-3 text-sm text-jade-error">
-                {photoError}
-              </p>
-            )}
+            {showExploreInfo && <ExploreLocationInfo location={exploreLocation} />}
           </div>
         )}
       </div>
