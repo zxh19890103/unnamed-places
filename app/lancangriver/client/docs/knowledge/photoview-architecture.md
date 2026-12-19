@@ -17,6 +17,8 @@ tiles, DEM processing, imagery atlases, and the OSM mask and SDF are grouped in
 `terrain/`; shared shader utilities remain in the page directory.
 The 3D photo manager and its marker-color helper are grouped in `photos/`.
 Sky, cloud, and solar modules are grouped in `environment/`.
+The sky sphere encloses the terrain's horizontal and displaced elevation bounds,
+including any larger bounds introduced by terrain LOD.
 Animated 3D Photo Journey playback lives in the isolated `photo-tour/` folder;
 it is separate from the original-photo modal's `photo-journey/` map panel.
 

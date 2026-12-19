@@ -27,9 +27,12 @@ import { CloudShadowUniforms } from '../environment/_cloud.js';
 type TileEvents = THREE.Object3DEventMap & {
   terrianReady: {};
   terrainChanged: {};
+  terrainBoundsChanged: {};
 };
 
 const MAX_ZOOM = 20;
+const TILE_SKIRT_METERS = 10;
+const SKY_RADIUS_MARGIN = 1.01; // Allow for the faceted sphere surface.
 
 export const TILE_ZOOM = 15;
 export const THUMB_ELEVATION_ZOOM = 11;
@@ -43,7 +46,7 @@ const distToZoomLevel = (dist: number) => {
 };
 
 export class TileGeometry extends THREE.BufferGeometry {
-  constructor(size: number, segments = 128, skirt = 10) {
+  constructor(size: number, segments = 128, skirt = TILE_SKIRT_METERS) {
     super();
 
     const segmentCount = Math.max(1, Math.floor(segments));
@@ -278,6 +281,7 @@ class TileGridCell extends THREE.Group {
     readonly demAvg: number,
     readonly tileSizeMeters: number,
     readonly onTextureReady: () => void,
+    readonly onBoundsChange: (volume: THREE.Box3) => void,
     readonly clampThreshold = DEM_CLAMP_THRESHOLD_METERS,
     parentCell?: TileGridCell,
     readonly demAtlas?: DemAtlas,
@@ -302,6 +306,7 @@ class TileGridCell extends THREE.Group {
       new THREE.Vector3(offset.x - half, 0, offset.z - half),
       new THREE.Vector3(offset.x + half, 0, offset.z + half),
     );
+    this.onBoundsChange(this.volume);
 
     // this.add(new THREE.Box3Helper(this.volume));
 
@@ -502,6 +507,7 @@ class TileGridCell extends THREE.Group {
           this.demAvg,
           childTileSizeMeters,
           this.onTextureReady,
+          this.onBoundsChange,
           this.clampThreshold,
           this,
           this.demAtlas,
@@ -604,6 +610,7 @@ export class TileGrid extends THREE.Group<TileEvents> {
   readonly satelliteAtlas: SatelliteAtlas;
   readonly bwOSMMaskAtlas: BwOSMMaskAtlas;
   private isDisposed = false;
+  private readonly terrainBounds = new THREE.Box3();
 
   constructor(
     readonly textureLoader: THREE.TextureLoader,
@@ -764,6 +771,17 @@ export class TileGrid extends THREE.Group<TileEvents> {
           if (this.latestCamera) this.scheduleLodUpdate(this.latestCamera, 0);
           else this.dispatchEvent({ type: 'terrainChanged' });
         };
+        // Processed DEM values are clamped around the mean; placeholders and skirts need separate bounds.
+        const minHeight = Math.min(demMin, demAvg - this.clampThreshold) - median - TILE_SKIRT_METERS;
+        const maxHeight = Math.max(demMin, demAvg + this.clampThreshold) - median;
+        const onBoundsChange = (volume: THREE.Box3) => {
+          const bounds = this.terrainBounds;
+          if (volume.min.x >= bounds.min.x && volume.min.z >= bounds.min.z &&
+              volume.max.x <= bounds.max.x && volume.max.z <= bounds.max.z) return;
+          bounds.expandByPoint(new THREE.Vector3(volume.min.x, minHeight, volume.min.z));
+          bounds.expandByPoint(new THREE.Vector3(volume.max.x, maxHeight, volume.max.z));
+          this.dispatchEvent({ type: 'terrainBoundsChanged' });
+        };
 
         for (let row = -expand; row <= expand; row += 1) {
           for (let col = -expand; col <= expand; col += 1) {
@@ -786,6 +804,7 @@ export class TileGrid extends THREE.Group<TileEvents> {
               demAvg,
               tileSizeMeters,
               onTextureReady,
+              onBoundsChange,
               this.clampThreshold,
               undefined,
               this.demAtlas,
@@ -807,6 +826,15 @@ export class TileGrid extends THREE.Group<TileEvents> {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private latestCamera: THREE.PerspectiveCamera | null = null;
   printPaused = false;
+
+  getSkyRadius(center: THREE.Vector3): number {
+    if (this.terrainBounds.isEmpty()) throw new Error('Cannot size the sky before terrain bounds are ready.');
+    const bounds = this.terrainBounds;
+    const x = Math.max(Math.abs(bounds.min.x - center.x), Math.abs(bounds.max.x - center.x));
+    const y = Math.max(Math.abs(bounds.min.y - center.y), Math.abs(bounds.max.y - center.y));
+    const z = Math.max(Math.abs(bounds.min.z - center.z), Math.abs(bounds.max.z - center.z));
+    return Math.hypot(x, y, z) * SKY_RADIUS_MARGIN;
+  }
 
   get readyForPrint(): boolean {
     const cells = this.children.filter((child) => child instanceof TileGridCell);

@@ -8,7 +8,7 @@ import {
   latLngToMetersOffset,
   tileXYToLatLng,
   latLngToTileXY,
-} from './_fns';
+} from '../_fns';
 
 type ApronOptions = {
   chip: LatLng;

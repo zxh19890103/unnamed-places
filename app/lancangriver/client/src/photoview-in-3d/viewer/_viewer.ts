@@ -1037,14 +1037,20 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
       this.photosManager.updateGroundPlacement();
       this.renderScene();
     });
+    tileGrid.addEventListener('terrainBoundsChanged', () => {
+      if (this.isDisposed || this._tileGrid !== tileGrid || !this.tileGridReady || !this.sky) return;
+      const scale = tileGrid.getSkyRadius(this.sky.position) / this.sky.geometry.parameters.radius;
+      this.sky.scale.setScalar(Math.max(this.sky.scale.x, scale));
+    });
     tileGrid.onReady = () => {
       if (this.isDisposed || this._tileGrid !== tileGrid) return;
       this.tileGridReady = true;
       this.removeSky();
-      const sky = new Sky({ DAYTIME: DEFAULT_DAYTIME, r: tileGrid.loadedWorldSizeMeters * 0.6 });
+      const center = tileGrid.box.getCenter(new THREE.Vector3());
+      const sky = new Sky({ DAYTIME: DEFAULT_DAYTIME, r: tileGrid.getSkyRadius(center) });
       this.sky = sky;
       this.scene.add(sky);
-      tileGrid.box.getCenter(sky.position);
+      sky.position.copy(center);
 
       if (this.photoSunlight) this.setPhotoSunlight(this.photoSunlight);
       else this.syncSolarAppearance();
