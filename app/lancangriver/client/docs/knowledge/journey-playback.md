@@ -33,6 +33,9 @@ capture time. A video stop plays in the journey preview with sound and advances
 when the clip ends; if autoplay is blocked, press **Play video with sound**.
 Pausing the journey pauses the clip, and Next/Previous or Exit stops it. A video
 load or playback error pauses the journey with an error so you can skip that stop.
+If the browser cannot decode an MP4, or its initial load stalls, the preview
+prepares a cached H.264 version and displays a preparation message. Preparation
+can take longer than ordinary streaming; leaving the stop cancels pending work.
 The photo journey preview is the playback surface; outside a journey, selecting
 a video shows it on a 3D scene card. MP4 thumbnails use a cached frame at one
 second into the clip.

@@ -108,3 +108,51 @@ export async function createMp4Thumbnail(filePath, signal) {
     .webp({ quality: 80 })
     .toBuffer();
 }
+
+export async function createCompatibleMp4(filePath, outputPath, signal) {
+  await execFileAsync(
+    getFfmpegPath(),
+    [
+      '-hide_banner',
+      '-loglevel',
+      'error',
+      '-nostdin',
+      '-i',
+      filePath,
+      '-map',
+      '0:V:0',
+      '-map',
+      '0:a:0?',
+      '-map_metadata',
+      '-1',
+      '-map_chapters',
+      '-1',
+      '-c:v',
+      'libx264',
+      '-preset',
+      'veryfast',
+      '-crf',
+      '20',
+      '-pix_fmt',
+      'yuv420p',
+      '-threads',
+      '2',
+      '-c:a',
+      'aac',
+      '-b:a',
+      '192k',
+      '-movflags',
+      '+faststart',
+      '-f',
+      'mp4',
+      '-n',
+      outputPath,
+    ],
+    {
+      maxBuffer: 1024 * 1024,
+      signal,
+      timeout: 30 * 60_000,
+      windowsHide: true,
+    },
+  );
+}

@@ -13,13 +13,23 @@ const MOBILE_PHOTO_WIDTHS: Record<TourPhotoSize, string> = {
 };
 const FADE_MS = 500;
 const PHOTO_LOAD_TIMEOUT_MS = 10_000;
+const VIDEO_IDLE_TIMEOUT_MS = 30_000;
+const VIDEO_LOAD_MAX_TIMEOUT_MS = 5 * 60_000;
 
-type Layer = { key: number; photo: PhotoRecord; phase: 'loading' | 'shown' | 'leaving' };
+type Layer = {
+  key: number;
+  photo: PhotoRecord;
+  phase: 'loading' | 'shown' | 'leaving';
+  videoSource: 'original' | 'preparing' | 'compatible';
+};
 type State = { layers: Layer[]; targetId: PhotoRecord['id']; failed: boolean; seq: number };
 type Action =
   | { type: 'show'; photo: PhotoRecord }
   | { type: 'loaded'; key: number }
   | { type: 'failed'; key: number }
+  | { type: 'prepare-video'; key: number; onlyIfLoading?: boolean }
+  | { type: 'compatible-video'; key: number }
+  | { type: 'retry-video'; photo: PhotoRecord }
   | { type: 'removed'; key: number }
   | { type: 'prune' };
 
@@ -42,13 +52,67 @@ function reducer(state: State, action: Action): State {
         seq,
         layers: alreadyShown
           ? layers
-          : [...layers, { key: seq, photo: action.photo, phase: 'loading' }],
+          : [
+              ...layers,
+              { key: seq, photo: action.photo, phase: 'loading', videoSource: 'original' },
+            ],
+      };
+    }
+    case 'prepare-video': {
+      const layer = state.layers.find((item) => item.key === action.key);
+      if (
+        !layer ||
+        layer.photo.id !== state.targetId ||
+        layer.photo.mediaType !== 'video' ||
+        layer.phase === 'leaving' ||
+        layer.videoSource !== 'original' ||
+        (action.onlyIfLoading && layer.phase !== 'loading')
+      )
+        return state;
+      return {
+        ...state,
+        layers: state.layers.map((item) =>
+          item.key === action.key ? { ...item, phase: 'loading', videoSource: 'preparing' } : item,
+        ),
+      };
+    }
+    case 'compatible-video':
+      return {
+        ...state,
+        layers: state.layers.map((item) =>
+          item.key === action.key &&
+          item.photo.id === state.targetId &&
+          item.phase === 'loading' &&
+          item.videoSource === 'preparing'
+            ? { ...item, videoSource: 'compatible' }
+            : item,
+        ),
+      };
+    case 'retry-video': {
+      if (state.targetId !== action.photo.id || action.photo.mediaType !== 'video') return state;
+      const seq = state.seq + 1;
+      return {
+        ...state,
+        failed: false,
+        seq,
+        layers: [
+          ...state.layers.filter(
+            (layer) => layer.photo.id !== action.photo.id && layer.phase !== 'loading',
+          ),
+          { key: seq, photo: action.photo, phase: 'loading', videoSource: 'original' },
+        ],
       };
     }
     case 'loaded':
     case 'failed': {
       const layer = state.layers.find((item) => item.key === action.key);
-      if (!layer || layer.phase !== 'loading' || layer.photo.id !== state.targetId) return state;
+      if (
+        !layer ||
+        layer.phase !== 'loading' ||
+        layer.photo.id !== state.targetId ||
+        (action.type === 'loaded' && layer.videoSource === 'preparing')
+      )
+        return state;
       const layers = leaveShown(state.layers);
       return action.type === 'loaded'
         ? {
@@ -70,7 +134,7 @@ function reducer(state: State, action: Action): State {
 }
 
 const init = (photo: PhotoRecord): State => ({
-  layers: [{ key: 0, photo, phase: 'loading' }],
+  layers: [{ key: 0, photo, phase: 'loading', videoSource: 'original' }],
   targetId: photo.id,
   failed: false,
   seq: 0,
@@ -79,6 +143,7 @@ const init = (photo: PhotoRecord): State => ({
 export function TourPhotoOverlay({
   photo,
   run,
+  navigation,
   size,
   addressVisible,
   onSizeChange,
@@ -91,6 +156,7 @@ export function TourPhotoOverlay({
 }: {
   photo: PhotoRecord;
   run: number;
+  navigation: number;
   size: TourPhotoSize;
   addressVisible: boolean;
   onSizeChange: (size: TourPhotoSize) => void;
@@ -103,24 +169,89 @@ export function TourPhotoOverlay({
 }) {
   const [{ layers, failed, targetId }, dispatch] = useReducer(reducer, photo, init);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const videoResume = useRef<{ key: number; time: number } | null>(null);
+  const previousNavigation = useRef(navigation);
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
+  const activeVideoLayer = layers.find(
+    (layer) =>
+      layer.photo.id === photo.id && layer.photo.mediaType === 'video' && layer.phase !== 'leaving',
+  );
 
   useEffect(() => {
     dispatch({ type: 'show', photo });
     setAutoplayBlocked(false);
     setVideoFailed(false);
+    videoResume.current = null;
   }, [photo]);
+
+  useEffect(() => {
+    if (previousNavigation.current === navigation) return;
+    previousNavigation.current = navigation;
+    if ((failed || videoFailed) && targetId === photo.id && photo.mediaType === 'video') {
+      dispatch({ type: 'retry-video', photo });
+      setVideoFailed(false);
+      setAutoplayBlocked(false);
+      videoResume.current = null;
+    }
+  }, [navigation, failed, videoFailed, targetId, photo]);
 
   useEffect(() => {
     if (photo.mediaType !== 'video') return;
     const video = videoRef.current;
-    if (!video) return;
-    if (!playing) {
+    if (!video || !activeVideoLayer) return;
+    if (!playing || activeVideoLayer.videoSource === 'preparing') {
       video.pause();
       return;
     }
 
+    let cancelled = false;
+    void video
+      .play()
+      .then(() => {
+        if (!cancelled) setAutoplayBlocked(false);
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        if (
+          typeof error === 'object' &&
+          error !== null &&
+          'name' in error &&
+          error.name === 'NotAllowedError'
+        ) {
+          setAutoplayBlocked(true);
+          return;
+        }
+        if (
+          error instanceof DOMException &&
+          error.name === 'NotSupportedError' &&
+          activeVideoLayer.videoSource === 'original'
+        ) {
+          dispatch({ type: 'prepare-video', key: activeVideoLayer.key });
+          return;
+        }
+        const message = error instanceof Error ? error.message : 'Video playback failed.';
+        console.error('Journey video playback failed:', error);
+        setVideoFailed(true);
+        onVideoError(photo.id, run, message);
+      });
+    return () => {
+      cancelled = true;
+      video.pause();
+    };
+  }, [
+    photo.id,
+    photo.mediaType,
+    run,
+    playing,
+    onVideoError,
+    activeVideoLayer?.key,
+    activeVideoLayer?.videoSource,
+  ]);
+
+  const playVideo = () => {
+    const video = videoRef.current;
+    if (!video || !activeVideoLayer) return;
     void video
       .play()
       .then(() => setAutoplayBlocked(false))
@@ -134,28 +265,12 @@ export function TourPhotoOverlay({
           setAutoplayBlocked(true);
           return;
         }
-        const message = error instanceof Error ? error.message : 'Video playback failed.';
-        console.error('Journey video playback failed:', error);
-        setVideoFailed(true);
-        onVideoError(photo.id, run, message);
-      });
-    return () => video.pause();
-  }, [photo.id, photo.mediaType, run, playing, onVideoError]);
-
-  const playVideo = () => {
-    const video = videoRef.current;
-    if (!video) return;
-    void video
-      .play()
-      .then(() => setAutoplayBlocked(false))
-      .catch((error: unknown) => {
         if (
-          typeof error === 'object' &&
-          error !== null &&
-          'name' in error &&
-          error.name === 'NotAllowedError'
+          error instanceof DOMException &&
+          error.name === 'NotSupportedError' &&
+          activeVideoLayer.videoSource === 'original'
         ) {
-          setAutoplayBlocked(true);
+          dispatch({ type: 'prepare-video', key: activeVideoLayer.key });
           return;
         }
         const message = error instanceof Error ? error.message : 'Video playback failed.';
@@ -167,17 +282,81 @@ export function TourPhotoOverlay({
 
   const pending = layers.find((layer) => layer.phase === 'loading' && layer.photo.id === targetId);
   useEffect(() => {
-    if (!pending) return;
-    const timer = window.setTimeout(() => {
-      console.error('Loading journey media timed out:', pending.photo.id);
-      dispatch({ type: 'failed', key: pending.key });
+    if (!pending || pending.photo.id !== photo.id) return;
+    if (pending.photo.mediaType === 'video' && pending.videoSource === 'preparing') {
+      const controller = new AbortController();
+      let finished = false;
+      void fetch(getPhotoUrl('compatible', pending.photo.filePath), {
+        method: 'POST',
+        signal: controller.signal,
+      })
+        .then((response) => {
+          finished = true;
+          if (response.status === 503) {
+            throw new Error('Video conversion is busy. Please retry the journey.');
+          }
+          if (!response.ok) {
+            throw new Error(`Could not prepare compatible video (HTTP ${response.status}).`);
+          }
+          dispatch({ type: 'compatible-video', key: pending.key });
+        })
+        .catch((error: unknown) => {
+          if (controller.signal.aborted) return;
+          const message =
+            error instanceof Error ? error.message : 'Could not prepare compatible video.';
+          console.error('Failed to prepare journey video:', error);
+          dispatch({ type: 'failed', key: pending.key });
+          setVideoFailed(true);
+          onVideoError(pending.photo.id, run, message);
+        });
+      return () => {
+        if (!finished) controller.abort();
+      };
+    }
+    const fail = () => {
       if (pending.photo.mediaType === 'video') {
+        if (videoRef.current && videoRef.current.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+          dispatch({ type: 'loaded', key: pending.key });
+          return;
+        }
+        if (pending.videoSource === 'original') {
+          console.warn(
+            'Journey video loading stalled; trying a compatible version:',
+            pending.photo.id,
+          );
+          dispatch({ type: 'prepare-video', key: pending.key, onlyIfLoading: true });
+          return;
+        }
+        console.error('Loading compatible journey video timed out:', pending.photo.id);
+        dispatch({ type: 'failed', key: pending.key });
         setVideoFailed(true);
-        onVideoError(pending.photo.id, run, 'Loading the journey video timed out.');
+        onVideoError(pending.photo.id, run, 'Loading the compatible journey video stalled.');
+      } else {
+        console.error('Loading journey photo timed out:', pending.photo.id);
+        dispatch({ type: 'failed', key: pending.key });
       }
-    }, PHOTO_LOAD_TIMEOUT_MS);
-    return () => window.clearTimeout(timer);
-  }, [pending, onVideoError, run]);
+    };
+    if (pending.photo.mediaType !== 'video') {
+      const timer = window.setTimeout(fail, PHOTO_LOAD_TIMEOUT_MS);
+      return () => window.clearTimeout(timer);
+    }
+    const video = videoRef.current;
+    let idleTimer: number;
+    const resetIdleTimer = () => {
+      window.clearTimeout(idleTimer);
+      idleTimer = window.setTimeout(fail, VIDEO_IDLE_TIMEOUT_MS);
+    };
+    resetIdleTimer();
+    const maximumTimer = window.setTimeout(fail, VIDEO_LOAD_MAX_TIMEOUT_MS);
+    video?.addEventListener('progress', resetIdleTimer);
+    video?.addEventListener('loadedmetadata', resetIdleTimer);
+    return () => {
+      window.clearTimeout(idleTimer);
+      window.clearTimeout(maximumTimer);
+      video?.removeEventListener('progress', resetIdleTimer);
+      video?.removeEventListener('loadedmetadata', resetIdleTimer);
+    };
+  }, [pending, onVideoError, run, photo.id]);
 
   const presented =
     targetId === photo.id &&
@@ -201,6 +380,7 @@ export function TourPhotoOverlay({
 
   const hasShown = layers.some((layer) => layer.phase === 'shown');
   const loading = !failed && !hasShown;
+  const preparingVideo = pending?.videoSource === 'preparing';
 
   return (
     <figure
@@ -213,14 +393,16 @@ export function TourPhotoOverlay({
       }}
       className={`pointer-events-none fixed right-4 top-6 z-40 m-0 aspect-[4/3] ${addressVisible ? 'max-h-[calc(100dvh-10rem)]' : 'max-h-[calc(100dvh-6rem)]'} overflow-hidden rounded-2xl border border-jade-border-soft bg-black/80 shadow-2xl backdrop-blur-md max-sm:top-20 ${folded ? '' : MOBILE_PHOTO_WIDTHS[size]}`}
     >
-      {(loading || failed || videoFailed) && (
+      {(loading || failed || videoFailed || preparingVideo) && (
         <p
           role="status"
           className="absolute inset-0 z-10 flex items-center justify-center bg-black/80 p-4 text-center text-sm text-white"
         >
           {failed || videoFailed
             ? `${photo.mediaType === 'video' ? 'Video' : 'Photo'} unavailable.`
-            : `Loading ${photo.mediaType === 'video' ? 'video' : 'photo'}...`}
+            : preparingVideo
+              ? 'Preparing compatible video...'
+              : `Loading ${photo.mediaType === 'video' ? 'video' : 'photo'}...`}
         </p>
       )}
       {layers.map((layer) =>
@@ -228,19 +410,50 @@ export function TourPhotoOverlay({
           <video
             key={layer.key}
             ref={layer.photo.id === photo.id ? videoRef : undefined}
-            src={getPhotoUrl('original', layer.photo.filePath)}
+            src={
+              layer.videoSource === 'preparing'
+                ? undefined
+                : getPhotoUrl(layer.videoSource, layer.photo.filePath)
+            }
             poster={getPhotoUrl('thumb', layer.photo.filePath)}
             aria-label={`Journey video captured ${formatTourTime(layer.photo)}`}
             aria-hidden={layer.phase !== 'shown' || undefined}
             playsInline
-            autoPlay
             muted
             preload="auto"
+            onLoadedMetadata={(event) => {
+              const resume = videoResume.current;
+              if (layer.videoSource !== 'compatible' || resume?.key !== layer.key) return;
+              const video = event.currentTarget;
+              if (resume.time > 0) {
+                video.currentTime = Number.isFinite(video.duration)
+                  ? Math.min(resume.time, video.duration)
+                  : resume.time;
+              }
+              videoResume.current = null;
+            }}
             onLoadedData={() => dispatch({ type: 'loaded', key: layer.key })}
             onEnded={() => onVideoEnded(layer.photo.id, run)}
-            onError={() => {
+            onError={(event) => {
+              if (
+                layer.photo.id !== photo.id ||
+                layer.photo.id !== targetId ||
+                layer.phase === 'leaving'
+              )
+                return;
+              const mediaError = event.currentTarget.error;
+              if (layer.videoSource === 'preparing') return;
+              if (
+                layer.videoSource === 'original' &&
+                (mediaError?.code === MediaError.MEDIA_ERR_DECODE ||
+                  mediaError?.code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED)
+              ) {
+                videoResume.current = { key: layer.key, time: event.currentTarget.currentTime };
+                dispatch({ type: 'prepare-video', key: layer.key });
+                return;
+              }
               const message = 'Could not load the journey video.';
-              console.error('Failed to load journey video:', layer.photo.id);
+              console.error('Failed to load journey video:', layer.photo.id, mediaError);
               dispatch({ type: 'failed', key: layer.key });
               setVideoFailed(true);
               onVideoError(layer.photo.id, run, message);

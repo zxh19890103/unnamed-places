@@ -223,6 +223,7 @@ export function PhotoTour({
           <TourPhotoOverlay
             photo={stop.photo}
             run={state.run}
+            navigation={state.navigation}
             size={state.photoSize}
             addressVisible={Boolean(addressLocation)}
             onPresented={onPhotoPresented}

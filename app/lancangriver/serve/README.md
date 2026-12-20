@@ -125,6 +125,14 @@ This applies SQL files in `src/sql/migrations/` and creates the service tables a
 - `GET /photos/thumb/:id` extracts and caches an MP4 thumbnail from the one-second
   frame. `GET /photos/original/:id` streams MP4 with `video/mp4` and byte-range
   support; image response behavior remains unchanged.
+- For browsers that cannot decode an original MP4, `POST /photos/compatible/:id`
+  prepares an H.264/AAC MP4 and `GET /photos/compatible/:id` streams the prepared
+  file with byte-range support. Conversion is limited to two concurrent jobs per
+  photo router and is cancelled when all waiting clients disconnect. The first
+  preparation can take time and disk space; completed versions are cached in
+  `.photos/video/` and regenerated when the source changes. The source is never
+  modified. Conversion has a 30-minute limit; requests beyond the concurrency
+  limit return 503. Old cached versions can be removed when no longer needed.
 - Each scanned photo also includes `captureTimeLocal` (`HH:mm:ss` or `null`), read
   from the original EXIF `DateTimeOriginal` camera clock without timezone conversion.
   `captureDateTimeLocal` retains the full local date and time, and `captureOffset`

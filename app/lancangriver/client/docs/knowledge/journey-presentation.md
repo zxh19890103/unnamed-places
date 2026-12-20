@@ -6,7 +6,9 @@ Elapsed labels start after arrival and after the destination photo is shown
 (or reported unavailable), then type in and remain fully visible for two
 seconds before the journey continues. A photo that has not loaded after ten
 seconds is reported unavailable so playback can continue. Reduced motion shows
-the complete label immediately. For
+the complete label immediately. Video startup uses a 30-second inactivity
+timeout and a five-minute overall limit; if the original stalls, the preview
+tries preparing a compatible version. For
 labels of four or more days, months, or years, the destination photo's local
 calendar date replaces the duration; existing `Next day`, `Next month`, and
 `Next year` labels retain priority.

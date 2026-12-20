@@ -9,6 +9,7 @@ import exifr from 'exifr';
 import { scanGeotaggedPhotos as defaultScanGeotaggedPhotos } from '../photos/scanGeotaggedPhotos.js';
 import { createMp4Thumbnail } from '../photos/mp4.js';
 import { listPhotoDirectories } from '../photos/listPhotoDirectories.js';
+import { createVideoCompatibilityStore } from '../photos/videoCompatibility.js';
 
 function getDefaultPhotosRoot() {
   const routeDir = dirname(fileURLToPath(import.meta.url));
@@ -29,6 +30,66 @@ export function createPhotosRouter(options = {}) {
   const scanGeotaggedPhotos = options.scanGeotaggedPhotos ?? defaultScanGeotaggedPhotos;
   const createVideoThumbnail = options.createMp4Thumbnail ?? createMp4Thumbnail;
   const photosRoot = options.photosRoot ? resolve(options.photosRoot) : getDefaultPhotosRoot();
+  const compatibility = createVideoCompatibilityStore(photosRoot, options.createCompatibleMp4);
+  const createVideoReadStream = options.createVideoReadStream ?? createReadStream;
+
+  async function streamVideo(req, res, filePath) {
+    const stats = await stat(filePath);
+    if (res.destroyed) return;
+    const rangeHeader = req.headers.range;
+    const rangeMatch =
+      typeof rangeHeader === 'string' ? /^bytes=(\d*)-(\d*)$/.exec(rangeHeader) : null;
+    let start = 0;
+    let end = stats.size - 1;
+    if (rangeHeader) {
+      if (!rangeMatch || (!rangeMatch[1] && !rangeMatch[2])) {
+        res.setHeader('Content-Range', `bytes */${stats.size}`);
+        res.status(416).end();
+        return;
+      }
+      if (rangeMatch[1]) {
+        start = Number(rangeMatch[1]);
+        end = rangeMatch[2] ? Math.min(Number(rangeMatch[2]), stats.size - 1) : end;
+      } else {
+        const suffixLength = Number(rangeMatch[2]);
+        start = Math.max(0, stats.size - suffixLength);
+      }
+      if (
+        !Number.isSafeInteger(start) ||
+        !Number.isSafeInteger(end) ||
+        start >= stats.size ||
+        end < start
+      ) {
+        res.setHeader('Content-Range', `bytes */${stats.size}`);
+        res.status(416).end();
+        return;
+      }
+    }
+
+    const stream = createVideoReadStream(filePath, rangeHeader ? { start, end } : undefined);
+    res.setHeader('content-type', 'video/mp4');
+    res.setHeader('Accept-Ranges', 'bytes');
+    res.setHeader('Content-Length', end - start + 1);
+    if (rangeHeader) {
+      res.setHeader('Content-Range', `bytes ${start}-${end}/${stats.size}`);
+      res.status(206);
+    }
+    const closeStream = () => stream.destroy();
+    res.once('close', closeStream);
+    stream.once('close', () => res.off('close', closeStream));
+    stream.on('error', (error) => {
+      console.error('Error streaming video:', error);
+      if (res.headersSent) res.destroy(error);
+      else {
+        res.removeHeader('Content-Type');
+        res.removeHeader('Accept-Ranges');
+        res.removeHeader('Content-Length');
+        res.removeHeader('Content-Range');
+        res.status(500).json(createErrorPayload('PHOTO_ORIGINAL_FAILED', 'Internal server error'));
+      }
+    });
+    stream.pipe(res);
+  }
 
   router.get('/photos/directories', async (req, res) => {
     const loopback = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
@@ -275,54 +336,7 @@ export function createPhotosRouter(options = {}) {
     try {
       const ext = extname(filePath).toLowerCase();
       if (ext === '.mp4') {
-        const stats = await stat(filePath);
-        const rangeHeader = req.headers.range;
-        const rangeMatch =
-          typeof rangeHeader === 'string' ? /^bytes=(\d*)-(\d*)$/.exec(rangeHeader) : null;
-        let start = 0;
-        let end = stats.size - 1;
-        if (rangeHeader) {
-          if (!rangeMatch || (!rangeMatch[1] && !rangeMatch[2])) {
-            res.setHeader('Content-Range', `bytes */${stats.size}`);
-            res.status(416).end();
-            return;
-          }
-          if (rangeMatch[1]) {
-            start = Number(rangeMatch[1]);
-            end = rangeMatch[2] ? Math.min(Number(rangeMatch[2]), stats.size - 1) : end;
-          } else {
-            const suffixLength = Number(rangeMatch[2]);
-            start = Math.max(0, stats.size - suffixLength);
-          }
-          if (
-            !Number.isSafeInteger(start) ||
-            !Number.isSafeInteger(end) ||
-            start >= stats.size ||
-            end < start
-          ) {
-            res.setHeader('Content-Range', `bytes */${stats.size}`);
-            res.status(416).end();
-            return;
-          }
-        }
-
-        res.setHeader('content-type', 'video/mp4');
-        res.setHeader('Accept-Ranges', 'bytes');
-        res.setHeader('Content-Length', end - start + 1);
-        if (rangeHeader) {
-          res.setHeader('Content-Range', `bytes ${start}-${end}/${stats.size}`);
-          res.status(206);
-        }
-        const stream = createReadStream(filePath, rangeHeader ? { start, end } : undefined);
-        stream.on('error', (error) => {
-          console.error('Error streaming original video:', error);
-          if (res.headersSent) res.destroy(error);
-          else
-            res
-              .status(500)
-              .json(createErrorPayload('PHOTO_ORIGINAL_FAILED', 'Internal server error'));
-        });
-        stream.pipe(res);
+        await streamVideo(req, res, filePath);
         return;
       }
 
@@ -342,6 +356,76 @@ export function createPhotosRouter(options = {}) {
     } catch (error) {
       console.error('Error serving original photo:', error);
       res.status(500).json(createErrorPayload('PHOTO_ORIGINAL_FAILED', 'Internal server error'));
+    }
+  });
+
+  router.post('/photos/compatible/:id', async (req, res) => {
+    const filePath = idToFilePath(req.params.id);
+    if (!filePath) {
+      res.status(400).json(createErrorPayload('INVALID_ID', 'Path param id is required'));
+      return;
+    }
+    const controller = new AbortController();
+    const cancel = () => controller.abort();
+    res.once('close', cancel);
+    try {
+      await compatibility.prepare(filePath, controller.signal);
+      if (!controller.signal.aborted) res.status(204).end();
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      if (error.code === 'INVALID_VIDEO') {
+        res.status(400).json(createErrorPayload(error.code, error.message));
+      } else if (error.code === 'ENOENT' || error.code === 'ENOTDIR') {
+        res
+          .status(404)
+          .json(createErrorPayload('PHOTO_FILE_NOT_FOUND', 'Photo file does not exist'));
+      } else if (error.code === 'VIDEO_CONVERSION_BUSY') {
+        res.status(503).json(createErrorPayload(error.code, error.message));
+      } else {
+        console.error('Error preparing compatible video:', error);
+        res
+          .status(500)
+          .json(
+            createErrorPayload('VIDEO_CONVERSION_FAILED', 'Could not prepare compatible video'),
+          );
+      }
+    } finally {
+      res.off('close', cancel);
+    }
+  });
+
+  router.get('/photos/compatible/:id', async (req, res) => {
+    const filePath = idToFilePath(req.params.id);
+    if (!filePath) {
+      res.status(400).json(createErrorPayload('INVALID_ID', 'Path param id is required'));
+      return;
+    }
+    try {
+      const cached = await compatibility.getCached(filePath);
+      if (!cached) {
+        res
+          .status(404)
+          .json(createErrorPayload('VIDEO_NOT_PREPARED', 'Compatible video is not prepared'));
+        return;
+      }
+      await streamVideo(req, res, cached);
+    } catch (error) {
+      if (error.code === 'INVALID_VIDEO') {
+        res.status(400).json(createErrorPayload(error.code, error.message));
+      } else if (error.code === 'ENOENT' || error.code === 'ENOTDIR') {
+        res
+          .status(404)
+          .json(createErrorPayload('PHOTO_FILE_NOT_FOUND', 'Photo file does not exist'));
+      } else {
+        console.error('Error serving compatible video:', error);
+        if (!res.headersSent) {
+          res
+            .status(500)
+            .json(createErrorPayload('VIDEO_CACHE_FAILED', 'Could not read compatible video'));
+        } else {
+          res.destroy(error);
+        }
+      }
     }
   });
 

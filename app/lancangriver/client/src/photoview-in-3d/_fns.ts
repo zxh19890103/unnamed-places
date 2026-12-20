@@ -1,6 +1,6 @@
 import { BASE_URL, EARTH_RADIUS, PHOTO_BASE_URL } from '@/calc/constants';
 
-export function getPhotoUrl(kind: 'thumb' | 'original', filePath: string): string {
+export function getPhotoUrl(kind: 'thumb' | 'original' | 'compatible', filePath: string): string {
   return `${PHOTO_BASE_URL}/photos/${kind}/${encodeURIComponent(filePath)}`;
 }
 

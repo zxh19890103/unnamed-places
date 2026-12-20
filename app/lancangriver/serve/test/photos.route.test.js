@@ -1,7 +1,10 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { once } from 'node:events';
+import { get as httpGet, request as httpRequest } from 'node:http';
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import request from 'supertest';
 import sharp from 'sharp';
@@ -9,6 +12,7 @@ import exifr from 'exifr';
 import { createApp } from '../src/server.js';
 import { scanGeotaggedPhotos } from '../src/photos/scanGeotaggedPhotos.js';
 import { parseMp4Metadata } from '../src/photos/mp4.js';
+import { createVideoCompatibilityStore } from '../src/photos/videoCompatibility.js';
 
 vi.mock('exifr', async (importOriginal) => {
   const actual = await importOriginal();
@@ -556,6 +560,219 @@ describe('GET /photos/original/:id', () => {
 
     expect(response.status).toBe(416);
     expect(response.headers['content-range']).toBe('bytes */10');
+  });
+
+  it('closes the video stream when a client disconnects', async () => {
+    const videoPath = resolve(fixtureDir, 'disconnect.mp4');
+    await mkdir(fixtureDir, { recursive: true });
+    await writeFile(videoPath, Buffer.alloc(16 * 1024 * 1024));
+    const stream = new Readable({
+      read() {
+        this.push(Buffer.alloc(64 * 1024));
+      },
+    });
+    const server = createApp({ createVideoReadStream: () => stream }).listen(0);
+    await once(server, 'listening');
+    try {
+      const closed = once(stream, 'close');
+      await new Promise((resolvePromise, reject) => {
+        const client = httpGet(
+          {
+            host: '127.0.0.1',
+            port: server.address().port,
+            path: `/photos/original/${encodeURIComponent(videoPath)}`,
+            headers: { Range: 'bytes=0-' },
+          },
+          (response) => {
+            response.once('data', () => {
+              response.destroy();
+              resolvePromise();
+            });
+          },
+        );
+        client.once('error', reject);
+      });
+      await Promise.race([
+        closed,
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new Error('Stream remained open')), 1000),
+        ),
+      ]);
+      expect(stream.destroyed).toBe(true);
+    } finally {
+      stream.destroy();
+      await new Promise((resolvePromise) => server.close(resolvePromise));
+    }
+  });
+
+  it('reports an early video stream failure as JSON', async () => {
+    const videoPath = resolve(fixtureDir, 'failed-stream.mp4');
+    await mkdir(fixtureDir, { recursive: true });
+    await writeFile(videoPath, 'video');
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const app = createApp({
+        createVideoReadStream: () =>
+          new Readable({
+            read() {
+              this.destroy(new Error('Read failed'));
+            },
+          }),
+      });
+      const response = await request(app)
+        .get(`/photos/original/${encodeURIComponent(videoPath)}`)
+        .set('Range', 'bytes=0-');
+      expect(response.status).toBe(500);
+      expect(response.headers['content-type']).toContain('application/json');
+      expect(response.body.error.code).toBe('PHOTO_ORIGINAL_FAILED');
+    } finally {
+      log.mockRestore();
+    }
+  });
+});
+
+describe('compatible video cache', () => {
+  let temporaryRoot;
+  let videoPath;
+
+  beforeAll(async () => {
+    temporaryRoot = await mkdtemp(join(tmpdir(), 'photo-video-cache-'));
+    videoPath = join(temporaryRoot, 'source.mp4');
+    await writeFile(videoPath, 'source');
+  });
+
+  afterAll(async () => {
+    await rm(temporaryRoot, { recursive: true, force: true });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('prepares once, streams cached ranges, and invalidates when the source changes', async () => {
+    const transcode = vi.fn(async (_source, output) => writeFile(output, 'compatible'));
+    const app = createApp({
+      photosRoot: join(temporaryRoot, 'cache'),
+      createCompatibleMp4: transcode,
+    });
+    const url = `/photos/compatible/${encodeURIComponent(videoPath)}`;
+    expect((await request(app).get(url)).status).toBe(404);
+    expect((await request(app).post(url)).status).toBe(204);
+    expect((await request(app).post(url)).status).toBe(204);
+    expect(transcode).toHaveBeenCalledTimes(1);
+    const response = await request(app).get(url).set('Range', 'bytes=0-5');
+    expect(response.status).toBe(206);
+    expect(Buffer.from(response.body).toString()).toBe('compat');
+    await writeFile(videoPath, 'changed source');
+    expect((await request(app).get(url)).status).toBe(404);
+    expect((await request(app).post(url)).status).toBe(204);
+    expect(transcode).toHaveBeenCalledTimes(2);
+  });
+
+  it('shares conversion until its last interested caller cancels', async () => {
+    const abortSeen = vi.fn();
+    let markStarted;
+    const started = new Promise((resolvePromise) => {
+      markStarted = resolvePromise;
+    });
+    const transcode = vi.fn((_source, _output, signal) => {
+      markStarted();
+      return new Promise((_, reject) => {
+        signal.addEventListener(
+          'abort',
+          () => {
+            abortSeen();
+            reject(new Error('Cancelled'));
+          },
+          { once: true },
+        );
+      });
+    });
+    const store = createVideoCompatibilityStore(join(temporaryRoot, 'cancel-cache'), transcode);
+    const first = new AbortController();
+    const second = new AbortController();
+    const firstResult = store.prepare(videoPath, first.signal);
+    const secondResult = store.prepare(videoPath, second.signal);
+    const firstFailure = expect(firstResult).rejects.toMatchObject({ name: 'AbortError' });
+    const secondFailure = expect(secondResult).rejects.toMatchObject({ name: 'AbortError' });
+    await started;
+    await new Promise((resolvePromise) => setTimeout(resolvePromise, 20));
+    await vi.waitFor(() => expect(transcode).toHaveBeenCalledTimes(1));
+    first.abort();
+    await firstFailure;
+    expect(abortSeen).not.toHaveBeenCalled();
+    second.abort();
+    await secondFailure;
+    expect(abortSeen).toHaveBeenCalledTimes(1);
+  });
+
+  it('cancels conversion when the preparing HTTP client disconnects', async () => {
+    let markStarted;
+    let markAborted;
+    const started = new Promise((resolvePromise) => {
+      markStarted = resolvePromise;
+    });
+    const aborted = new Promise((resolvePromise) => {
+      markAborted = resolvePromise;
+    });
+    const transcode = vi.fn((_source, _output, signal) => {
+      markStarted();
+      return new Promise((_, reject) => {
+        signal.addEventListener(
+          'abort',
+          () => {
+            markAborted();
+            reject(new Error('Cancelled'));
+          },
+          { once: true },
+        );
+      });
+    });
+    const server = createApp({
+      photosRoot: join(temporaryRoot, 'http-cancel-cache'),
+      createCompatibleMp4: transcode,
+    }).listen(0);
+    await once(server, 'listening');
+    let client;
+    try {
+      client = httpRequest({
+        host: '127.0.0.1',
+        port: server.address().port,
+        path: `/photos/compatible/${encodeURIComponent(videoPath)}`,
+        method: 'POST',
+      });
+      client.on('error', () => {});
+      client.end();
+      await started;
+      client.destroy();
+      await Promise.race([
+        aborted,
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new Error('Conversion was not cancelled')), 1000),
+        ),
+      ]);
+      expect(transcode).toHaveBeenCalledTimes(1);
+    } finally {
+      client?.destroy();
+      await new Promise((resolvePromise) => server.close(resolvePromise));
+    }
+  });
+
+  it('reports conversion failures and allows a later retry', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const transcode = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Invalid video'))
+      .mockImplementationOnce(async (_source, output) => writeFile(output, 'compatible'));
+    const app = createApp({
+      photosRoot: join(temporaryRoot, 'failure-cache'),
+      createCompatibleMp4: transcode,
+    });
+    const url = `/photos/compatible/${encodeURIComponent(videoPath)}`;
+    expect((await request(app).post(url)).body.error.code).toBe('VIDEO_CONVERSION_FAILED');
+    expect((await request(app).get(url)).status).toBe(404);
+    expect((await request(app).post(url)).status).toBe(204);
+    expect(transcode).toHaveBeenCalledTimes(2);
   });
 });
 
