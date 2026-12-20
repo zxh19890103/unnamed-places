@@ -12,6 +12,7 @@ import {
   CaretDownIcon,
   CaretRightIcon,
   GearIcon,
+  PlayIcon,
   ReloadIcon,
   SewingPinIcon,
 } from '@radix-ui/react-icons';
@@ -247,7 +248,7 @@ export function JourneyPanel({
       )}
       {loading && (
         <p className="text-xs text-jade-text-muted" role="status">
-          Loading photo locations...
+          Loading media locations...
         </p>
       )}
 
@@ -275,7 +276,7 @@ export function JourneyPanel({
         !folderResults.some((result) => result.error) &&
         days.length === 0 &&
         geoNodes.length === 0 && (
-          <p className="text-xs text-jade-text-muted">No geotagged photos found</p>
+          <p className="text-xs text-jade-text-muted">No geotagged media found</p>
         )}
 
       {!loading && !error && journeyData && motions && (
@@ -320,7 +321,7 @@ export function JourneyPanel({
                         {day.displayLabel}
                       </span>
                       <span className="shrink-0 text-xs tabular-nums text-jade-text-muted">
-                        {day.photoCount} photos
+                        {day.photoCount} media items
                       </span>
                     </div>
 
@@ -379,7 +380,7 @@ export function JourneyPanel({
                         <span
                           className={`shrink-0 text-xs tabular-nums ${slateSelection && isOpen ? '' : 'text-jade-text-muted'}`}
                         >
-                          {geoNode.photoCount} photos
+                          {geoNode.photoCount} media items
                         </span>
                         {isOpen ? (
                           <CaretDownIcon
@@ -409,7 +410,8 @@ export function JourneyPanel({
                                       type="button"
                                       onClick={() => onPhotoClick(photo, geoNode)}
                                       aria-pressed={isSelected}
-                                      className={`h-16 w-16 shrink-0 overflow-hidden ring ring-offset-1 rounded-md transition-opacity hover:ring-slate-950 ${
+                                      aria-label={`${photo.mediaType === 'video' ? 'Play video' : 'View photo'} ${photo.filePath.split('/').pop() ?? ''}`}
+                                      className={`relative h-16 w-16 shrink-0 overflow-hidden ring ring-offset-1 rounded-md transition-opacity hover:ring-slate-950 ${
                                         isSelected
                                           ? slateSelection
                                             ? 'ring-2 ring-slate-800'
@@ -419,10 +421,18 @@ export function JourneyPanel({
                                     >
                                       <img
                                         src={getThumbUrl(photo.filePath)}
-                                        alt=""
+                                        alt={photo.mediaType === 'video' ? 'Video thumbnail' : ''}
                                         loading="lazy"
                                         className="h-full w-full object-cover"
                                       />
+                                      {photo.mediaType === 'video' && (
+                                        <span
+                                          aria-hidden="true"
+                                          className="pointer-events-none absolute inset-0 grid place-items-center bg-black/20 text-white"
+                                        >
+                                          <PlayIcon className="size-5 drop-shadow" />
+                                        </span>
+                                      )}
                                     </button>
                                   );
                                 })}

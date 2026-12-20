@@ -30,8 +30,17 @@ import {
   disposeWaterwayLabelsGroup,
   type WaterwayLabelsGroup,
 } from '../vectors/_waterwayLabels.js';
-import { CloudSystem, CloudShadowUniforms, type CloudSystemOptions } from '../environment/_cloud.js';
-import { DEFAULT_DAYTIME, setSolarDateTime, setSolarDaytime, SolarUniforms } from '../environment/_solar.js';
+import {
+  CloudSystem,
+  CloudShadowUniforms,
+  type CloudSystemOptions,
+} from '../environment/_cloud.js';
+import {
+  DEFAULT_DAYTIME,
+  setSolarDateTime,
+  setSolarDaytime,
+  SolarUniforms,
+} from '../environment/_solar.js';
 import { captureTime } from '../photo-utils/_photoDaylight';
 import {
   DEFAULT_HIGHWAY_WIDTH_SCALE,
@@ -422,16 +431,26 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
   ): Promise<boolean> {
     if (signal.aborted) return Promise.resolve(false);
     if (this.isDisposed || this.printActive) {
-      return Promise.reject(new Error('Camera navigation is unavailable while exporting or after closing the viewer.'));
+      return Promise.reject(
+        new Error('Camera navigation is unavailable while exporting or after closing the viewer.'),
+      );
     }
     this.photoSelectionRevision++;
     return new Promise((resolve) => {
       const cancel = () => this.cancelCameraTransition();
       signal.addEventListener('abort', cancel, { once: true });
-      this.moveCamera(position, target, true, true, duration, (finished) => {
-        signal.removeEventListener('abort', cancel);
-        resolve(finished);
-      }, interpolateDirection);
+      this.moveCamera(
+        position,
+        target,
+        true,
+        true,
+        duration,
+        (finished) => {
+          signal.removeEventListener('abort', cancel);
+          resolve(finished);
+        },
+        interpolateDirection,
+      );
     });
   }
 
@@ -462,7 +481,8 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
     this.camera.position.copy(start.position);
     this.camera.lookAt(start.target);
     const now = performance.now();
-    const changed = start.position.distanceToSquared(position) > 1e-12 ||
+    const changed =
+      start.position.distanceToSquared(position) > 1e-12 ||
       start.target.distanceToSquared(target) > 1e-12;
     this.cameraTransitionComplete = onComplete ?? null;
     this.cameraTransition.start(
@@ -551,7 +571,10 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
     this.resetCameraView(false);
   }
 
-  renderAtLatLng(latlng: LatLng, { preserveCamera = false }: { preserveCamera?: boolean } = {}): void {
+  renderAtLatLng(
+    latlng: LatLng,
+    { preserveCamera = false }: { preserveCamera?: boolean } = {},
+  ): void {
     this.dispatchEvent({ type: 'sceneChanged' });
     this.clearPhotoHover();
     this.photoSelectionRevision++;
@@ -560,7 +583,9 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
     const autoRotate = this.orbitControls.autoRotate;
     const previousChip = this._tileGrid?.chip;
     const defaultLocation = EXPLORE_LOCATIONS[0];
-    const returningToDefault = latlng.lat === defaultLocation.lat && latlng.lng === defaultLocation.lng &&
+    const returningToDefault =
+      latlng.lat === defaultLocation.lat &&
+      latlng.lng === defaultLocation.lng &&
       (previousChip?.lat !== latlng.lat || previousChip.lng !== latlng.lng);
     this.setupTileGrid(latlng);
     if (preserveCamera) {
@@ -568,7 +593,8 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
       if (returningToDefault) {
         const target = this._currentControls.target;
         const direction = this.camera.position.clone().sub(target);
-        if (direction.lengthSq() === 0) direction.set(0, 0, 1).applyQuaternion(this.camera.quaternion);
+        if (direction.lengthSq() === 0)
+          direction.set(0, 0, 1).applyQuaternion(this.camera.quaternion);
         this.camera.position.copy(target).add(direction.setLength(INITIAL_CAMERA_DISTANCE));
         this.onMarkerCameraChange();
         this.renderScene();
@@ -592,17 +618,26 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
     this.photosManager.closeChip();
   }
 
-  selectPhoto(photo: PhotoRecord, source: 'timeline' | 'marker' | 'photo-map' | 'tour' = 'timeline') {
+  selectPhoto(
+    photo: PhotoRecord,
+    source: 'timeline' | 'marker' | 'photo-map' | 'tour' = 'timeline',
+  ) {
     if (source === 'marker' && !this.markerInteractionEnabled) return;
     if (source !== 'tour') this.dispatchEvent({ type: 'cameraInterrupted' });
     this.dismissMarkerPreview();
     const revision = ++this.photoSelectionRevision;
-    const showPhoto = source === 'marker' ||
-      (source === 'timeline' && this.photosManager.photoRequested);
-    const keepShownPhoto = source === 'timeline' && this.photosManager.photoRequested &&
+    const showPhoto =
+      source === 'marker' ||
+      (source === 'timeline' && (photo.mediaType === 'video' || this.photosManager.photoRequested));
+    const keepShownPhoto =
+      source === 'timeline' &&
+      this.photosManager.photoRequested &&
       this.photosManager.selectedPhoto?.id === photo.id;
     if (source === 'timeline') this.cancelCameraTransition();
-    if (!keepShownPhoto && (source !== 'marker' || this.photosManager.selectedPhoto?.id !== photo.id)) {
+    if (
+      !keepShownPhoto &&
+      (source !== 'marker' || this.photosManager.selectedPhoto?.id !== photo.id)
+    ) {
       this.photosManager.selectMarker(photo);
     }
     if (showPhoto && this.photosManager.selectedPhoto?.id === photo.id) {
@@ -611,16 +646,22 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
     if (source === 'timeline' && this.photosManager.selectedPhoto?.id === photo.id) {
       const chip = this.photosManager.chip;
       if (!chip) return;
-      void chip.ready.then(() => {
-        if (
-          this.isDisposed || this.printActive || this.photosManager.chip !== chip ||
-          this.photoSelectionRevision !== revision || this.photosManager.selectedPhoto?.id !== photo.id
-        ) return;
-        const marker = chip.photos.find((item) => item.rec.id === photo.id)?.marker;
-        if (marker) this.centerOffscreenMarker(marker);
-      }).catch((error) => {
-        console.error('Failed to center photo marker:', error);
-      });
+      void chip.ready
+        .then(() => {
+          if (
+            this.isDisposed ||
+            this.printActive ||
+            this.photosManager.chip !== chip ||
+            this.photoSelectionRevision !== revision ||
+            this.photosManager.selectedPhoto?.id !== photo.id
+          )
+            return;
+          const marker = chip.photos.find((item) => item.rec.id === photo.id)?.marker;
+          if (marker) this.centerOffscreenMarker(marker);
+        })
+        .catch((error) => {
+          console.error('Failed to center photo marker:', error);
+        });
     }
   }
 
@@ -635,17 +676,29 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
     projected.x += offsetX * this.camera.projectionMatrix.elements[0];
     projected.y += offsetY * this.camera.projectionMatrix.elements[5];
     if (
-      projected.x >= -1 && projected.x <= 1 &&
-      projected.y >= -1 && projected.y <= 1 &&
-      projected.z >= -1 && projected.z <= 1
-    ) return;
+      projected.x >= -1 &&
+      projected.x <= 1 &&
+      projected.y >= -1 &&
+      projected.y <= 1 &&
+      projected.z >= -1 &&
+      projected.z <= 1
+    )
+      return;
 
     const cameraPosition = this.camera.position.clone();
     const target = this._currentControls.target.clone();
     const distance = cameraPosition.distanceTo(target);
     const markerCenter = markerPosition
-      .add(new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion).multiplyScalar(offsetX * distance))
-      .add(new THREE.Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion).multiplyScalar(offsetY * distance));
+      .add(
+        new THREE.Vector3(1, 0, 0)
+          .applyQuaternion(this.camera.quaternion)
+          .multiplyScalar(offsetX * distance),
+      )
+      .add(
+        new THREE.Vector3(0, 1, 0)
+          .applyQuaternion(this.camera.quaternion)
+          .multiplyScalar(offsetY * distance),
+      );
     const translation = markerCenter.sub(target);
 
     this.moveCamera(cameraPosition.add(translation), target.add(translation), true);
@@ -666,10 +719,10 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
     const scaledHeight = height * plane.displayScale;
     // Keep north at screen top without placing Y-up controls exactly at their pole.
     const direction = new THREE.Vector3(0, 1, 0.00001).normalize();
-    const distance = Math.max(
-      scaledWidth / viewport.x,
-      scaledHeight * direction.y / viewport.y,
-    ) / PHOTO_VIEWPORT_FRACTION + scaledHeight * direction.z / 2;
+    const distance =
+      Math.max(scaledWidth / viewport.x, (scaledHeight * direction.y) / viewport.y) /
+        PHOTO_VIEWPORT_FRACTION +
+      (scaledHeight * direction.z) / 2;
     const target = plane.position.clone();
     const position = target.clone().addScaledVector(direction, distance);
     this.moveCamera(position, target, false);
@@ -711,8 +764,10 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
     if (!this.markerInteractionEnabled) return;
     this.rememberPhotoHoverPointer(event);
     const pointer = this.photoPointer;
-    if (pointer?.id === event.pointerId &&
-      Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) > 5) {
+    if (
+      pointer?.id === event.pointerId &&
+      Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) > 5
+    ) {
       pointer.dragged = true;
     }
     if (event.buttons !== 0) {
@@ -731,10 +786,14 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
     this.rememberPhotoHoverPointer(event);
     this.schedulePhotoHover();
     if (
-      !pointer || pointer.id !== event.pointerId || pointer.dragged ||
-      this.printActive || this.isDisposed ||
+      !pointer ||
+      pointer.id !== event.pointerId ||
+      pointer.dragged ||
+      this.printActive ||
+      this.isDisposed ||
       Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) > 5
-    ) return;
+    )
+      return;
     const mouse = this.photoPointerNdc(event.clientX, event.clientY);
     const group = this.photosManager.photoGroupAtPointer(mouse);
     if (group?.photos.length === 1) {
@@ -769,30 +828,54 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
 
   private photoPointerNdc(x: number, y: number): THREE.Vector2 {
     const rect = this.renderer.domElement.getBoundingClientRect();
-    return new THREE.Vector2((x - rect.left) / rect.width * 2 - 1, -(y - rect.top) / rect.height * 2 + 1);
+    return new THREE.Vector2(
+      ((x - rect.left) / rect.width) * 2 - 1,
+      (-(y - rect.top) / rect.height) * 2 + 1,
+    );
   }
 
   private rememberPhotoHoverPointer(event: PointerEvent) {
     if (!event.isPrimary || event.pointerType === 'touch') return;
     const mouse = this.photoPointerNdc(event.clientX, event.clientY);
-    this.photoHoverPointer = Math.abs(mouse.x) <= 1 && Math.abs(mouse.y) <= 1
-      ? { x: event.clientX, y: event.clientY } : null;
+    this.photoHoverPointer =
+      Math.abs(mouse.x) <= 1 && Math.abs(mouse.y) <= 1
+        ? { x: event.clientX, y: event.clientY }
+        : null;
   }
 
   private get photoHoverEnabled(): boolean {
-    return this.markerInteractionEnabled && !this.isDisposed && !this.printActive &&
-      !this.photoHoverSuppressed && !this.cameraGestureActive;
+    return (
+      this.markerInteractionEnabled &&
+      !this.isDisposed &&
+      !this.printActive &&
+      !this.photoHoverSuppressed &&
+      !this.cameraGestureActive
+    );
   }
 
   private schedulePhotoHover = () => {
-    if (!this.photoHoverEnabled || this.markerPreview?.pinned || this.markerPreviewEntered || this.photoHoverFrame || !this.photoHoverPointer) return;
+    if (
+      !this.photoHoverEnabled ||
+      this.markerPreview?.pinned ||
+      this.markerPreviewEntered ||
+      this.photoHoverFrame ||
+      !this.photoHoverPointer
+    )
+      return;
     this.photoHoverFrame = requestAnimationFrame(() => {
       this.photoHoverFrame = 0;
-      if (!this.photoHoverEnabled || this.markerPreview?.pinned || this.markerPreviewEntered) return;
+      if (!this.photoHoverEnabled || this.markerPreview?.pinned || this.markerPreviewEntered)
+        return;
       const pointer = this.photoHoverPointer;
       const mouse = pointer ? this.photoPointerNdc(pointer.x, pointer.y) : null;
-      const group = mouse && Math.abs(mouse.x) <= 1 && Math.abs(mouse.y) <= 1 &&
-        !this.photoPointer && !this.printActive ? this.photosManager.photoGroupAtPointer(mouse) : null;
+      const group =
+        mouse &&
+        Math.abs(mouse.x) <= 1 &&
+        Math.abs(mouse.y) <= 1 &&
+        !this.photoPointer &&
+        !this.printActive
+          ? this.photosManager.photoGroupAtPointer(mouse)
+          : null;
       this.photosManager.setHoveredPhotos(group?.photos ?? []);
       this.renderer.domElement.style.cursor = group ? 'pointer' : '';
       if (group && this.markerPreview?.key === group.key) {
@@ -825,8 +908,8 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
     return {
       key: group.key,
       photos: group.photos,
-      x: rect.left + (group.x + 1) * rect.width / 2,
-      y: rect.top + (1 - group.y) * rect.height / 2,
+      x: rect.left + ((group.x + 1) * rect.width) / 2,
+      y: rect.top + ((1 - group.y) * rect.height) / 2,
       pinned,
     };
   }
@@ -834,9 +917,12 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
   private publishMarkerPreview(preview: PhotoMarkerPreviewState | null) {
     const previous = this.markerPreview;
     if (
-      previous?.key === preview?.key && previous?.x === preview?.x &&
-      previous?.y === preview?.y && previous?.pinned === preview?.pinned
-    ) return;
+      previous?.key === preview?.key &&
+      previous?.x === preview?.x &&
+      previous?.y === preview?.y &&
+      previous?.pinned === preview?.pinned
+    )
+      return;
     this.markerPreview = preview;
     this.options.onPhotoMarkerPreview?.(preview);
   }
@@ -860,7 +946,8 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
     if (this.photoHoverTimer !== null) return;
     this.photoHoverTimer = window.setTimeout(() => {
       this.photoHoverTimer = null;
-      if (!this.photoHoverEnabled || this.markerPreview?.pinned || this.markerPreviewEntered) return;
+      if (!this.photoHoverEnabled || this.markerPreview?.pinned || this.markerPreviewEntered)
+        return;
       this.publishMarkerPreview(null);
     }, 300);
   }
@@ -906,9 +993,15 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
 
   private isPreviewMarkerPointer(event: PointerEvent): boolean {
     const preview = this.markerPreview;
-    return event.isPrimary && event.pointerType !== 'touch' &&
-      event.target === this.renderer.domElement && !!preview && preview.photos.length > 1 &&
-      this.photosManager.photoGroupAtPointer(this.photoPointerNdc(event.clientX, event.clientY))?.key === preview.key;
+    return (
+      event.isPrimary &&
+      event.pointerType !== 'touch' &&
+      event.target === this.renderer.domElement &&
+      !!preview &&
+      preview.photos.length > 1 &&
+      this.photosManager.photoGroupAtPointer(this.photoPointerNdc(event.clientX, event.clientY))
+        ?.key === preview.key
+    );
   }
 
   dismissMarkerPreview = (event?: PointerEvent) => {
@@ -1059,7 +1152,8 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
       this.renderScene();
     });
     tileGrid.addEventListener('terrainBoundsChanged', () => {
-      if (this.isDisposed || this._tileGrid !== tileGrid || !this.tileGridReady || !this.sky) return;
+      if (this.isDisposed || this._tileGrid !== tileGrid || !this.tileGridReady || !this.sky)
+        return;
       const scale = tileGrid.getSkyRadius(this.sky.position) / this.sky.geometry.parameters.radius;
       this.sky.scale.setScalar(Math.max(this.sky.scale.x, scale));
     });
@@ -1373,11 +1467,17 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
       } finally {
         this.updatingControlsInFrame = false;
       }
-      if (this.photoHoverSuppressed && !this.cameraGestureActive && now >= this.photoHoverSettleAt) {
+      if (
+        this.photoHoverSuppressed &&
+        !this.cameraGestureActive &&
+        now >= this.photoHoverSettleAt
+      ) {
         this.photoHoverSuppressed = false;
         this.schedulePhotoHover();
       }
-      if (cameraChanged || photoChanged || controlsChanged) this.renderScene();
+      // VideoTexture updates independently of camera and control changes.
+      if (cameraChanged || photoChanged || controlsChanged || this.photosManager.videoPlaying)
+        this.renderScene();
       this.timer.update();
     };
 

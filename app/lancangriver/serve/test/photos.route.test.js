@@ -8,6 +8,7 @@ import sharp from 'sharp';
 import exifr from 'exifr';
 import { createApp } from '../src/server.js';
 import { scanGeotaggedPhotos } from '../src/photos/scanGeotaggedPhotos.js';
+import { parseMp4Metadata } from '../src/photos/mp4.js';
 
 vi.mock('exifr', async (importOriginal) => {
   const actual = await importOriginal();
@@ -159,6 +160,65 @@ describe('photo directory browsing and recursive scanning', () => {
     expect(recursive).toHaveLength(2);
     expect(aliased).toEqual(recursive);
     expect(recursive[0]).toMatchObject({ lat: 0, lng: 0, takenAt: '2024-01-02T03:04:05.000Z' });
+  });
+
+  it('scans geotagged MP4 records through the video metadata reader', async () => {
+    const root = join(temporaryRoot, 'video-metadata');
+    const videoPath = join(root, 'clip.mp4');
+    await mkdir(root);
+    await writeFile(videoPath, 'video fixture');
+    const readMp4Metadata = vi.fn().mockResolvedValue({
+      lat: 24.8602,
+      lng: 102.7912,
+      takenAt: '2026-02-27T07:06:30.000Z',
+    });
+
+    const [video] = await scanGeotaggedPhotos(root, { readMp4Metadata });
+
+    expect(readMp4Metadata).toHaveBeenCalledWith(videoPath, undefined);
+    expect(video).toMatchObject({
+      id: videoPath,
+      filePath: videoPath,
+      mediaType: 'video',
+      lat: 24.8602,
+      lng: 102.7912,
+      takenAt: '2026-02-27T07:06:30.000Z',
+    });
+  });
+
+  it('warns and excludes videos whose metadata cannot be read', async () => {
+    const root = join(temporaryRoot, 'bad-video-metadata');
+    const videoPath = join(root, 'clip.mp4');
+    await mkdir(root);
+    await writeFile(videoPath, 'video fixture');
+    const onWarning = vi.fn();
+
+    const videos = await scanGeotaggedPhotos(root, {
+      readMp4Metadata: vi.fn().mockRejectedValue(new Error('Invalid MP4')),
+      onWarning,
+    });
+
+    expect(videos).toEqual([]);
+    expect(onWarning).toHaveBeenCalledWith({
+      path: videoPath,
+      reason: 'Video metadata could not be read',
+    });
+  });
+
+  it('parses QuickTime location and creation time', () => {
+    const metadata = parseMp4Metadata(
+      ';FFMETADATA1\ncreation_time=2026-02-27T07:06:30.000000Z\nlocation=+24.8602+102.7912/\n',
+    );
+
+    expect(metadata).toEqual({
+      lat: 24.8602,
+      lng: 102.7912,
+      takenAt: '2026-02-27T07:06:30.000Z',
+    });
+  });
+
+  it('rejects invalid GPS location metadata', () => {
+    expect(parseMp4Metadata(';FFMETADATA1\nlocation=+91.0+102.0/\n')).toBeNull();
   });
 
   it('preserves the original EXIF camera clock independently of the server timezone', async () => {
@@ -467,11 +527,42 @@ describe('GET /photos/original/:id', () => {
       },
     });
   });
+
+  it('streams MP4 byte ranges with video content type', async () => {
+    const videoPath = resolve(fixtureDir, 'sample.mp4');
+    const bytes = Buffer.from('0123456789');
+    await mkdir(fixtureDir, { recursive: true });
+    await writeFile(videoPath, bytes);
+
+    const response = await request(createApp())
+      .get(`/photos/original/${encodeURIComponent(videoPath)}`)
+      .set('Range', 'bytes=2-5');
+
+    expect(response.status).toBe(206);
+    expect(response.headers['content-type']).toContain('video/mp4');
+    expect(response.headers['content-range']).toBe('bytes 2-5/10');
+    expect(response.headers['accept-ranges']).toBe('bytes');
+    expect(Buffer.from(response.body)).toEqual(bytes.subarray(2, 6));
+  });
+
+  it('returns 416 for an unsatisfiable MP4 byte range', async () => {
+    const videoPath = resolve(fixtureDir, 'sample.mp4');
+    await mkdir(fixtureDir, { recursive: true });
+    await writeFile(videoPath, Buffer.from('0123456789'));
+
+    const response = await request(createApp())
+      .get(`/photos/original/${encodeURIComponent(videoPath)}`)
+      .set('Range', 'bytes=10-11');
+
+    expect(response.status).toBe(416);
+    expect(response.headers['content-range']).toBe('bytes */10');
+  });
 });
 
 describe('GET /photos/thumb/:id', () => {
   const fixtureDir = resolve(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'photos-thumb');
   const imagePath = resolve(fixtureDir, 'sample.png');
+  const videoPath = resolve(fixtureDir, 'sample.mp4');
   const photosRoot = resolve(fixtureDir, '.photos-cache');
 
   afterAll(async () => {
@@ -517,5 +608,23 @@ describe('GET /photos/thumb/:id', () => {
         reason: 'Photo file does not exist',
       },
     });
+  });
+
+  it('creates and caches a fixed video thumbnail', async () => {
+    await mkdir(fixtureDir, { recursive: true });
+    await writeFile(videoPath, Buffer.from('video fixture'));
+    const thumbnail = Buffer.from('webp-thumbnail');
+    const createMp4Thumbnail = vi.fn().mockResolvedValue(thumbnail);
+    const app = createApp({ photosRoot, createMp4Thumbnail });
+    const id = encodeURIComponent(videoPath);
+
+    const first = await request(app).get(`/photos/thumb/${id}`);
+    const second = await request(app).get(`/photos/thumb/${id}`);
+
+    expect(first.status).toBe(200);
+    expect(first.headers['content-type']).toContain('image/webp');
+    expect(Buffer.from(first.body)).toEqual(thumbnail);
+    expect(second.status).toBe(200);
+    expect(createMp4Thumbnail).toHaveBeenCalledTimes(1);
   });
 });

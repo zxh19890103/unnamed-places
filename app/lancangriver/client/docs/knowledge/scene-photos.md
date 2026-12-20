@@ -2,14 +2,17 @@
 
 ## Selection and ground photo cards
 
-In the 3D photo view, clicking a timeline thumbnail selects its photo-location
+In the 3D photo view, clicking a still-photo timeline thumbnail selects its photo-location
 marker without loading the original when photos are hidden. When a photo is
 shown or loading, a thumbnail click switches to that photo instead; clicking
 the same photo keeps it shown or loading without restarting. Clicking a marker selects it and shows its
-original photo. The left-side Photo visibility button shows or hides the
-selected marker's photo, and is disabled when no marker is selected. Showing
-the photo renders a horizontal, north-up card centered at its GPS location.
-The image preserves its aspect ratio. Its base dimensions use a
+original photo. Selecting a video from the timeline or clicking its marker
+creates a horizontal, north-up video card and starts playback with sound. If the
+browser blocks autoplay, use the **Play video with sound** button. The left-side
+media visibility button shows or hides the selected marker's photo or video, and
+is disabled when no marker is selected. Showing a media item renders a horizontal,
+north-up card centered at its GPS location. Photos preserve their image aspect ratio;
+videos use their encoded frame dimensions. The card's base dimensions use a
 128-metre image height, with a GLSL 1-metre white border and rounded corners
 with a 4-metre outer radius (clamped for narrow images). The full card, including
 the border and corners, is uniformly scaled when first displayed to fit within
@@ -37,9 +40,10 @@ Without focusing, a ground photo may appear tilted or partly off-screen.
 After display, the card's world size stays fixed: later zooming changes its
 screen size normally. Both Orbit and Map controls target the card when focused.
 Later terrain updates do not rescale the card or refocus the camera.
-Selecting a different timeline thumbnail replaces the displayed or loading photo
-while preserving the photo visibility mode. Clicking another marker replaces the card; clicking the same
-marker keeps its displayed card without refocusing. Clicking the photo or its border keeps it visible;
+Selecting a different timeline thumbnail replaces the displayed or loading media
+while preserving the visibility mode. Clicking another marker replaces the card;
+clicking the same photo keeps its displayed card, while selecting the same video
+restarts playback. Clicking the photo or its border keeps it visible;
 photo-location markers render over terrain, but the displayed card covers them.
 Covered markers do not intercept photo clicks; markers outside the card or
 visible through its transparent rounded corners remain clickable.
@@ -50,15 +54,15 @@ Clicking another visible marker replaces the card. Clicking elsewhere on the 3D 
 including empty sky or a transparent rounded corner, hides the card without
 moving the camera or clearing the marker selection. Dragging and clicking other
 UI controls do not hide it. Closing or changing the selected location clears the
-selection and removes the card. Hiding invalidates pending image loads, so a
-late-loading photo cannot reappear. Image-loading errors are displayed on the
-page and leave the marker selected for retry. The card waits for terrain
+selection and removes the card. Hiding invalidates pending media loads, so late-loading content cannot reappear.
+Image/video loading errors are displayed on the page and leave the marker selected
+for retry. The card waits for terrain
 elevation data before becoming visible.
 A ground photo fades and scales from 90% to its full size over 250 ms when
 shown, and reverses the effect when hidden. The full-size footprint determines
 terrain clearance throughout. Closing a location removes its photo immediately.
 Reduced-motion preferences make camera and photo transitions instant.
-A non-blocking "Loading photo..." indicator appears at the top center until
+A non-blocking loading indicator appears at the top center until
 the selected card is first visible, including terrain preparation. It clears on
 failure, dismissal, or location changes. Superseded image loads cannot clear
 the indicator for a newer selection.
@@ -66,7 +70,7 @@ the indicator for a newer selection.
 ## Toolbars, terrain picking, and clouds
 
 The left-side PhotoView toolbar provides icon buttons for the current location,
-showing or hiding and focusing the displayed photo, original photos, PNG export, the photo map, and
+showing or hiding and focusing the displayed media, original photos, PNG export, the photo map, and
 creating OSM jobs. Hover or focus an available button to see its label.
 
 The **Current local-time sunlight** sun button uses the current instant and

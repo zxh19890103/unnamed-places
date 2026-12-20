@@ -34,6 +34,7 @@ export default function App() {
     setPhotoError,
     photoState,
     photoMarkerPreview,
+    videoPlaybackPrompt,
   } = usePhotoViewer(printAbortRef);
   const [controlsMode, setControlsMode] = useState<'orbit' | 'map'>('orbit');
   const [printProgress, setPrintProgress] = useState<string | null>(null);
@@ -41,8 +42,14 @@ export default function App() {
   const [isTourActive, setIsTourActive] = useState(false);
   const [isTourMinimized, setIsTourMinimized] = useState(false);
   const [currentTimeSunlight, setCurrentTimeSunlight] = useState(false);
-  const [sunlightClock, setSunlightClock] = useState<{ label: string; instant: string; timeZone: string } | null>(null);
-  const [exploreLocation, setExploreLocation] = useState<ExploreLocation | null>(EXPLORE_LOCATIONS[0]);
+  const [sunlightClock, setSunlightClock] = useState<{
+    label: string;
+    instant: string;
+    timeZone: string;
+  } | null>(null);
+  const [exploreLocation, setExploreLocation] = useState<ExploreLocation | null>(
+    EXPLORE_LOCATIONS[0],
+  );
 
   useEffect(() => {
     if (!viewer || !currentTimeSunlight) return;
@@ -76,7 +83,9 @@ export default function App() {
         timer = window.setTimeout(updateSunlight, 60_000 - (Date.now() % 60_000));
       } catch (error) {
         console.error('Failed to update current-time sunlight:', error);
-        setPhotoError(error instanceof Error ? error.message : 'Could not update current-time sunlight.');
+        setPhotoError(
+          error instanceof Error ? error.message : 'Could not update current-time sunlight.',
+        );
         setCurrentTimeSunlight(false);
       }
     };
@@ -144,11 +153,12 @@ export default function App() {
     }
   };
 
-  const hasAvailablePhotos = availablePhotos.length > 0;
+  const photoOnlyRecords = availablePhotos.filter((photo) => photo.mediaType !== 'video');
+  const hasAvailablePhotos = photoOnlyRecords.length > 0;
 
   const handleOpenPhotoModal = () => {
     if (!hasAvailablePhotos) return;
-    const photos = [...availablePhotos];
+    const photos = [...photoOnlyRecords];
     const initialPhoto = currentGeoNode ? photos[0] : sortPhotosByTime(photos)[0];
     const bbox = currentGeoNode ? viewer?.tileGrid?.bbox : null;
     setModalOsmBbox(bbox ? { ...bbox } : null);
@@ -205,8 +215,13 @@ export default function App() {
     setControlsMode(mode);
   };
 
-  const showExploreInfo = viewer && exploreLocation && !currentGeoNode &&
-    !isTourActive && !isModalOpen && printProgress === null;
+  const showExploreInfo =
+    viewer &&
+    exploreLocation &&
+    !currentGeoNode &&
+    !isTourActive &&
+    !isModalOpen &&
+    printProgress === null;
 
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-jade-foundation">
@@ -235,7 +250,19 @@ export default function App() {
               aria-hidden="true"
               className="size-4 shrink-0 animate-spin rounded-full border-2 border-jade-border-soft border-t-jade-river motion-reduce:animate-none"
             />
-            Loading photo...
+            Loading {currentPhoto?.mediaType === 'video' ? 'video' : 'photo'}...
+          </div>
+        )}
+
+        {videoPlaybackPrompt && currentPhoto?.mediaType === 'video' && !isTourActive && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="pointer-events-auto fixed bottom-6 left-1/2 z-40 -translate-x-1/2"
+          >
+            <Button onClick={() => viewer?.photosManager.playSelectedVideo()}>
+              Play video with sound
+            </Button>
           </div>
         )}
 
@@ -269,8 +296,9 @@ export default function App() {
           hidden={isTourMinimized}
           viewer={viewer}
           photoState={photoState}
+          selectedMediaType={currentPhoto?.mediaType ?? null}
           isLocating={isLocating}
-          photoCount={availablePhotos.length}
+          photoCount={photoOnlyRecords.length}
           hasCurrentGeoNode={!!currentGeoNode}
           isPrinting={printProgress !== null}
           disabled={isTourActive}

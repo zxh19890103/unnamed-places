@@ -1,8 +1,10 @@
 import { readFile, readdir, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import exifr from 'exifr';
+import { readMp4Metadata } from './mp4.js';
 
 const IMAGE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.heic', '.webp']);
+const VIDEO_EXTENSIONS = new Set(['.mp4']);
 
 function localCaptureDateTime(value) {
   if (typeof value !== 'string') return null;
@@ -46,7 +48,8 @@ export async function scanGeotaggedPhotos(root, options = {}) {
     for (const entry of entries) {
       const filePath = path.join(directory, entry.name);
       if (entry.isDirectory() && options.recursive) directories.push(filePath);
-      if (entry.isFile() && IMAGE_EXTENSIONS.has(path.extname(filePath).toLowerCase())) {
+      const extension = path.extname(filePath).toLowerCase();
+      if (entry.isFile() && (IMAGE_EXTENSIONS.has(extension) || VIDEO_EXTENSIONS.has(extension))) {
         files.push(filePath);
       }
     }
@@ -55,6 +58,29 @@ export async function scanGeotaggedPhotos(root, options = {}) {
       checkCancelled();
       const batch = await Promise.all(
         files.slice(offset, offset + 4).map(async (filePath) => {
+          if (VIDEO_EXTENSIONS.has(path.extname(filePath).toLowerCase())) {
+            try {
+              const metadata = await (options.readMp4Metadata ?? readMp4Metadata)(
+                filePath,
+                options.signal,
+              );
+              if (!metadata) return null;
+              return {
+                id: filePath,
+                filePath,
+                mediaType: 'video',
+                ...metadata,
+                captureTimeLocal: null,
+                captureDateTimeLocal: null,
+                captureOffset: null,
+              };
+            } catch (error) {
+              if (options.signal?.aborted) throw error;
+              warn(filePath, 'Video metadata could not be read');
+              return null;
+            }
+          }
+
           let bytes;
           let exif;
           try {

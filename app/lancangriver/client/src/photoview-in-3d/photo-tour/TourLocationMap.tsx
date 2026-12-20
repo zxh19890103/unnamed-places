@@ -8,7 +8,7 @@ import 'leaflet/dist/leaflet.css';
 type Rectangle = { left: number; top: number; right: number; bottom: number };
 
 const OVERLAY_SELECTOR =
-  '#photo-tour-controls, figure[aria-label="Current journey photo"], [aria-label="Current photo capture time"]';
+  '#photo-tour-controls, figure[aria-label="Current journey media"], [aria-label="Current photo capture time"]';
 const MAX_MAP_LATITUDE = 85.0511287798;
 const ENDPOINT_CLEARANCE = 48;
 const ARROW_GAP = 4;

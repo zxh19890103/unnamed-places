@@ -3,9 +3,12 @@ import type { PhotoChipHierarchy } from './chips';
 
 export * from './chips';
 
+export type PhotoMediaType = 'photo' | 'video';
+
 export type PhotoRecord = {
   id: string;
   filePath: string;
+  mediaType?: PhotoMediaType;
   lat: number;
   lng: number;
   takenAt: string | null;
@@ -17,6 +20,7 @@ export type PhotoRecord = {
 export type RawPhotoRecord = {
   id?: string;
   filePath?: string;
+  mediaType?: PhotoMediaType;
   lat?: number;
   lng?: number;
   latitude?: number;

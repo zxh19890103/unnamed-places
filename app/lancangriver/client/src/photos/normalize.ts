@@ -1,4 +1,4 @@
-import type { PhotoRecord, RawPhotoRecord } from './types';
+import type { PhotoMediaType, PhotoRecord, RawPhotoRecord } from './types';
 
 export function normalizePhotoRecords(raw: RawPhotoRecord[]): PhotoRecord[] {
   return raw
@@ -10,9 +10,11 @@ export function normalizePhotoRecords(raw: RawPhotoRecord[]): PhotoRecord[] {
         return null;
       }
 
+      const mediaType: PhotoMediaType = item.mediaType === 'video' ? 'video' : 'photo';
       return {
         id: item.id ?? item.filePath!,
         filePath: item.filePath!,
+        mediaType,
         lat,
         lng,
         takenAt: item.takenAt ?? null,

@@ -1,17 +1,17 @@
 # Animated 3D Photo Journey playback
 
-Select a photo chip in PhotoView, then use **Start Photo Journey** in the left
-toolbar. At least two photos with valid coordinates and timezone-qualified capture
-timestamps are required. Stops run in ascending capture time, with photo ID as
-the tie-breaker. Missing/invalid coordinates or capture times exclude a photo;
-the controls report these counts. Local capture time is displayed when available,
-otherwise the browser's local time is used.
+Select a photo/media chip in PhotoView, then use **Start Photo Journey** in the left
+toolbar. At least two photos or geotagged MP4 items with valid coordinates and
+timezone-qualified capture timestamps are required. Stops run in ascending capture
+time, with media ID as the tie-breaker. Missing/invalid coordinates or capture
+times exclude an item; the controls report these counts. Local capture time is
+displayed when available, otherwise the browser's local time is used.
 
-**Start All Photos Journey** plays eligible photos from all Photo timeline
+**Start All Photos Journey** plays eligible media from all Photo timeline
 geographic chips in global capture-time order, starting at the selected photo
-or the earliest eligible photo when none is selected. An ineligible selected
-photo must be changed before starting. Playback stops at the latest photo rather
-than wrapping, and locations may be revisited. Single-photo chips participate.
+or the earliest eligible item when none is selected. An ineligible selected
+item must be changed before starting. Playback stops at the latest item rather
+than wrapping, and locations may be revisited. Single-item chips participate.
 When the location changes, the panel shows a loading message while playback waits
 for the destination markers and the photo's terrain and satellite tile. The camera
 gently lifts from the old scene, which stays visible during loading, then dissolves
@@ -24,9 +24,18 @@ terrain window. The timeline and navigation controls span all eligible
 photos; marker highlights are visible only in the loaded location.
 
 The camera lifts, travels, and settles into a consistent oblique view of each
-marker. At 1x, a flight takes up to 1.8 seconds and the photo holds for 3 seconds.
-Consecutive photos at the same camera stop change the preview without another
+marker. At 1x, a flight takes up to 1.8 seconds and each photo holds for 3 seconds.
+Consecutive items at the same camera stop change the preview without another
 flight. Reduced-motion preferences skip camera animation.
+
+Geotagged MP4 videos are timeline items and journey stops, ordered with photos by
+capture time. A video stop plays in the journey preview with sound and advances
+when the clip ends; if autoplay is blocked, press **Play video with sound**.
+Pausing the journey pauses the clip, and Next/Previous or Exit stops it. A video
+load or playback error pauses the journey with an error so you can skip that stop.
+The photo journey preview is the playback surface; outside a journey, selecting
+a video shows it on a 3D scene card. MP4 thumbnails use a cached frame at one
+second into the clip.
 
 ## Controls and interruptions
 

@@ -1,6 +1,6 @@
 # Lancangriver Service (`serve`)
 
-Express service for health checks, vector and highway vector tile queries, raster (satellite/DEM) tile fetch + cache, reverse geocoding, photo metadata, and vector ingest jobs.
+Express service for health checks, vector and highway vector tile queries, raster (satellite/DEM) tile fetch + cache, reverse geocoding, local photo/video metadata, and vector ingest jobs.
 
 ## Prerequisites
 
@@ -119,17 +119,24 @@ This applies SQL files in `src/sql/migrations/` and creates the service tables a
   outside the allowed locations are rejected.
 - `GET /photos/geotagged?root=...&recursive=true` scans nested folders with bounded
   metadata concurrency, skips symlinks, and returns `photos`, up to 50 `warnings`,
-  and the full `warningCount`. Omitting `recursive=true` preserves shallow scanning
-  and the existing response shape. Client disconnection cancels further scan work.
+  and the full `warningCount`. The response includes geotagged MP4 records with
+  `mediaType: "video"` and GPS/capture metadata. Omitting `recursive=true` preserves
+  shallow scanning and the response shape. Client disconnection cancels further scan work.
+- `GET /photos/thumb/:id` extracts and caches an MP4 thumbnail from the one-second
+  frame. `GET /photos/original/:id` streams MP4 with `video/mp4` and byte-range
+  support; image response behavior remains unchanged.
 - Each scanned photo also includes `captureTimeLocal` (`HH:mm:ss` or `null`), read
   from the original EXIF `DateTimeOriginal` camera clock without timezone conversion.
   `captureDateTimeLocal` retains the full local date and time, and `captureOffset`
   contains `OffsetTimeOriginal` when available. The existing `takenAt` field is unchanged.
 - Missing or unreadable selected roots return an error. Unreadable nested
-  directories and corrupt image metadata generate warnings while valid photos
-  continue loading. Source files are never modified.
+  directories and unreadable image/video metadata generate warnings while valid
+  media continues loading. Videos without GPS are skipped. Source files are never modified.
 - Photo scans and the EXIF endpoint parse in-memory buffers after Node closes the
   source file, avoiding parser-owned file handles leaking when metadata is corrupt.
+- MP4 metadata extraction and thumbnail generation use `ffmpeg-static`. This
+  package is GPL-3.0-or-later; review its bundled license and distribution
+  obligations when packaging the application.
 
 Browser directory browsing defaults to the current user's home directory. Optional
 `PHOTO_BROWSE_ROOTS` is a nonempty JSON array of existing absolute paths, for example

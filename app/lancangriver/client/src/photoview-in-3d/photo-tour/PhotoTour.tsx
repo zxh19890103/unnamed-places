@@ -59,6 +59,8 @@ export function PhotoTour({
     elapsedLabel,
     onElapsedLabelTyped,
     onPhotoPresented,
+    onVideoEnded,
+    onVideoError,
     locationPreview,
     addressLocation,
     onPreviewReady,
@@ -92,11 +94,11 @@ export function PhotoTour({
   const canStart = chipData.stops.length >= 2;
   const unavailable =
     chipData.stops.length === 0
-      ? 'No photos with valid location and capture time.'
-      : 'At least 2 photos with valid location and capture time are needed.';
+      ? 'No media with valid location and capture time.'
+      : 'At least 2 media items with valid location and capture time are needed.';
   const excluded =
     data.excluded > 0
-      ? `${data.excluded} photos excluded: ${data.missingLocation} with invalid or missing location; ${data.missingTime} with missing, invalid, or timezone-less capture time. A photo may have both issues.`
+      ? `${data.excluded} media items excluded: ${data.missingLocation} with invalid or missing location; ${data.missingTime} with missing, invalid, or timezone-less capture time. An item may have both issues.`
       : '';
   const chipActive = active && state.mode === 'chip';
   const allActive = active && state.mode === 'all';
@@ -110,8 +112,8 @@ export function PhotoTour({
   const allTooltip = canStartAll
     ? allLabel
     : selectedEligible
-      ? 'No photos with valid location and capture time.'
-      : 'The selected photo needs a valid location and capture time.';
+      ? 'No media with valid location and capture time.'
+      : 'The selected item needs a valid location and capture time.';
   const moving = state.autoplay || state.status === 'flying' || state.viewChanging;
   const playbackLabel = moving ? 'Pause' : state.status === 'ended' ? 'Replay' : 'Resume';
   const PlaybackIcon = moving ? PauseIcon : PlayIcon;
@@ -184,14 +186,17 @@ export function PhotoTour({
           </span>
         </Tooltip>
       )}
-      {active && !blocked && elapsedLabel && createPortal(
-        <TourElapsedTimeLabel
-          key={`${elapsedLabel.run}:${elapsedLabel.photoId}`}
-          label={elapsedLabel}
-          onTyped={onElapsedLabelTyped}
-        />,
-        document.body,
-      )}
+      {active &&
+        !blocked &&
+        elapsedLabel &&
+        createPortal(
+          <TourElapsedTimeLabel
+            key={`${elapsedLabel.run}:${elapsedLabel.photoId}`}
+            label={elapsedLabel}
+            onTyped={onElapsedLabelTyped}
+          />,
+          document.body,
+        )}
       {createPortal(
         <TourLocationAddress
           visit={active ? addressLocation : null}
@@ -221,6 +226,9 @@ export function PhotoTour({
             size={state.photoSize}
             addressVisible={Boolean(addressLocation)}
             onPresented={onPhotoPresented}
+            playing={state.status === 'holding' && state.autoplay}
+            onVideoEnded={onVideoEnded}
+            onVideoError={onVideoError}
             onSizeChange={(size) => dispatch({ type: 'photo-size', size })}
             folded={photoFolded}
             onFoldedChange={setPhotoFolded}
@@ -368,7 +376,7 @@ export function PhotoTour({
               <div className="flex items-center justify-between gap-2">
                 <IconButton
                   variant="secondary"
-                  aria-label="Previous journey photo"
+                  aria-label="Previous journey item"
                   disabled={state.index === 0}
                   onClick={() => select(state.index - 1)}
                 >
@@ -380,7 +388,7 @@ export function PhotoTour({
                 </Button>
                 <IconButton
                   variant="secondary"
-                  aria-label="Next journey photo"
+                  aria-label="Next journey item"
                   disabled={state.index === data.stops.length - 1}
                   onClick={() => select(state.index + 1)}
                 >
@@ -500,9 +508,16 @@ export function PhotoTour({
                 <ResetIcon aria-hidden="true" /> Restart Journey
               </Button>
               {music.source && (
-                <TourBgMusicPlay source={music.source} playing={active && state.autoplay && !blocked} />
+                <TourBgMusicPlay
+                  source={music.source}
+                  playing={active && state.autoplay && !blocked}
+                />
               )}
-              {music.error && <p role="alert" className="text-xs text-jade-error">{music.error}</p>}
+              {music.error && (
+                <p role="alert" className="text-xs text-jade-error">
+                  {music.error}
+                </p>
+              )}
               {excluded && <p className="text-xs text-jade-text-muted">{excluded}</p>}
               {state.error && (
                 <p role="alert" className="text-xs text-jade-error">

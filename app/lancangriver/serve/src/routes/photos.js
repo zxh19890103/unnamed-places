@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import exifr from 'exifr';
 import { scanGeotaggedPhotos as defaultScanGeotaggedPhotos } from '../photos/scanGeotaggedPhotos.js';
+import { createMp4Thumbnail } from '../photos/mp4.js';
 import { listPhotoDirectories } from '../photos/listPhotoDirectories.js';
 
 function getDefaultPhotosRoot() {
@@ -26,6 +27,7 @@ function createErrorPayload(code, reason) {
 export function createPhotosRouter(options = {}) {
   const router = Router();
   const scanGeotaggedPhotos = options.scanGeotaggedPhotos ?? defaultScanGeotaggedPhotos;
+  const createVideoThumbnail = options.createMp4Thumbnail ?? createMp4Thumbnail;
   const photosRoot = options.photosRoot ? resolve(options.photosRoot) : getDefaultPhotosRoot();
 
   router.get('/photos/directories', async (req, res) => {
@@ -216,25 +218,35 @@ export function createPhotosRouter(options = {}) {
       }
     }
 
-    try {
-      const thumbBuffer = await sharp(filePath)
-        .rotate()
-        .resize({
-          width: 128,
-          height: 128,
-          fit: 'inside',
-          withoutEnlargement: true,
-        })
-        .webp({ quality: 80 })
-        .toBuffer();
+    const controller = new AbortController();
+    const cancel = () => controller.abort();
+    res.on('close', cancel);
 
-      await writeFile(thumbPath, thumbBuffer);
+    try {
+      const buffer =
+        extname(filePath).toLowerCase() === '.mp4'
+          ? await createVideoThumbnail(filePath, controller.signal)
+          : await sharp(filePath)
+              .rotate()
+              .resize({
+                width: 128,
+                height: 128,
+                fit: 'inside',
+                withoutEnlargement: true,
+              })
+              .webp({ quality: 80 })
+              .toBuffer();
+
+      await writeFile(thumbPath, buffer);
 
       res.setHeader('content-type', 'image/webp');
-      res.status(200).send(thumbBuffer);
+      res.status(200).send(buffer);
     } catch (error) {
-      console.error('Error creating photo thumbnail:', error);
+      if (controller.signal.aborted) return;
+      console.error('Error creating media thumbnail:', error);
       res.status(500).json(createErrorPayload('PHOTO_THUMB_FAILED', 'Internal server error'));
+    } finally {
+      res.off('close', cancel);
     }
   });
 
@@ -262,6 +274,58 @@ export function createPhotosRouter(options = {}) {
 
     try {
       const ext = extname(filePath).toLowerCase();
+      if (ext === '.mp4') {
+        const stats = await stat(filePath);
+        const rangeHeader = req.headers.range;
+        const rangeMatch =
+          typeof rangeHeader === 'string' ? /^bytes=(\d*)-(\d*)$/.exec(rangeHeader) : null;
+        let start = 0;
+        let end = stats.size - 1;
+        if (rangeHeader) {
+          if (!rangeMatch || (!rangeMatch[1] && !rangeMatch[2])) {
+            res.setHeader('Content-Range', `bytes */${stats.size}`);
+            res.status(416).end();
+            return;
+          }
+          if (rangeMatch[1]) {
+            start = Number(rangeMatch[1]);
+            end = rangeMatch[2] ? Math.min(Number(rangeMatch[2]), stats.size - 1) : end;
+          } else {
+            const suffixLength = Number(rangeMatch[2]);
+            start = Math.max(0, stats.size - suffixLength);
+          }
+          if (
+            !Number.isSafeInteger(start) ||
+            !Number.isSafeInteger(end) ||
+            start >= stats.size ||
+            end < start
+          ) {
+            res.setHeader('Content-Range', `bytes */${stats.size}`);
+            res.status(416).end();
+            return;
+          }
+        }
+
+        res.setHeader('content-type', 'video/mp4');
+        res.setHeader('Accept-Ranges', 'bytes');
+        res.setHeader('Content-Length', end - start + 1);
+        if (rangeHeader) {
+          res.setHeader('Content-Range', `bytes ${start}-${end}/${stats.size}`);
+          res.status(206);
+        }
+        const stream = createReadStream(filePath, rangeHeader ? { start, end } : undefined);
+        stream.on('error', (error) => {
+          console.error('Error streaming original video:', error);
+          if (res.headersSent) res.destroy(error);
+          else
+            res
+              .status(500)
+              .json(createErrorPayload('PHOTO_ORIGINAL_FAILED', 'Internal server error'));
+        });
+        stream.pipe(res);
+        return;
+      }
+
       const contentType =
         ext === '.jpg' || ext === '.jpeg'
           ? 'image/jpeg'

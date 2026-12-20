@@ -10,7 +10,12 @@ import {
 } from '../_fns';
 import { BASE_URL } from '@/calc/constants';
 import { photoMarkerColor } from './_photoMarkerColors';
-import { buildPhotoMarkerGroups, MARKER_WIDTH, MARKER_HEIGHT, type PhotoMarkerGroup } from './_photoMarkerGroups';
+import {
+  buildPhotoMarkerGroups,
+  MARKER_WIDTH,
+  MARKER_HEIGHT,
+  type PhotoMarkerGroup,
+} from './_photoMarkerGroups';
 
 const MARKER_LIFT = 8;
 const MARKER_RENDER_ORDER = 99999;
@@ -101,6 +106,7 @@ class PhotoPlane extends THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial> {
     geometry: THREE.PlaneGeometry,
     material: THREE.ShaderMaterial,
     readonly photoUniforms: PhotoUniforms,
+    readonly videoElement: HTMLVideoElement | null,
   ) {
     super(geometry, material);
   }
@@ -151,6 +157,11 @@ function sampleElevation(image: ImageData, u: number, v: number): number {
 }
 
 function disposePhotoPlane(plane: PhotoPlane): void {
+  if (plane.videoElement) {
+    plane.videoElement.pause();
+    plane.videoElement.removeAttribute('src');
+    plane.videoElement.load();
+  }
   plane.removeFromParent();
   plane.geometry.dispose();
   plane.photoUniforms.uPhotoTexture.value.dispose();
@@ -187,23 +198,74 @@ class PhotoView {
   }
 
   async buildOriginal(): Promise<PhotoPlane> {
-    const texture = await this.textureLoader.loadAsync(getPhotoUrl('original', this.rec.filePath));
-    const image = texture.image as { width: number; height: number };
-    if (!(image.width > 0 && image.height > 0)) {
+    let texture: THREE.Texture;
+    let videoElement: HTMLVideoElement | null = null;
+    let width: number;
+    let height: number;
+    if (this.rec.mediaType === 'video') {
+      videoElement = document.createElement('video');
+      videoElement.crossOrigin = 'anonymous';
+      videoElement.preload = 'auto';
+      videoElement.playsInline = true;
+      videoElement.poster = getPhotoUrl('thumb', this.rec.filePath);
+      videoElement.src = getPhotoUrl('original', this.rec.filePath);
+      await new Promise<void>((resolve, reject) => {
+        const timer = window.setTimeout(() => {
+          cleanup();
+          reject(new Error('Loading the original video timed out.'));
+        }, 30_000);
+        const cleanup = () => {
+          window.clearTimeout(timer);
+          videoElement?.removeEventListener('loadedmetadata', loaded);
+          videoElement?.removeEventListener('error', failed);
+        };
+        const loaded = () => {
+          cleanup();
+          resolve();
+        };
+        const failed = () => {
+          cleanup();
+          reject(new Error('Could not load the original video.'));
+        };
+        videoElement?.addEventListener('loadedmetadata', loaded, { once: true });
+        videoElement?.addEventListener('error', failed, { once: true });
+        videoElement?.load();
+      }).catch((error: unknown) => {
+        videoElement?.pause();
+        videoElement?.removeAttribute('src');
+        videoElement?.load();
+        throw error;
+      });
+      width = videoElement.videoWidth;
+      height = videoElement.videoHeight;
+      texture = new THREE.VideoTexture(videoElement);
+    } else {
+      texture = await this.textureLoader.loadAsync(getPhotoUrl('original', this.rec.filePath));
+      const image = texture.image as { width: number; height: number };
+      width = image.width;
+      height = image.height;
+    }
+
+    if (!(width > 0 && height > 0)) {
       texture.dispose();
-      throw new Error('The original photo has invalid image dimensions.');
+      videoElement?.pause();
+      videoElement?.removeAttribute('src');
+      videoElement?.load();
+      throw new Error('The original media has invalid dimensions.');
     }
     texture.colorSpace = THREE.SRGBColorSpace;
 
     const outerSize = new THREE.Vector2(
-      PHOTO_HEIGHT_METERS * image.width / image.height + 2 * PHOTO_BORDER_METERS,
+      (PHOTO_HEIGHT_METERS * width) / height + 2 * PHOTO_BORDER_METERS,
       PHOTO_HEIGHT_METERS + 2 * PHOTO_BORDER_METERS,
     );
     const uniforms: PhotoUniforms = {
       uPhotoTexture: { value: texture },
       uOuterSize: { value: outerSize },
       uBorderWidth: { value: PHOTO_BORDER_METERS },
-      uOuterRadius: { value: Math.min(PHOTO_OUTER_RADIUS_METERS, outerSize.x / 2, outerSize.y / 2) },
+      uOuterRadius: {
+        value: Math.min(PHOTO_OUTER_RADIUS_METERS, outerSize.x / 2, outerSize.y / 2),
+      },
       uOpacity: { value: 1 },
     };
     const geometry = new THREE.PlaneGeometry(outerSize.x, outerSize.y);
@@ -217,7 +279,7 @@ class PhotoView {
       transparent: true,
       depthWrite: true,
     });
-    const mesh = new PhotoPlane(geometry, material, uniforms);
+    const mesh = new PhotoPlane(geometry, material, uniforms, videoElement);
     mesh.name = 'ground-photo';
     mesh.renderOrder = MARKER_RENDER_ORDER + 4;
     const offset = latLngToMetersOffset(
@@ -253,11 +315,13 @@ class ChipView {
     onReady: () => void,
   ) {
     this.ready = this.ini();
-    void this.ready.then(() => {
-      if (!this.isDisposed) onReady();
-    }).catch((error) => {
-      if (!this.isDisposed) console.error('Failed to load photo marker elevations:', error);
-    });
+    void this.ready
+      .then(() => {
+        if (!this.isDisposed) onReady();
+      })
+      .catch((error) => {
+        if (!this.isDisposed) console.error('Failed to load photo marker elevations:', error);
+      });
   }
 
   private async ini() {
@@ -328,17 +392,25 @@ class ChipView {
     followingId: string | null,
   ): void {
     for (const photo of this.photos) {
-      const state: MarkerState = photo.rec.id === selectedId ? 'selected' :
-        photo.rec.id === nextId ? 'next' :
-        photo.rec.id === followingId ? 'following' :
-        hoveredIds.has(photo.rec.id) ? 'hover' :
-        visitedIds.has(photo.rec.id) ? 'visited' : 'normal';
+      const state: MarkerState =
+        photo.rec.id === selectedId
+          ? 'selected'
+          : photo.rec.id === nextId
+            ? 'next'
+            : photo.rec.id === followingId
+              ? 'following'
+              : hoveredIds.has(photo.rec.id)
+                ? 'hover'
+                : visitedIds.has(photo.rec.id)
+                  ? 'visited'
+                  : 'normal';
       const material = this.getMarkerMaterial(photo.markerColor, state);
       if (photo.marker.material === material) continue;
       photo.marker.material = material;
       const scale = MARKER_STATE_STYLES[state].scale;
       photo.marker.scale.set(MARKER_WIDTH * scale, MARKER_HEIGHT * scale, 1);
-      photo.marker.renderOrder = MARKER_RENDER_ORDER +
+      photo.marker.renderOrder =
+        MARKER_RENDER_ORDER +
         (state === 'selected' ? 3 : state === 'next' ? 2 : state === 'following' ? 1 : 0);
     }
   }
@@ -380,6 +452,7 @@ export type PhotosManagerEventMap = {
   photoDeparted: { photo?: PhotoRecord };
   photoFailed: { message: string };
   photoLoadingChanged: { photo: PhotoRecord | null };
+  videoPlaybackChanged: { photo: PhotoRecord | null; blocked: boolean };
 };
 
 export class PhotosManager extends THREE.EventDispatcher<PhotosManagerEventMap> {
@@ -412,12 +485,19 @@ export class PhotosManager extends THREE.EventDispatcher<PhotosManagerEventMap> 
   }
 
   get readyForPrint(): boolean {
-    return (!this.chip || !!this.chip.markers) &&
-      (!this.photoRequested || !!this.selected?.original?.visible);
+    return (
+      (!this.chip || !!this.chip.markers) &&
+      (!this.photoRequested || !!this.selected?.original?.visible)
+    );
   }
 
   get photoLoading(): boolean {
     return this.photoRequested && !this.selectedPhotoDisplayed;
+  }
+
+  get videoPlaying(): boolean {
+    const video = this.selected?.original?.videoElement;
+    return !!video && !video.paused && !video.ended;
   }
 
   selectMarker(rec: PhotoRecord): void {
@@ -458,6 +538,7 @@ export class PhotosManager extends THREE.EventDispatcher<PhotosManagerEventMap> 
       this.scene.add(plane);
       this.updateGroundPlacement();
       this.dispatchEvent({ type: 'photoArrived', photo: pv.rec });
+      if (plane.videoElement) this.playSelectedVideo();
       this.dispatchEvent({ type: 'update' });
     } catch (error) {
       if (revision !== this.selectionRevision || chip !== this.chip) return;
@@ -468,6 +549,38 @@ export class PhotosManager extends THREE.EventDispatcher<PhotosManagerEventMap> 
         message: error instanceof Error ? error.message : 'Failed to display original photo.',
       });
     }
+  }
+
+  playSelectedVideo(): void {
+    const photo = this.selectedPhoto;
+    const video = this.selected?.original?.videoElement;
+    if (!photo || !video) return;
+    const isCurrentVideo = () =>
+      this.selectedPhoto?.id === photo.id && this.selected?.original?.videoElement === video;
+    void video
+      .play()
+      .then(() => {
+        if (isCurrentVideo())
+          this.dispatchEvent({ type: 'videoPlaybackChanged', photo, blocked: false });
+      })
+      .catch((error: unknown) => {
+        if (!isCurrentVideo()) return;
+        if (
+          typeof error === 'object' &&
+          error !== null &&
+          'name' in error &&
+          error.name === 'NotAllowedError'
+        ) {
+          this.dispatchEvent({ type: 'videoPlaybackChanged', photo, blocked: true });
+          return;
+        }
+        console.error('Video playback failed:', error);
+        this.dispatchEvent({ type: 'videoPlaybackChanged', photo, blocked: false });
+        this.dispatchEvent({
+          type: 'photoFailed',
+          message: `Video playback failed. ${error instanceof Error ? error.message : 'Unsupported video format.'}`,
+        });
+      });
   }
 
   updateGroundPlacement(): void {
@@ -511,21 +624,34 @@ export class PhotosManager extends THREE.EventDispatcher<PhotosManagerEventMap> 
     raycaster.setFromCamera(mouse, this.camera);
     if (this.photoIntersection(raycaster)) return null;
     const cameraMatrix = new THREE.Matrix4().multiplyMatrices(
-      this.camera.projectionMatrix, this.camera.matrixWorldInverse,
+      this.camera.projectionMatrix,
+      this.camera.matrixWorldInverse,
     );
     if (this.markerGroupChip !== this.chip || !cameraMatrix.equals(this.markerGroupCamera)) {
       this.markerGroups = buildPhotoMarkerGroups(photos, this.camera);
       this.markerGroupCamera.copy(cameraMatrix);
       this.markerGroupChip = this.chip;
     }
-    return this.markerGroups.find((group) => group.bounds.some((box) =>
-      mouse.x >= box.left && mouse.x <= box.right && mouse.y >= box.bottom && mouse.y <= box.top,
-    )) ?? null;
+    return (
+      this.markerGroups.find((group) =>
+        group.bounds.some(
+          (box) =>
+            mouse.x >= box.left &&
+            mouse.x <= box.right &&
+            mouse.y >= box.bottom &&
+            mouse.y <= box.top,
+        ),
+      ) ?? null
+    );
   }
 
   setHoveredPhotos(photos: readonly PhotoRecord[]): void {
     const ids = new Set(photos.map((photo) => photo.id));
-    if (ids.size === this.hoveredPhotoIds.size && [...ids].every((id) => this.hoveredPhotoIds.has(id))) return;
+    if (
+      ids.size === this.hoveredPhotoIds.size &&
+      [...ids].every((id) => this.hoveredPhotoIds.has(id))
+    )
+      return;
     this.hoveredPhotoIds = ids;
     this.updateMarkerStates();
   }
@@ -572,8 +698,8 @@ export class PhotosManager extends THREE.EventDispatcher<PhotosManagerEventMap> 
     const radius = plane.photoUniforms.uOuterRadius.value;
     const x = Math.abs((uv.x - 0.5) * size.x) - size.x / 2 + radius;
     const y = Math.abs((uv.y - 0.5) * size.y) - size.y / 2 + radius;
-    const distance = Math.hypot(Math.max(x, 0), Math.max(y, 0)) +
-      Math.min(Math.max(x, y), 0) - radius;
+    const distance =
+      Math.hypot(Math.max(x, 0), Math.max(y, 0)) + Math.min(Math.max(x, y), 0) - radius;
     return distance < 0 ? hit : null;
   }
 
@@ -593,7 +719,10 @@ export class PhotosManager extends THREE.EventDispatcher<PhotosManagerEventMap> 
         : 1;
       const eased = THREE.MathUtils.smoothstep(progress, 0, 1);
       const end = direction === 'incoming' ? 1 : 0;
-      this.setPhotoTransitionProgress(transition.plane, THREE.MathUtils.lerp(transition.from, end, eased));
+      this.setPhotoTransitionProgress(
+        transition.plane,
+        THREE.MathUtils.lerp(transition.from, end, eased),
+      );
       if (progress === 1) {
         this[direction] = null;
         if (direction === 'outgoing') disposePhotoPlane(transition.plane);
@@ -621,6 +750,7 @@ export class PhotosManager extends THREE.EventDispatcher<PhotosManagerEventMap> 
     const selected = this.selected;
     const photo = selected?.rec;
     const plane = selected?.original;
+    plane?.videoElement?.pause();
     this.incoming = null;
     if (this.outgoing) {
       disposePhotoPlane(this.outgoing.plane);
@@ -629,11 +759,16 @@ export class PhotosManager extends THREE.EventDispatcher<PhotosManagerEventMap> 
     if (plane && plane.visible && animate && this.shouldAnimate()) {
       selected.original = null;
       plane.material.depthWrite = false;
-      this.outgoing = { plane, from: plane.photoUniforms.uOpacity.value, startedAt: performance.now() };
+      this.outgoing = {
+        plane,
+        from: plane.photoUniforms.uOpacity.value,
+        startedAt: performance.now(),
+      };
     } else {
       selected?.dispose();
     }
     this.selected = null;
+    this.dispatchEvent({ type: 'videoPlaybackChanged', photo: null, blocked: false });
     this.dispatchEvent({ type: 'photoLoadingChanged', photo: null });
     this.updateMarkerStates();
     if (photo) this.dispatchEvent({ type: 'photoDeparted', photo });
@@ -641,12 +776,8 @@ export class PhotosManager extends THREE.EventDispatcher<PhotosManagerEventMap> 
 
   openChip(geoNode: JourneyGeoNode, center: LatLng): void {
     this.closeChip();
-    this.chip = new ChipView(
-      this.scene,
-      this.textureLoader,
-      geoNode,
-      center,
-      () => this.updateMarkerStates(),
+    this.chip = new ChipView(this.scene, this.textureLoader, geoNode, center, () =>
+      this.updateMarkerStates(),
     );
     this.dispatchEvent({ type: 'update' });
   }
