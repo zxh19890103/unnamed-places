@@ -11,7 +11,7 @@ import type {
   PhotoRecord,
 } from '@/photos/types';
 import { buildPhotoChipHierarchy, getChipLevelForMapZoom } from '@/photos/chips';
-import { BASE_URL } from '@/calc/constants';
+import { PHOTO_BASE_URL } from '@/calc/constants';
 import { createOpenStreetMapTileLayer } from '@/leafletTiles';
 
 type PhotosLoadMessage = {
@@ -256,5 +256,5 @@ export default function App() {
 }
 
 function getPhotoUrl(filePath: string): string {
-  return `${BASE_URL}/photos/thumb/${encodeURIComponent(filePath)}`;
+  return `${PHOTO_BASE_URL}/photos/thumb/${encodeURIComponent(filePath)}`;
 }

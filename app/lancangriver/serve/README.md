@@ -25,12 +25,27 @@ From `app/lancangriver/serve`:
 npm run dev
 ```
 
-Default listen port is `4050`.
+Development mode reloads the service when files under `src/` change and retries
+after a crash with a one-second delay. Stop it with Ctrl+C. `npm start` runs the
+service without the development watcher or automatic retries.
+
+The main API listens on port `4050` by default. The same service also starts a
+loopback-only photo listener at `http://localhost:4051`; the client uses it for
+photo requests. Existing `/photos` routes remain available on the main API.
+Both listeners must start successfully: if either port is unavailable, the service
+reports the error and shuts down. Stop the service to close both listeners.
 
 The service starts a supervised raster child process on a private loopback port and
 proxies `/raster` requests to it. The public API and tile cache locations remain
 unchanged. If the child exits unexpectedly, the service shuts down with an error;
-restart the service to recover. Stopping the service also stops the child.
+development mode retries automatically, while `npm start` requires a manual
+restart. Stopping the service also stops the child.
+
+For an uncached satellite tile, the raster service requests scale 4 and falls
+back to scale 2, then scale 1, only when the preceding request returns 404.
+The first successful image is cached under the existing tile path; other errors
+are reported without retrying at a different scale. Existing cached tiles are
+reused as-is.
 
 One-shot vector ingest job by canonical zoom-12 key:
 
@@ -71,7 +86,7 @@ This applies SQL files in `src/sql/migrations/` and creates the service tables a
 
 ## Environment Variables
 
-- `PORT`: service port (default `4050`)
+- `PORT`: main service port (default `4050`); must not conflict with photo port `4051`
 - `DATABASE_URL`: required for `/vector` (example: `postgres://user:pass@localhost:5432/lancangriver`)
 - `OPENTOPOGRAPHY_API_KEY` or `OPEN_TOPOGRAPHY_API_KEY`: required for DEM tile download
 - `VECTOR_INGEST_SOURCE` (optional): `osm` (default) or `overture`

@@ -1,6 +1,7 @@
 import './env.js';
 import express from 'express';
 import cors from 'cors';
+import { createServer } from 'node:http';
 import { getConfig } from './config.js';
 import {
   dbQuery,
@@ -270,9 +271,70 @@ export function createApp(options = {}) {
   return app;
 }
 
+export function createPhotoApp(options = {}) {
+  const app = express();
+  app.use(cors());
+  app.use(createPhotosRouter(options));
+  return app;
+}
+
+export async function startHttpServers({
+  app,
+  photoApp,
+  port,
+  photoPort = 4051,
+  onUnexpectedError = (error) => console.error('HTTP service failed:', error),
+}) {
+  if (port !== 0 && port === photoPort) {
+    throw new Error(`Main API port and photo port must differ (both are ${port})`);
+  }
+  const server = createServer(app);
+  const photoServer = createServer(photoApp);
+  const photoServerIpv6 = createServer(photoApp);
+  const servers = [server, photoServer, photoServerIpv6];
+  const listen = (target, listenPort, host) =>
+    new Promise((resolve, reject) => {
+      const onError = (error) => {
+        target.off('listening', onListening);
+        reject(error);
+      };
+      const onListening = () => {
+        target.off('error', onError);
+        target.on('error', onUnexpectedError);
+        resolve();
+      };
+      target.once('error', onError);
+      target.once('listening', onListening);
+      target.listen(listenPort, host);
+    });
+  const stop = async () => {
+    await Promise.all(
+      servers.filter((target) => target.listening).map((target) =>
+        new Promise((resolve, reject) => {
+          target.close((error) => (error ? reject(error) : resolve()));
+        }),
+      ),
+    );
+  };
+
+  try {
+    await listen(photoServer, photoPort, '127.0.0.1');
+    try {
+      await listen(photoServerIpv6, photoServer.address().port, '::1');
+    } catch (error) {
+      if (error.code !== 'EAFNOSUPPORT' && error.code !== 'EADDRNOTAVAIL') throw error;
+    }
+    await listen(server, port);
+  } catch (error) {
+    await stop();
+    throw error;
+  }
+  return { server, photoServer, photoServerIpv6, stop };
+}
+
 if (process.env.NODE_ENV !== 'test') {
   let rasterService;
-  let server;
+  let httpServers;
   let runners = [];
   let shuttingDown = false;
 
@@ -280,11 +342,9 @@ if (process.env.NODE_ENV !== 'test') {
     if (shuttingDown) return;
     shuttingDown = true;
     for (const runner of runners) runner.stop();
-    const serverClosed = server
-      ? new Promise((resolve) => server.close(resolve))
-      : Promise.resolve();
+    const serversClosed = httpServers ? httpServers.stop() : Promise.resolve();
     if (rasterService) await rasterService.stop();
-    await serverClosed;
+    await serversClosed;
     process.exit(exitCode);
   };
 
@@ -313,13 +373,18 @@ if (process.env.NODE_ENV !== 'test') {
     for (const runner of runners) runner.start();
 
     const app = createApp({ rasterRouter: rasterService.router });
-    server = app.listen(getConfig().port, () => {
-      console.log(`lancangriver service listening on ${getConfig().port}`);
+    const port = getConfig().port;
+    httpServers = await startHttpServers({
+      app,
+      photoApp: createPhotoApp(),
+      port,
+      onUnexpectedError: (error) => {
+        console.error('Lancangriver service failed:', error);
+        void shutdown(1);
+      },
     });
-    server.on('error', (error) => {
-      console.error('Lancangriver service failed:', error);
-      shutdown(1);
-    });
+    console.log(`lancangriver service listening on ${port}`);
+    console.log('lancangriver photo service listening on localhost:4051');
   } catch (error) {
     console.error('Failed to start Lancangriver service:', error);
     await shutdown(1);

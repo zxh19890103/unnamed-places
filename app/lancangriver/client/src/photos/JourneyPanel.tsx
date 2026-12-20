@@ -23,10 +23,10 @@ import {
   subscribePhotoFolders,
 } from './folders';
 import { buildJourneyDays } from './journey';
-import { BASE_URL } from '../calc/constants';
+import { PHOTO_BASE_URL } from '../calc/constants';
 
 function getThumbUrl(filePath: string): string {
-  return `${BASE_URL}/photos/thumb/${encodeURIComponent(filePath)}`;
+  return `${PHOTO_BASE_URL}/photos/thumb/${encodeURIComponent(filePath)}`;
 }
 
 export function JourneyPanel({

@@ -1,4 +1,4 @@
-import { BASE_URL } from '../calc/constants';
+import { PHOTO_BASE_URL } from '../calc/constants';
 import { normalizePhotoRecords } from './normalize';
 import type { PhotoRecord } from './types';
 import { readPhotoFolders } from './folders';
@@ -52,7 +52,7 @@ export async function loadPhotoFolders(
         uniqueRoots.slice(offset, offset + 2).map(async (root): Promise<PhotoFolderResult> => {
           try {
             const response = await fetch(
-              `${BASE_URL}/photos/geotagged?root=${encodeURIComponent(root)}&recursive=true`,
+              `${PHOTO_BASE_URL}/photos/geotagged?root=${encodeURIComponent(root)}&recursive=true`,
               { signal },
             );
             const body = await response.json();

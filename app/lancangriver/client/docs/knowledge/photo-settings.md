@@ -26,7 +26,8 @@ selections and original-photo modal snapshots are cleared on source replacement.
 
 ## Service and OS permissions
 
-Keep the local service running on port `4050`, including for Electron development.
+Keep the local service running on ports `4050` and `4051`, including for Electron development.
+The photo endpoints use the loopback-only listener on port `4051`.
 Directory browsing starts at the service user's home folder. Additional browser
 locations and trusted origins are configured on the service; see its
 [README](../../../serve/README.md).

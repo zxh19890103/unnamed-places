@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BASE_URL } from '../../calc/constants';
+import { PHOTO_BASE_URL } from '../../calc/constants';
 import { PhotoRecord } from '../../photos/types';
 import vertexShader from './shaders/photo.vert.glsl?raw';
 import fragmentShader from './shaders/photo.frag.glsl?raw';
@@ -14,7 +14,7 @@ export class PhotoMaterial extends THREE.ShaderMaterial {
     const { color = '#ffffff', rec } = params;
 
     const thumbId = encodeURIComponent(rec.filePath);
-    const thumbUrl = `${BASE_URL}/photos/thumb/${thumbId}`;
+    const thumbUrl = `${PHOTO_BASE_URL}/photos/thumb/${thumbId}`;
     const thumbTexture = textureLoader.load(thumbUrl);
 
     thumbTexture.wrapS = THREE.ClampToEdgeWrapping;

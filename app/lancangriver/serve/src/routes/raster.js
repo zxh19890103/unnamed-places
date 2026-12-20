@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { PNG } from 'pngjs';
 
-const DEFAULT_SATELLITE_URL_TEMPLATE = 'https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}&scale=4';
+const DEFAULT_SATELLITE_URL_TEMPLATE = 'https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}&scale={scale}';
 // https://www.mapzen.com/blog/terrain-tile-service/
 const DEFAULT_DEM_PNG_URL_TEMPLATE =
   'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
@@ -197,30 +197,41 @@ async function createTransparentTilePng() {
     .toBuffer();
 }
 
-async function downloadToFile(url, filePath, fetchImpl) {
+async function downloadToFile(urls, filePath, fetchImpl) {
   if (await isExistingPath(filePath)) {
     return { path: filePath, cached: true };
   }
 
   await ensureDirectory(filePath);
-  const response = await fetchImpl(url);
+  for (const [index, url] of urls.entries()) {
+    const response = await fetchImpl(url);
 
-  if (!response.ok) {
-    throw new Error(`Failed to download ${url}: ${response.status}`);
+    if (response.status === 404 && index < urls.length - 1) {
+      await response.body?.cancel();
+      continue;
+    }
+
+    if (!response.ok) {
+      throw new Error(`Failed to download ${url}: ${response.status}`);
+    }
+
+    const buffer = Buffer.from(await response.arrayBuffer());
+    await writeAtomicFile(filePath, buffer);
+
+    return { path: filePath, cached: false };
   }
 
-  const buffer = Buffer.from(await response.arrayBuffer());
-  await writeAtomicFile(filePath, buffer);
-
-  return { path: filePath, cached: false };
+  throw new Error('No download URLs were provided');
 }
 
 async function defaultFetchSatelliteTile(z, x, y, rasterOptions) {
   const { rasterRoot, fetchImpl, satelliteUrlTemplate } = rasterOptions;
   const { satellitePath } = buildRasterPaths(rasterRoot, z, x, y);
-  const url = templateUrl(satelliteUrlTemplate, { z, x, y });
+  const urls = [...new Set(
+    [4, 2, 1].map((scale) => templateUrl(satelliteUrlTemplate, { z, x, y, scale })),
+  )];
 
-  return downloadToFile(url, satellitePath, fetchImpl);
+  return downloadToFile(urls, satellitePath, fetchImpl);
 }
 
 async function defaultFetchDemPngTile(z, x, y, rasterOptions) {
@@ -228,7 +239,7 @@ async function defaultFetchDemPngTile(z, x, y, rasterOptions) {
   const { demPngPath } = buildRasterPaths(rasterRoot, z, x, y);
   const url = templateUrl(demPngUrlTemplate, { z, x, y });
 
-  return downloadToFile(url, demPngPath, fetchImpl);
+  return downloadToFile([url], demPngPath, fetchImpl);
 }
 
 async function defaultCleanSatelliteTile(inputPath, rasterOptions) {
@@ -828,7 +839,7 @@ export function createRasterRouter(options = {}) {
         ...result,
       });
     } catch (_error) {
-      sendRasterError(res, 500, 'SATELLITE_TILE_FAILED', 'Internal server error');
+      sendRasterError(res, 500, 'SATELLITE_TILE_FAILED', 'Internal server error', _error);
     }
   });
 

@@ -24,7 +24,8 @@ const pagesCfg = {
 
 const pages = new Map(
   Object.entries(pagesCfg).flatMap((page) => {
-    const value = { file: page[1] + '/index.html', folder: page[1] };
+    const folder = page[1].replace(/^\./, '');
+    const value = { file: folder + '/index.html', folder };
     return [
       ['/' + page[0], value],
       ['/' + page[0] + '.html', value],
@@ -44,24 +45,27 @@ export default defineConfig({
     tailwindcss(),
     {
       name: 'html-route-aliases',
-      transformIndexHtml: (html, ctx) => {
-        const url = new URL(ctx.originalUrl, 'http://0.0.0.0:3000');
-        const page = pages.get(url.pathname);
-        if (page) {
-          return html.replace(
-            '<script type="module" src="./main.tsx"></script>',
-            `<script type="module" src="${page.folder}/main.tsx"></script>`,
-          );
-        } else {
-          return html;
-        }
+      transformIndexHtml: {
+        order: 'pre',
+        handler(html, ctx) {
+          const url = new URL(ctx.originalUrl, 'http://0.0.0.0:3000');
+          const page = pages.get(url.pathname);
+          if (page) {
+            return html.replace(
+              '<script type="module" src="./main.tsx"></script>',
+              `<script type="module" src="${page.folder}/main.tsx"></script>`,
+            );
+          } else {
+            return html;
+          }
+        },
       },
       configureServer(server) {
         server.middlewares.use((req, _res, next) => {
           const url = new URL(req.url, 'http://0.0.0.0:3000');
           if (pages.has(url.pathname)) {
             const page = pages.get(url.pathname);
-            req.url = page.file;
+            req.url = page.file + url.search;
           }
 
           next();

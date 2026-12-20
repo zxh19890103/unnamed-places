@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
@@ -40,6 +40,96 @@ describe('GET /raster/satellite/:z/:x/:y', () => {
       created: true,
     });
     expect(fetchTile).toHaveBeenCalledWith(11, 1024, 768);
+  });
+});
+
+describe('satellite download fallback', () => {
+  it.each([
+    { statuses: [200], scales: [4] },
+    { statuses: [404, 200], scales: [4, 2] },
+    { statuses: [404, 404, 200], scales: [4, 2, 1] },
+  ])('tries scales $scales and caches the successful image', async ({ statuses, scales }) => {
+    const tempRoot = await mkdtemp(join(tmpdir(), 'lancangriver-satellite-'));
+    const image = Buffer.from('satellite image');
+    const fetchImpl = vi.fn();
+    for (const status of statuses) {
+      fetchImpl.mockResolvedValueOnce(new Response(status === 200 ? image : null, { status }));
+    }
+
+    try {
+      const app = createApp({ raster: { rasterRoot: tempRoot, fetchImpl } });
+      const first = await request(app).get('/raster/satellite/14/13369/7137.jpeg');
+      const cached = await request(app).get('/raster/satellite/14/13369/7137.jpeg');
+
+      expect(first.status).toBe(200);
+      expect(first.body).toEqual(image);
+      expect(cached.status).toBe(200);
+      expect(cached.body).toEqual(image);
+      expect(fetchImpl.mock.calls.map(([url]) => Number(url.match(/&scale=(\d+)/)[1]))).toEqual(scales);
+      expect(await readFile(join(tempRoot, '14', '13369', '7137', 'satellite.jpeg'))).toEqual(image);
+    } finally {
+      await rm(tempRoot, { recursive: true, force: true });
+    }
+  });
+
+  it.each([
+    { statuses: [404, 404, 404], scales: [4, 2, 1] },
+    { statuses: [404, 503], scales: [4, 2] },
+  ])('returns an error without caching for upstream statuses $statuses', async ({ statuses, scales }) => {
+    const tempRoot = await mkdtemp(join(tmpdir(), 'lancangriver-satellite-'));
+    const fetchImpl = vi.fn();
+    for (const status of statuses) {
+      fetchImpl.mockResolvedValueOnce(new Response(null, { status }));
+    }
+
+    try {
+      const app = createApp({ raster: { rasterRoot: tempRoot, fetchImpl } });
+      const response = await request(app).get('/raster/satellite/14/13369/7137');
+
+      expect(response.status).toBe(500);
+      expect(response.body.error.code).toBe('SATELLITE_TILE_FAILED');
+      expect(fetchImpl.mock.calls.map(([url]) => Number(url.match(/&scale=(\d+)/)[1]))).toEqual(scales);
+      await expect(readFile(join(tempRoot, '14', '13369', '7137', 'satellite.jpeg')))
+        .rejects.toMatchObject({ code: 'ENOENT' });
+    } finally {
+      await rm(tempRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('does not retry a network failure', async () => {
+    const tempRoot = await mkdtemp(join(tmpdir(), 'lancangriver-satellite-'));
+    const fetchImpl = vi.fn().mockRejectedValue(new Error('network failure'));
+
+    try {
+      const app = createApp({ raster: { rasterRoot: tempRoot, fetchImpl } });
+      const response = await request(app).get('/raster/satellite/14/13369/7137');
+
+      expect(response.status).toBe(500);
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+    } finally {
+      await rm(tempRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('does not retry an identical custom template URL', async () => {
+    const tempRoot = await mkdtemp(join(tmpdir(), 'lancangriver-satellite-'));
+    const fetchImpl = vi.fn().mockResolvedValue(new Response(null, { status: 404 }));
+
+    try {
+      const app = createApp({
+        raster: {
+          rasterRoot: tempRoot,
+          fetchImpl,
+          satelliteUrlTemplate: 'https://tiles.example/{z}/{x}/{y}.jpeg',
+        },
+      });
+      const response = await request(app).get('/raster/satellite/14/13369/7137');
+
+      expect(response.status).toBe(500);
+      expect(fetchImpl).toHaveBeenCalledExactlyOnceWith('https://tiles.example/14/13369/7137.jpeg');
+    } finally {
+      await rm(tempRoot, { recursive: true, force: true });
+    }
   });
 });
 

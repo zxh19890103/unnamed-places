@@ -1,7 +1,7 @@
-import { BASE_URL, EARTH_RADIUS } from '@/calc/constants';
+import { BASE_URL, EARTH_RADIUS, PHOTO_BASE_URL } from '@/calc/constants';
 
 export function getPhotoUrl(kind: 'thumb' | 'original', filePath: string): string {
-  return `${BASE_URL}/photos/${kind}/${encodeURIComponent(filePath)}`;
+  return `${PHOTO_BASE_URL}/photos/${kind}/${encodeURIComponent(filePath)}`;
 }
 
 export function latLngToTileXY(lat: number, lng: number, zoom: number): { x: number; y: number } {

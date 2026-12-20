@@ -9,7 +9,7 @@ import {
   TrashIcon,
 } from '@radix-ui/react-icons';
 import { Button, IconButton, Tooltip } from '@/_components';
-import { BASE_URL } from '@/calc/constants';
+import { PHOTO_BASE_URL } from '@/calc/constants';
 import { BackgroundMusicSettings } from './BackgroundMusicSettings';
 import {
   readPhotoFolders,
@@ -165,7 +165,7 @@ function FolderBrowser({
     if (request.offset === 0) setListing(null);
     const params = new URLSearchParams({ offset: String(request.offset) });
     if (request.path) params.set('path', request.path);
-    void fetch(`${BASE_URL}/photos/directories?${params}`, { signal: controller.signal })
+    void fetch(`${PHOTO_BASE_URL}/photos/directories?${params}`, { signal: controller.signal })
       .then(async (response) => {
         const body = await response.json();
         if (!response.ok)

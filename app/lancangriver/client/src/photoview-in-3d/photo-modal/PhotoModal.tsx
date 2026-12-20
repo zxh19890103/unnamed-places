@@ -11,7 +11,7 @@ import {
   ZoomOutIcon,
 } from '@radix-ui/react-icons';
 import type { PhotoRecord } from '@/photos/types';
-import { BASE_URL } from '@/calc/constants';
+import { PHOTO_BASE_URL } from '@/calc/constants';
 import type { ExifData } from '../photos/_photo';
 import { PhotoFilmstrip } from './PhotoFilmstrip';
 import { PhotoViewport, type PhotoViewportHandle } from './PhotoViewport';
@@ -103,7 +103,7 @@ export function PhotoModal({ photo: initialPhoto, photos, osmBbox, onClose }: Ph
     }
 
     setExifLoading(true);
-    fetch(`${BASE_URL}/photos/exif/${encodeURIComponent(filePath)}`)
+    fetch(`${PHOTO_BASE_URL}/photos/exif/${encodeURIComponent(filePath)}`)
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { exif: ExifData } | null) => {
         if (!cancelled && data?.exif) {

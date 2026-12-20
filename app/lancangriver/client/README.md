@@ -21,7 +21,7 @@ Browser client for exploring Lancangriver map, terrain, imagery, and vector data
 
 - Node.js 18+
 - npm
-- Service running (default expected base URL: `http://localhost:4050`);
+- Service running (main API: `http://localhost:4050`; photos: `http://localhost:4051`);
   see the [service README](../serve/README.md) for setup.
 
 Run the following client commands from `app/lancangriver/client`.
