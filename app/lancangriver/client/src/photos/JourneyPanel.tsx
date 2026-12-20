@@ -13,6 +13,7 @@ import {
   CaretRightIcon,
   GearIcon,
   ReloadIcon,
+  SewingPinIcon,
 } from '@radix-ui/react-icons';
 import { useEffect, useRef, useState } from 'react';
 import { loadPhotoFolders, mergePhotoFolderResults, type PhotoFolderResult } from './sources';
@@ -361,18 +362,29 @@ export function JourneyPanel({
                       onClick={() => onToggleGeo(geoNode.chipKey)}
                       aria-expanded={isOpen}
                       className={`flex w-full items-center justify-between gap-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-jade-river ${
-                        slateSelection && isOpen ? 'rounded-lg bg-slate-800 px-2 py-1 text-white' : ''
+                        slateSelection && isOpen ? 'rounded-lg px-2 text-jade-text py-1' : ''
                       }`}
                     >
-                      <span className={`min-w-0 truncate text-sm font-medium ${slateSelection && isOpen ? 'text-white' : 'text-jade-text'}`}>
-                        {geoNode.displayLabel}
-                      </span>
+                      <div className=" flex items-center">
+                        <span className=" grow-0 w-4">
+                          <SewingPinIcon className="size-4" aria-hidden="true" />
+                        </span>
+                        <span
+                          className={`min-w-0 truncate text-sm font-medium ${slateSelection && isOpen ? '' : 'text-jade-text'}`}
+                        >
+                          {geoNode.displayLabel}
+                        </span>
+                      </div>
                       <div className="flex items-center gap-2">
-                        <span className={`shrink-0 text-xs tabular-nums ${slateSelection && isOpen ? 'text-slate-200' : 'text-jade-text-muted'}`}>
+                        <span
+                          className={`shrink-0 text-xs tabular-nums ${slateSelection && isOpen ? '' : 'text-jade-text-muted'}`}
+                        >
                           {geoNode.photoCount} photos
                         </span>
                         {isOpen ? (
-                          <CaretDownIcon className={`shrink-0 ${slateSelection ? 'text-slate-200' : 'text-jade-text-muted'}`} />
+                          <CaretDownIcon
+                            className={`shrink-0 ${slateSelection ? '' : 'text-jade-text-muted'}`}
+                          />
                         ) : (
                           <CaretRightIcon className="shrink-0 text-jade-text-muted" />
                         )}
@@ -398,7 +410,11 @@ export function JourneyPanel({
                                       onClick={() => onPhotoClick(photo, geoNode)}
                                       aria-pressed={isSelected}
                                       className={`h-16 w-16 shrink-0 overflow-hidden ring ring-offset-1 rounded-md transition-opacity hover:ring-slate-950 ${
-                                        isSelected ? (slateSelection ? 'ring-2 ring-slate-800' : 'ring-slate-950') : 'ring-slate-300'
+                                        isSelected
+                                          ? slateSelection
+                                            ? 'ring-2 ring-slate-800'
+                                            : 'ring-slate-950'
+                                          : 'ring-slate-300'
                                       }`}
                                     >
                                       <img

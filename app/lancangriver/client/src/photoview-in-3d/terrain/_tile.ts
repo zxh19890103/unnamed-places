@@ -1123,7 +1123,7 @@ export const tileFragmentShader = /*glsl */ `
       * smoothstep(-0.309016994, 0.0, lightDir.y)
       * (1.0 - smoothstep(0.139173101, 0.559192903, lightDir.y));
     hillshade += min(vec3(lowSunFill), max(vec3(1.5) - hillshade, vec3(0.0)));
-    finalColor *= mix(vec3(1.0), hillshade, 0.3);
+    finalColor *= hillshade;
 
     gl_FragColor = vec4(finalColor, 1.0);
 

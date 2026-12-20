@@ -69,6 +69,16 @@ The left-side PhotoView toolbar provides icon buttons for the current location,
 showing or hiding and focusing the displayed photo, original photos, PNG export, the photo map, and
 creating OSM jobs. Hover or focus an available button to see its label.
 
+The **Current local-time sunlight** sun button uses the current instant and
+scene location to calculate the sun position. While selected, it refreshes once
+per minute and when the scene location changes. Its label shows the current
+local clock at that location as `HH:mm D/M`, even if photo-time sunlight
+temporarily overrides the scene lighting. Select it again to restore the
+approximate default lighting at 13:40. The calculation uses the actual instant,
+regardless of the browser's timezone; the scene's lighting is an approximation.
+The button is disabled during Photo Journey, where photo-time sunlight can
+temporarily override it.
+
 The bottom toolbar's **Reset camera** restores the startup view over the current
 terrain grid: 3,800 scene meters from its center at a 45-degree elevation angle,
 looking north. It preserves the current location, selected photo, layer visibility,

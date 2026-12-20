@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import tzLookup from 'tz-lookup';
 import type { PhotoRecord } from '@/photos/types';
 import { JourneyPanel } from '@/photos/JourneyPanel';
 import '@/styles.css';
@@ -39,7 +40,59 @@ export default function App() {
   const [printError, setPrintError] = useState<string | null>(null);
   const [isTourActive, setIsTourActive] = useState(false);
   const [isTourMinimized, setIsTourMinimized] = useState(false);
+  const [currentTimeSunlight, setCurrentTimeSunlight] = useState(false);
+  const [sunlightClock, setSunlightClock] = useState<{ label: string; instant: string; timeZone: string } | null>(null);
   const [exploreLocation, setExploreLocation] = useState<ExploreLocation | null>(EXPLORE_LOCATIONS[0]);
+
+  useEffect(() => {
+    if (!viewer || !currentTimeSunlight) return;
+    let timer: number | undefined;
+    const updateSunlight = () => {
+      window.clearTimeout(timer);
+      try {
+        const location = viewer.tileGrid?.chip;
+        if (!location) throw new Error('Current sunlight requires a scene location.');
+        const instant = new Date();
+        const timeZone = tzLookup(location.lat, location.lng);
+        const parts = new Intl.DateTimeFormat('en-GB', {
+          timeZone,
+          hour: '2-digit',
+          minute: '2-digit',
+          hourCycle: 'h23',
+          day: 'numeric',
+          month: 'numeric',
+        }).formatToParts(instant);
+        const part = (type: Intl.DateTimeFormatPartTypes) => {
+          const value = parts.find((item) => item.type === type)?.value;
+          if (!value) throw new Error(`Could not format local ${type}.`);
+          return value;
+        };
+        viewer.setCurrentTimeSunlight(true, instant);
+        setSunlightClock({
+          label: `${part('hour')}:${part('minute')} ${Number(part('day'))}/${Number(part('month'))}`,
+          instant: instant.toISOString(),
+          timeZone,
+        });
+        timer = window.setTimeout(updateSunlight, 60_000 - (Date.now() % 60_000));
+      } catch (error) {
+        console.error('Failed to update current-time sunlight:', error);
+        setPhotoError(error instanceof Error ? error.message : 'Could not update current-time sunlight.');
+        setCurrentTimeSunlight(false);
+      }
+    };
+    const handleVisibility = () => {
+      if (!document.hidden) updateSunlight();
+    };
+    viewer.addEventListener('locationChanged', updateSunlight);
+    document.addEventListener('visibilitychange', handleVisibility);
+    updateSunlight();
+    return () => {
+      window.clearTimeout(timer);
+      viewer.removeEventListener('locationChanged', updateSunlight);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      viewer.setCurrentTimeSunlight(false);
+    };
+  }, [viewer, currentTimeSunlight, setPhotoError]);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalActivePhoto, setModalActivePhoto] = useState<PhotoRecord | null>(null);
@@ -221,8 +274,15 @@ export default function App() {
           hasCurrentGeoNode={!!currentGeoNode}
           isPrinting={printProgress !== null}
           disabled={isTourActive}
+          currentTimeSunlight={currentTimeSunlight}
+          sunlightClock={sunlightClock}
           result={result}
           onCurrentGeo={handleCurrentGeo}
+          onToggleCurrentTimeSunlight={() => {
+            setPhotoError(null);
+            setSunlightClock(null);
+            setCurrentTimeSunlight((previous) => !previous);
+          }}
           onOpenPhotoModal={handleOpenPhotoModal}
           onPrint={handlePrint}
           onGeoOpenByKey={handleGeoOpenByKey}

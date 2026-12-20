@@ -4,6 +4,7 @@ import {
   EyeClosedIcon,
   EyeOpenIcon,
   ImageIcon,
+  SunIcon,
   TargetIcon,
 } from '@radix-ui/react-icons';
 import type { ReactNode } from 'react';
@@ -23,8 +24,11 @@ type Props = {
   hasCurrentGeoNode: boolean;
   isPrinting: boolean;
   disabled: boolean;
+  currentTimeSunlight: boolean;
+  sunlightClock: { label: string; instant: string; timeZone: string } | null;
   result: JourneyBuildResult | null;
   onCurrentGeo: () => void;
+  onToggleCurrentTimeSunlight: () => void;
   onOpenPhotoModal: () => void;
   onPrint: () => void;
   onGeoOpenByKey: (key: string) => void;
@@ -41,8 +45,11 @@ export function PhotoActions({
   hasCurrentGeoNode,
   isPrinting,
   disabled,
+  currentTimeSunlight,
+  sunlightClock,
   result,
   onCurrentGeo,
+  onToggleCurrentTimeSunlight,
   onOpenPhotoModal,
   onPrint,
   onGeoOpenByKey,
@@ -67,6 +74,31 @@ export function PhotoActions({
           </IconButton>
         </span>
       </Tooltip>
+      <span className="relative inline-flex">
+        <Tooltip label={currentTimeSunlight ? 'Reset sunlight to default' : 'Use current local-time sunlight'} side="right">
+          <span className="inline-flex">
+            <IconButton
+              size="lg"
+              aria-label="Current local-time sunlight"
+              aria-pressed={currentTimeSunlight}
+              variant={currentTimeSunlight ? 'selected' : 'default'}
+              disabled={disabled || !viewer}
+              onClick={onToggleCurrentTimeSunlight}
+            >
+              <SunIcon className="size-5" aria-hidden="true" />
+            </IconButton>
+          </span>
+        </Tooltip>
+        {currentTimeSunlight && sunlightClock && (
+          <time
+            dateTime={sunlightClock.instant}
+            aria-label={`Current local time in ${sunlightClock.timeZone}: ${sunlightClock.label}`}
+            className="pointer-events-none absolute left-1/2 top-full -mt-0.5 -translate-x-1/2 whitespace-nowrap rounded bg-jade-panel/95 px-0.5 text-[9px] leading-3 tabular-nums text-jade-text shadow"
+          >
+            {sunlightClock.label}
+          </time>
+        )}
+      </span>
       <Tooltip label={photoState.requested ? 'Hide photo' : 'Show photo'} side="right">
         <span className="inline-flex">
           <IconButton

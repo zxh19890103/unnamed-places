@@ -78,6 +78,7 @@ export interface PhotoviewViewerOptions {
 type ViewerEvents = {
   cameraInterrupted: {};
   sceneChanged: {};
+  locationChanged: {};
 };
 
 export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
@@ -131,6 +132,7 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
   private markerPreview: PhotoMarkerPreviewState | null = null;
   private markerPreviewEntered = false;
   private photoSelectionRevision = 0;
+  private currentTimeSunlight = false;
   private photoSunlight: PhotoRecord | null = null;
   private readonly cameraTransition = new CameraTransition();
   private cameraTransitionComplete: ((finished: boolean) => void) | null = null;
@@ -322,7 +324,8 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
       this.mapControls.enabled = mapEnabled;
       this.timer.reset();
       this.resizeHandler();
-      this.renderer.render(this.scene, this.camera);
+      if (this.currentTimeSunlight && !this.photoSunlight) this.applyBaseSunlight();
+      else this.renderer.render(this.scene, this.camera);
     };
     try {
       const deadline = performance.now() + 60_000;
@@ -498,15 +501,32 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
     this.syncSolarAppearance();
   }
 
+  setCurrentTimeSunlight(enabled: boolean, instant = new Date()) {
+    if (enabled && !this._tileGrid) throw new Error('Current sunlight requires a scene location.');
+    this.currentTimeSunlight = enabled;
+    if (!this.photoSunlight && !this.printActive) this.applyBaseSunlight(instant);
+  }
+
   setPhotoSunlight(photo: PhotoRecord | null) {
     if (!photo) {
-      this.setDaytime(DEFAULT_DAYTIME);
+      this.photoSunlight = null;
+      this.applyBaseSunlight();
       return;
     }
     const time = captureTime(photo);
     if (time === null) throw new Error('Photo sunlight requires a capture time with a timezone.');
     setSolarDateTime(new Date(time), { lat: photo.lat, lng: photo.lng });
     this.photoSunlight = photo;
+    this.syncSolarAppearance();
+  }
+
+  private applyBaseSunlight(instant = new Date()) {
+    if (this.currentTimeSunlight) {
+      if (!this._tileGrid) throw new Error('Current sunlight requires a scene location.');
+      setSolarDateTime(instant, this._tileGrid.chip);
+    } else {
+      setSolarDaytime(DEFAULT_DAYTIME);
+    }
     this.syncSolarAppearance();
   }
 
@@ -1032,6 +1052,7 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
       disposeGridTile(previousTileGrid);
     }
     this._tileGrid = tileGrid;
+    if (this.currentTimeSunlight && !this.photoSunlight) this.applyBaseSunlight();
     tileGrid.addEventListener('terrainChanged', () => {
       if (this.isDisposed || this._tileGrid !== tileGrid) return;
       this.photosManager.updateGroundPlacement();
@@ -1053,12 +1074,14 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
       sky.position.copy(center);
 
       if (this.photoSunlight) this.setPhotoSunlight(this.photoSunlight);
+      else if (this.currentTimeSunlight) this.applyBaseSunlight();
       else this.syncSolarAppearance();
       this.setCloudsEnabled(this.cloudsEnabled);
     };
 
     this.vectorLoad = this.fetchVectors(tileGrid);
 
+    this.dispatchEvent({ type: 'locationChanged' });
     return tileGrid;
   }
 

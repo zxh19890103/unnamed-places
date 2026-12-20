@@ -42,8 +42,9 @@ for readability even at night; this is not physically dark night lighting.
 It preserves imagery contrast and does not brighten the sky or change the sun.
 Where natural illumination exceeds the minimum, it remains unchanged.
 The sun updates when navigating photos, even while paused. Unchecking the option,
-exiting the journey, or externally changing/closing the chip restores `DEFAULT_DAYTIME`
-(`13:00`) and the existing approximate default lighting. This does not change
-the separate Explore/globe sky's `localTime` setting.
+exiting the journey, or externally changing/closing the chip restores current-time
+sunlight if the left-side sun button is enabled; otherwise it restores the
+approximate `DEFAULT_DAYTIME` lighting (`13:40`). This does not change the
+separate Explore/globe sky's `localTime` setting.
 
 [Journey playback](./journey-playback.md) | [Client README](../../README.md)
