@@ -17,14 +17,12 @@ import { usePhotoViewer } from './viewer/usePhotoViewer';
 import { usePhotoJourney } from './usePhotoJourney';
 import { PhotoMarkerPreview } from './photos/PhotoMarkerPreview';
 import { PhotoTour } from './photo-tour/PhotoTour';
-import { ExploreLocations } from './ExploreLocations';
 import { ExploreLocationInfo } from './ExploreLocationInfo';
 import { EXPLORE_LOCATIONS, type ExploreLocation } from './_exploreLocations';
 import type { LatLng } from './terrain/_tile';
 
 export default function App() {
   const printAbortRef = useRef<AbortController | null>(null);
-  const timelineRef = useRef<HTMLDivElement>(null);
   const {
     mountRef,
     viewer,
@@ -267,7 +265,6 @@ export default function App() {
         )}
 
         <div
-          ref={timelineRef}
           hidden={isTourActive}
           className={`pointer-events-auto fixed right-4 top-4 z-20 ${
             showExploreInfo
@@ -278,18 +275,14 @@ export default function App() {
           <JourneyPanel motions={false} byDay={false} slateSelection capacities={capacities} />
         </div>
 
-        <ExploreLocations
-          hidden={isTourActive || isModalOpen || printProgress !== null}
-          disabled={!viewer}
-          onSelect={handleExploreSelect}
-          timelineRef={timelineRef}
-        />
-
         <MapControlsBar
           hidden={isTourMinimized}
           viewer={viewer}
           controlsMode={controlsMode}
           onControlsModeChange={switchControls}
+          exploreHidden={isTourActive || isModalOpen || printProgress !== null}
+          exploreLocation={exploreLocation}
+          onExploreSelect={handleExploreSelect}
         />
 
         <PhotoActions

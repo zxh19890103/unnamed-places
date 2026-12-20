@@ -88,6 +88,7 @@ type ViewerEvents = {
   cameraInterrupted: {};
   sceneChanged: {};
   locationChanged: {};
+  autoRotateChanged: { enabled: boolean };
 };
 
 export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
@@ -239,7 +240,7 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
     const initialChip = options.initialChip ?? EXPLORE_LOCATIONS[0];
     this.setupTileGrid(initialChip);
     this.orbitControls.autoRotateSpeed = INITIAL_CAMERA_AUTO_ROTATE_SPEED;
-    this.orbitControls.autoRotate = INITIAL_CAMERA_AUTO_ROTATE && !this.reducedMotion.matches;
+    this.setAutoRotate(INITIAL_CAMERA_AUTO_ROTATE && !this.reducedMotion.matches);
 
     const onControlsEnd = () => {
       this._tileGrid?.onEyesMove(this.camera);
@@ -272,6 +273,23 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
 
   get currentControls(): OrbitControls | MapControls {
     return this._currentControls;
+  }
+
+  get autoRotate(): boolean {
+    return this._currentControls.autoRotate;
+  }
+
+  private setAutoRotate(enabled: boolean): void {
+    if (this._currentControls.autoRotate === enabled) return;
+    this._currentControls.autoRotate = enabled;
+    this.dispatchEvent({ type: 'autoRotateChanged', enabled });
+  }
+
+  toggleAutoRotate(): void {
+    if (this.isDisposed || this.printActive) return;
+    this.dispatchEvent({ type: 'cameraInterrupted' });
+    this.cancelCameraTransition();
+    this.setAutoRotate(!this.autoRotate);
   }
 
   updatePrintViewport(width: number, height: number) {
@@ -380,6 +398,9 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
 
     this.cameraGestureActive = false;
     targetControls.target.copy(this._currentControls.target);
+    targetControls.autoRotate = this._currentControls.autoRotate;
+    targetControls.autoRotateSpeed = this._currentControls.autoRotateSpeed;
+    this._currentControls.autoRotate = false;
 
     this._currentControls.enabled = false;
     targetControls.enabled = true;
@@ -399,7 +420,7 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
 
   resetCameraView(animate = true) {
     if (this.isDisposed || this.printActive) return;
-    this.orbitControls.autoRotate = false;
+    this.setAutoRotate(false);
     this.dispatchEvent({ type: 'cameraInterrupted' });
     this.photoSelectionRevision++;
     const position = new THREE.Vector3(
@@ -580,7 +601,7 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
     this.photoSelectionRevision++;
     this.cancelCameraTransition();
     this.photosManager.closeChip();
-    const autoRotate = this.orbitControls.autoRotate;
+    const autoRotate = this.autoRotate;
     const previousChip = this._tileGrid?.chip;
     const defaultLocation = EXPLORE_LOCATIONS[0];
     const returningToDefault =
@@ -589,7 +610,7 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
       (previousChip?.lat !== latlng.lat || previousChip.lng !== latlng.lng);
     this.setupTileGrid(latlng);
     if (preserveCamera) {
-      this.orbitControls.autoRotate = autoRotate;
+      this.setAutoRotate(autoRotate);
       if (returningToDefault) {
         const target = this._currentControls.target;
         const direction = this.camera.position.clone().sub(target);
@@ -1132,7 +1153,7 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
   };
 
   private setupTileGrid(chip: LatLng): TileGrid {
-    this.orbitControls.autoRotate = false;
+    this.setAutoRotate(false);
     this.cleanupVectors();
     this.tileGridReady = false;
     this.removeClouds();

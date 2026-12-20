@@ -1,80 +1,60 @@
-import { useLayoutEffect, useRef, useState } from 'react';
-import type { RefObject } from 'react';
+import * as RadixPopover from '@radix-ui/react-popover';
+import { CheckIcon } from '@radix-ui/react-icons';
+import { Popover } from '@/_components';
 import { EXPLORE_LOCATIONS, type ExploreLocation } from './_exploreLocations';
-import type { LatLng } from './terrain/_tile';
 
 type Props = {
-  hidden: boolean;
   disabled: boolean;
+  selectedLocation: ExploreLocation | null;
   onSelect: (location: ExploreLocation) => void;
-  timelineRef: RefObject<HTMLDivElement | null>;
 };
 
-function locationKey({ lat, lng }: LatLng): string {
-  return `${lat}, ${lng}`;
-}
-
-export function ExploreLocations({ hidden, disabled, onSelect, timelineRef }: Props) {
-  const navRef = useRef<HTMLElement>(null);
-  const [placement, setPlacement] = useState({ top: 16, center: 0, maxHeight: 0 });
-
-  useLayoutEffect(() => {
-    const nav = navRef.current;
-    const timeline = timelineRef.current;
-    if (!nav || !timeline || hidden) return;
-    const update = () => {
-      const navWidth = nav.getBoundingClientRect().width;
-      const timelineBox = timeline.getBoundingClientRect();
-      const centeredLeft = (window.innerWidth - navWidth) / 2;
-      const overlaps =
-        centeredLeft < timelineBox.right + 8 && centeredLeft + navWidth > timelineBox.left - 8;
-      const fitsBeside = overlaps && timelineBox.left - navWidth - 8 >= 80;
-      const center = fitsBeside ? timelineBox.left - 8 - navWidth / 2 : window.innerWidth / 2;
-      const top =
-        overlaps && !fitsBeside ? Math.min(timelineBox.bottom + 8, window.innerHeight - 112) : 16;
-      const maxHeight = Math.max(
-        40,
-        Math.min(window.innerHeight * 0.2, window.innerHeight - top - 72),
-      );
-      setPlacement((previous) =>
-        previous.top === top && previous.center === center && previous.maxHeight === maxHeight
-          ? previous
-          : { top, center, maxHeight },
-      );
-    };
-    const observer = new ResizeObserver(update);
-    observer.observe(nav);
-    observer.observe(timeline);
-    window.addEventListener('resize', update);
-    update();
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('resize', update);
-    };
-  }, [hidden, timelineRef]);
-
+export function ExploreLocations({ disabled, selectedLocation, onSelect }: Props) {
   return (
-    <nav
-      ref={navRef}
-      aria-label="Explore locations"
-      hidden={hidden}
-      style={{
-        top: placement.top,
-        left: placement.center || '50%',
-        maxHeight: placement.maxHeight || '20dvh',
-      }}
-      className="fixed text-xs left-1/2 z-20 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap justify-center gap-2 overflow-y-auto p-1"
+    <Popover
+      title="Explore locations"
+      side="top"
+      align="center"
+      width={240}
+      content={
+        <nav aria-label="Explore locations" className="max-h-[min(50dvh,24rem)] overflow-y-auto">
+          <ul>
+            {EXPLORE_LOCATIONS.map((location) => {
+              const selected =
+                selectedLocation?.lat === location.lat && selectedLocation.lng === location.lng;
+              return (
+                <li key={`${location.lat},${location.lng}`}>
+                  <RadixPopover.Close asChild>
+                    <button
+                      type="button"
+                      aria-current={selected ? 'location' : undefined}
+                      onClick={() => onSelect(location)}
+                      className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-jade-text focus-visible:outline-2 focus-visible:outline-jade-river ${
+                        selected ? 'bg-jade-river-soft font-semibold' : 'hover:bg-jade-control'
+                      }`}
+                    >
+                      {location.label}
+                      {selected && <CheckIcon className="size-4 shrink-0 text-jade-river" aria-hidden="true" />}
+                    </button>
+                  </RadixPopover.Close>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+      }
     >
-      {EXPLORE_LOCATIONS.map((location) => (
-        <button
-          key={locationKey(location)}
-          disabled={disabled}
-          onClick={() => onSelect(location)}
-          className="max-w-full text-white underline cursor-pointer wrap-break-word"
-        >
-          {location.label}
-        </button>
-      ))}
-    </nav>
+      <button
+        type="button"
+        disabled={disabled}
+        aria-label="Explore locations"
+        className="flex size-10 cursor-pointer items-center justify-center rounded-xl text-white transition-colors hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-40"
+      >
+        <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M3 19 10 5l7 14H3Zm10.5-7 2.5-5 5 12h-4" />
+          <path d="m7.5 10 2.5 2 2.5-2" />
+        </svg>
+      </button>
+    </Popover>
   );
 }

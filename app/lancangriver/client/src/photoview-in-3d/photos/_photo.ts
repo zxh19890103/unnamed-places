@@ -81,6 +81,10 @@ const photoFragmentShader = /* glsl */ `
     vec2 imageUv = clamp(point / innerSize + 0.5, 0.0, 1.0);
     // Match the previous opaque photo material; only the outer edge uses alpha.
     vec3 imageColor = texture2D(uPhotoTexture, imageUv).rgb;
+    #ifdef DECODE_PHOTO_VIDEO
+      // Video textures require shader-side sRGB decoding.
+      imageColor = sRGBTransferEOTF(vec4(imageColor, 1.0)).rgb;
+    #endif
     float outerAA = max(fwidth(outerDistance), 0.00001);
     float outerCoverage = 1.0 - smoothstep(-outerAA, 0.0, outerDistance);
     if (outerDistance >= 0.0) discard;
@@ -270,6 +274,7 @@ class PhotoView {
     };
     const geometry = new THREE.PlaneGeometry(outerSize.x, outerSize.y);
     const material = new THREE.ShaderMaterial({
+      defines: videoElement ? { DECODE_PHOTO_VIDEO: 1 } : {},
       uniforms: { ...THREE.UniformsUtils.merge([THREE.UniformsLib.fog]), ...uniforms },
       vertexShader: photoVertexShader,
       fragmentShader: photoFragmentShader,

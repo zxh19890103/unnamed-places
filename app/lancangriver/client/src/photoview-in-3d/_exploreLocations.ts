@@ -8,6 +8,30 @@ export const EXPLORE_LOCATIONS: readonly [ExploreLocation, ...ExploreLocation[]]
     description: 'The Gaoligong Mountains rise along western Yunnan, where steep valleys and forested slopes support a rich variety of plant and animal life. Around Baihualing, mist and mountain streams give the landscape a quiet, sheltered character.',
   },
   {
+    lat: 25.2911, lng: 98.7354, label: 'Nanzhaigongfang Pass',
+    description: 'Nanzhaigongfang Pass crosses the Gaoligong Mountains between Longyang and Tengchong. The historic Baoshan-Tengchong trail climbs through forest to the high ridge, with views toward the Nujiang and Longchuanjiang valleys.',
+  },
+  {
+    lat: 27.09833, lng: 100.175, label: 'Yulong Xueshan',
+    description: 'Yulong Xueshan, also known as Jade Dragon Snow Mountain, rises above Lijiang in Yunnan. Its snow-covered peaks and glaciers form a striking mountain landscape, with Shanzidou as its highest summit.',
+  },
+  {
+    lat: 28.43833, lng: 98.68333, label: 'Meili Snow Mountain',
+    description: 'The Meili Snow Mountains rise near Deqin in northwestern Yunnan, between the Lancang and Nu rivers. Their highest peak, Kawagarbo, is sacred to Tibetan Buddhists and is the highest mountain in Yunnan.',
+  },
+  {
+    lat: 26.08561, lng: 102.86434, label: 'Jiaozi Xueshan',
+    description: 'Jiaozi Xueshan rises north of Kunming in Yunnan, with steep mountain slopes, alpine meadows, and seasonal snow and ice. Its name comes from the resemblance of its summit to a traditional sedan chair.',
+  },
+  {
+    lat: 24.785, lng: 113.21361, label: 'Nanshui Reservoir',
+    description: 'Nanshui Reservoir is a long, narrow lake in Ruyuan Yao Autonomous County, Guangdong. Created by damming the Nanshui River, it provides water to the surrounding region and the city of Shaoguan.',
+  },
+  {
+    lat: 25.8664, lng: 110.4127, label: "Mao'er Mountain",
+    description: "Mao'er Mountain rises north of Guilin in Guangxi and is the highest peak in southern China. Its granite summit, forests, and mountain streams are protected within a national nature reserve.",
+  },
+  {
     lat: 36.25583, lng: 117.1075, label: 'Mount Tai',
     description: "Rising above the plains of Shandong, Mount Tai is one of China's most celebrated sacred mountains. Stone paths, temples, and inscriptions connect its wooded slopes with a long history of pilgrimage and mountain worship.",
   },
@@ -26,6 +50,10 @@ export const EXPLORE_LOCATIONS: readonly [ExploreLocation, ...ExploreLocation[]]
   {
     lat: 22.25556, lng: 107.02306, label: 'Huashan Rock Art',
     description: "Along the Zuo River in Guangxi, Huashan's cliff faces preserve red-painted figures associated with the ancient Luoyue people. The rock art, river, and surrounding limestone hills form a distinctive cultural landscape.",
+  },
+  {
+    lat: 36.06167, lng: -112.10779, label: 'Grand Canyon',
+    description: 'The Grand Canyon in Arizona reveals vast layers of colorful rock carved over time by the Colorado River. Mather Point on the South Rim overlooks its steep cliffs, deep gorges, and distant plateaus.',
   },
   {
     lat: -50.946, lng: -72.985, label: 'Torres del Paine',
