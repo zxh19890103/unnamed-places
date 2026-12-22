@@ -19,6 +19,21 @@ The 3D photo manager and its marker-color helper are grouped in `photos/`.
 Sky, cloud, and solar modules are grouped in `environment/`.
 The sky sphere encloses the terrain's horizontal and displaced elevation bounds,
 including any larger bounds introduced by terrain LOD.
+The viewer defaults to atlas cloud sprites from
+[`environment/clouds.ts`](../../src/photoview-in-3d/environment/clouds.ts); set
+`CLOUD_MODE` in [`viewer/_viewer.ts`](../../src/photoview-in-3d/viewer/_viewer.ts)
+to `'procedural'` to use the existing cloud
+system instead. The Clouds toggle controls either mode; no tuning panel is added.
+Atlas clouds cover the terrain's XZ bounds with a 25% margin, sit 1.5–2.5 km
+above sea level, and have widths of 0.5–1.5 km. Cloud scene Y is sea-level
+altitude minus the terrain's DEM median, matching terrain coordinates; clouds
+can sit below mountain peaks and are not raised to clear the ground. Their seeded count
+scales at ten clouds per 25 square kilometers, capped at 80, with opacity 0.9.
+They rebuild when terrain bounds grow and enlarge the sky enclosure as needed.
+The viewer's texture loader tracks atlas loading for exports. Procedural terrain
+cloud shadows are disabled in atlas mode because they do not match the sprites.
+Atlas sprites retain their texture colors without solar tint or tone mapping;
+terrain tone mapping and exposure remain unchanged.
 Animated 3D Photo Journey playback lives in the isolated `photo-tour/` folder;
 it is separate from the original-photo modal's `photo-journey/` map panel.
 

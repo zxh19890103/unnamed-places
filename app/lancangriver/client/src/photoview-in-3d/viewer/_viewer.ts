@@ -59,7 +59,9 @@ import {
 import { CameraTransition } from './_cameraTransition.js';
 import type { PhotoMarkerGroup } from '../photos/_photoMarkerGroups';
 import { EXPLORE_LOCATIONS } from '../_exploreLocations';
+import { createClouds, terrainCloudOptions } from '../environment/clouds.js';
 
+const CLOUD_MODE: 'atlas' | 'procedural' = 'atlas';
 const PHOTO_VIEWPORT_FRACTION = 0.6;
 const CAMERA_TRANSITION_MS = 700;
 const PHOTO_HOVER_SETTLE_MS = 200;
@@ -113,6 +115,7 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
   private roadLabelsGroup: RoadLabelsGroup | null = null;
   private waterwayLabelsGroup: WaterwayLabelsGroup | null = null;
   private cloudSystem: CloudSystem | null = null;
+  private atlasClouds: ReturnType<typeof createClouds> | null = null;
   private cloudsEnabled = true;
   private tileGridReady = false;
   private sky: Sky | null = null;
@@ -1047,9 +1050,10 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
     this.cloudsEnabled = enabled;
     if (!enabled) {
       this.removeClouds();
-    } else if (this.tileGridReady && !this.cloudSystem) {
+    } else if (this.tileGridReady && !this.cloudSystem && !this.atlasClouds) {
       this.addClouds();
     }
+    this.renderScene();
   }
 
   setVectorLayerVisible(layer: VectorLayerName, visible: boolean): void {
@@ -1077,10 +1081,23 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
   }
 
   /**
-   * Add a multi-layer atmospheric cloud system (valley mist, mid cumulus, high cirrus) to the scene.
+   * Add the configured cloud renderer, using the current terrain dimensions.
    */
-  addClouds(options: CloudSystemOptions = {}): CloudSystem {
+  addClouds(options: CloudSystemOptions = {}): CloudSystem | THREE.Group {
     this.removeClouds();
+
+    if (CLOUD_MODE === 'atlas') {
+      if (!this._tileGrid || !this.tileGridReady)
+        throw new Error('Atlas clouds require ready terrain bounds.');
+      this.atlasClouds = createClouds(
+        this.scene,
+        this.renderScene,
+        terrainCloudOptions(this._tileGrid.getTerrainBounds(), this._tileGrid.demAtlas.demMedian),
+        this.textureLoader,
+      );
+      this.fitSkyToClouds();
+      return this.atlasClouds.group;
+    }
 
     const worldSize = this._tileGrid?.loadedWorldSizeMeters ?? 25_000;
     CloudShadowUniforms.cloudWorldSize.value = worldSize * 1.8;
@@ -1101,16 +1118,31 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
    * Remove and dispose the current cloud system.
    */
   removeClouds(): void {
+    this.atlasClouds?.dispose();
+    this.atlasClouds = null;
     if (this.cloudSystem) {
       this.scene.remove(this.cloudSystem);
       this.cloudSystem.dispose();
       this.cloudSystem = null;
-      CloudShadowUniforms.cloudShadowDarkness.value = 0.0;
     }
+    CloudShadowUniforms.cloudShadowDarkness.value = 0.0;
   }
 
-  get clouds(): CloudSystem | null {
-    return this.cloudSystem;
+  get clouds(): CloudSystem | THREE.Group | null {
+    return this.cloudSystem ?? this.atlasClouds?.group ?? null;
+  }
+
+  private fitSkyToClouds(): void {
+    if (!this.sky || !this.atlasClouds) return;
+    const bounds = this.atlasClouds.bounds;
+    const center = this.sky.position;
+    const x = Math.max(Math.abs(bounds.min.x - center.x), Math.abs(bounds.max.x - center.x));
+    const y = Math.max(Math.abs(bounds.min.y - center.y), Math.abs(bounds.max.y - center.y));
+    const z = Math.max(Math.abs(bounds.min.z - center.z), Math.abs(bounds.max.z - center.z));
+    const radius = Math.hypot(x, y, z) * 1.1;
+    this.sky.scale.setScalar(Math.max(this.sky.scale.x, radius / this.sky.geometry.parameters.radius));
+    this.camera.far = Math.max(this.camera.far, radius * 4);
+    this.camera.updateProjectionMatrix();
   }
 
   readLatLng = (mouse: THREE.Vector2): LatLng | null => {
@@ -1177,6 +1209,7 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
         return;
       const scale = tileGrid.getSkyRadius(this.sky.position) / this.sky.geometry.parameters.radius;
       this.sky.scale.setScalar(Math.max(this.sky.scale.x, scale));
+      if (this.atlasClouds) this.addClouds();
     });
     tileGrid.onReady = () => {
       if (this.isDisposed || this._tileGrid !== tileGrid) return;

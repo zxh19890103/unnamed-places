@@ -856,6 +856,12 @@ export class TileGrid extends THREE.Group<TileEvents> {
   private latestCamera: THREE.PerspectiveCamera | null = null;
   printPaused = false;
 
+  getTerrainBounds(): THREE.Box3 {
+    if (this.terrainBounds.isEmpty())
+      throw new Error('Cannot read terrain bounds before terrain is ready.');
+    return this.terrainBounds.clone();
+  }
+
   getSkyRadius(center: THREE.Vector3): number {
     if (this.terrainBounds.isEmpty())
       throw new Error('Cannot size the sky before terrain bounds are ready.');

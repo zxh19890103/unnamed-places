@@ -15,6 +15,7 @@ const pagesCfg = {
   ['global-zoom']: `./src/(experiments)/global-zoom`,
   ['shanshui-shader']: `./src/(experiments)/shanshui-shader`,
   ['explore-controls']: `./src/(experiments)/explore-controls`,
+  ['volclouds']: `./src/(experiments)/volclouds`,
   ['tile12-osm']: `./src/tile12-osm`,
   ['photoview-in-3d']: `./src/photoview-in-3d`,
   ['solar-color-tuning']: `./src/solar-color-tuning`,
@@ -82,6 +83,7 @@ export default defineConfig({
         'photoview-in-3d': fileURLToPath(
           new URL('./src/photoview-in-3d/index.html', import.meta.url),
         ),
+        volclouds: fileURLToPath(new URL('./src/(experiments)/volclouds/index.html', import.meta.url)),
         'solar-color-tuning': fileURLToPath(
           new URL('./src/solar-color-tuning/index.html', import.meta.url),
         ),
