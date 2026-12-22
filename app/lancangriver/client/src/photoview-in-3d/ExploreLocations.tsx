@@ -48,7 +48,7 @@ export function ExploreLocations({ disabled, selectedLocation, onSelect }: Props
         type="button"
         disabled={disabled}
         aria-label="Explore locations"
-        className="flex size-10 cursor-pointer items-center justify-center rounded-xl text-white transition-colors hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-40"
+        className="flex size-10 cursor-pointer items-center justify-center rounded-xl text-jade-text transition-colors hover:bg-jade-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-jade-river disabled:cursor-not-allowed disabled:opacity-40"
       >
         <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M3 19 10 5l7 14H3Zm10.5-7 2.5-5 5 12h-4" />

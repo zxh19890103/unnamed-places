@@ -1,10 +1,5 @@
 import { useEffect, useState } from 'react';
 import {
-  GlobeIcon,
-  LayersIcon,
-  MoveIcon,
-  ReloadIcon,
-  ResetIcon,
   RowsIcon,
   SewingPinIcon,
   SymbolIcon,
@@ -23,6 +18,102 @@ type Props = {
   exploreLocation: ExploreLocation | null;
   onExploreSelect: (location: ExploreLocation) => void;
 };
+
+function ResetCameraSvg() {
+  return (
+    <svg
+      className="size-5"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M4 8h3l1.5-2h7L17 8h3v11H4z" />
+      <circle cx="12" cy="13" r="3" />
+      <path d="M17.5 4.5A7.5 7.5 0 0 0 12 2M17.5 2v2.5H15" />
+    </svg>
+  );
+}
+
+function OrbitSvg() {
+  return (
+    <svg
+      className="size-5"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="3.5" />
+      <ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(-30 12 12)" />
+      <circle cx="19" cy="7" r="1.5" />
+    </svg>
+  );
+}
+
+function MapViewSvg() {
+  return (
+    <svg
+      className="size-5"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z" />
+      <path d="M9 3v15M15 6v15" />
+      <path d="M5.5 13c1.5-2 2.5-2 4 0s2.5 2 4 0 2.5-2 4-0.5" />
+      <circle cx="5.5" cy="13" r="1" />
+      <circle cx="17.5" cy="12.5" r="1" />
+    </svg>
+  );
+}
+
+function AutoRotationSvg() {
+  return (
+    <svg
+      className="size-5"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="2" />
+      <path d="M8 5a8 8 0 0 1 11 5l1 2M20 8v4h-4" />
+      <path d="M16 19a8 8 0 0 1-11-5l-1-2M4 16v-4h4" />
+    </svg>
+  );
+}
+
+function LayersSvg() {
+  return (
+    <svg
+      className="size-5"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M7 3h12v14H7zM4 7v14h12" />
+      <path d="M10 7h6M10 10h6M10 13h3M7 17h9" />
+    </svg>
+  );
+}
 
 export function MapControlsBar({
   viewer,
@@ -76,7 +167,7 @@ export function MapControlsBar({
     <div
       role="group"
       aria-label="3D map controls"
-      className="fixed bottom-36 left-1/2 z-30 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-1 rounded-2xl border border-white/20 bg-slate-950/95 p-1.5 shadow-2xl backdrop-blur-md sm:bottom-20 xl:bottom-4"
+      className="fixed bottom-36 left-1/2 z-30 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-1 rounded-2xl border border-slate-200 bg-[#fafafa] p-1.5 shadow-xl sm:bottom-20 xl:bottom-4"
     >
       <Tooltip label="Reset camera">
         <button
@@ -84,9 +175,9 @@ export function MapControlsBar({
           onClick={() => viewer?.resetCameraView()}
           disabled={!viewer}
           aria-label="Reset camera"
-          className="flex size-10 cursor-pointer items-center justify-center rounded-xl text-white transition-colors hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-40"
+          className="flex size-10 cursor-pointer items-center justify-center rounded-xl text-slate-800 transition-colors hover:bg-slate-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
         >
-          <ResetIcon className="size-5" aria-hidden="true" />
+          <ResetCameraSvg />
         </button>
       </Tooltip>
       <Tooltip label="Orbit">
@@ -95,9 +186,9 @@ export function MapControlsBar({
           onClick={() => onControlsModeChange('orbit')}
           aria-label="Orbit"
           aria-pressed={controlsMode === 'orbit'}
-          className={`flex size-10 cursor-pointer items-center justify-center rounded-xl transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${controlsMode === 'orbit' ? 'bg-emerald-300 text-slate-950' : 'text-white hover:bg-white/15'}`}
+          className={`flex size-10 cursor-pointer items-center justify-center rounded-xl transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-700 ${controlsMode === 'orbit' ? 'bg-emerald-300 text-slate-950' : 'text-slate-800 hover:bg-slate-200'}`}
         >
-          <GlobeIcon className="size-5" aria-hidden="true" />
+          <OrbitSvg />
         </button>
       </Tooltip>
       <Tooltip label="Map">
@@ -106,9 +197,9 @@ export function MapControlsBar({
           onClick={() => onControlsModeChange('map')}
           aria-label="Map"
           aria-pressed={controlsMode === 'map'}
-          className={`flex size-10 cursor-pointer items-center justify-center rounded-xl transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${controlsMode === 'map' ? 'bg-emerald-300 text-slate-950' : 'text-white hover:bg-white/15'}`}
+          className={`flex size-10 cursor-pointer items-center justify-center rounded-xl transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-700 ${controlsMode === 'map' ? 'bg-emerald-300 text-slate-950' : 'text-slate-800 hover:bg-slate-200'}`}
         >
-          <MoveIcon className="size-5" aria-hidden="true" />
+          <MapViewSvg />
         </button>
       </Tooltip>
       <Tooltip label="Auto rotation">
@@ -118,12 +209,12 @@ export function MapControlsBar({
           disabled={!viewer}
           aria-label="Auto rotation"
           aria-pressed={autoRotate}
-          className={`flex size-10 cursor-pointer items-center justify-center rounded-xl transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-40 ${autoRotate ? 'bg-emerald-300 text-slate-950' : 'text-white hover:bg-white/15'}`}
+          className={`flex size-10 cursor-pointer items-center justify-center rounded-xl transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-700 disabled:cursor-not-allowed disabled:opacity-40 ${autoRotate ? 'bg-emerald-300 text-slate-950' : 'text-slate-800 hover:bg-slate-200'}`}
         >
-          <ReloadIcon className="size-5" aria-hidden="true" />
+          <AutoRotationSvg />
         </button>
       </Tooltip>
-      <div aria-hidden="true" className="mx-1 h-6 w-px bg-white/25" />
+      <div aria-hidden="true" className="mx-1 h-6 w-px bg-slate-300" />
       {!exploreHidden && (
         <>
           <ExploreLocations
@@ -131,7 +222,7 @@ export function MapControlsBar({
             selectedLocation={exploreLocation}
             onSelect={onExploreSelect}
           />
-          <div aria-hidden="true" className="mx-1 h-6 w-px bg-white/25" />
+          <div aria-hidden="true" className="mx-1 h-6 w-px bg-slate-300" />
         </>
       )}
       <Popover
@@ -196,9 +287,9 @@ export function MapControlsBar({
         <button
           type="button"
           aria-label="Layers"
-          className="flex size-10 cursor-pointer items-center justify-center rounded-xl text-white transition-colors hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          className="flex size-10 cursor-pointer items-center justify-center rounded-xl text-slate-800 transition-colors hover:bg-slate-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-700"
         >
-          <LayersIcon className="size-5" aria-hidden="true" />
+          <LayersSvg />
         </button>
       </Popover>
     </div>
