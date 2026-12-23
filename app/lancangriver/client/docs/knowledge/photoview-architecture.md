@@ -20,6 +20,9 @@ Sky, cloud, and solar modules are grouped in `environment/`.
 The sky sphere is sized from the 5x5 core terrain's horizontal and displaced
 elevation bounds, including any larger core bounds introduced by terrain LOD.
 The outer ring of the loaded 7x7 grid and cloud bounds do not enlarge the sky.
+Atlas cloud placement spans 2x the 5x5 core terrain bounds in each horizontal
+dimension, with cloud count scaled by the footprint area (up to its existing
+80-sprite cap).
 The viewer defaults to atlas cloud sprites from
 [`environment/clouds.ts`](../../src/photoview-in-3d/environment/clouds.ts); set
 `CLOUD_MODE` in [`viewer/_viewer.ts`](../../src/photoview-in-3d/viewer/_viewer.ts)
