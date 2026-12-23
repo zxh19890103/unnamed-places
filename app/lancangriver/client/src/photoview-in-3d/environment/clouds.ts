@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import cloudAtlasUrl from '/clouds_in-one.png?url';
+import { SolarUniforms } from './_solar.js';
 
 export type CloudOptions = {
   groundBounds: THREE.Box3;
@@ -15,7 +16,7 @@ export function terrainCloudOptions(groundBounds: THREE.Box3, demMedian: number)
   return {
     groundBounds,
     // Terrain vertices use sea-level elevation minus the DEM median.
-    altitude: [1_500 - demMedian, 2_500 - demMedian],
+    altitude: [1_500 - demMedian, 2_000 - demMedian],
     size: [500, 1_500],
     count: Math.min(80, Math.max(1, Math.round((size.x * size.z / 25_000_000) * 10))),
     seed: 42,
@@ -79,6 +80,10 @@ export function createClouds(
           materials.set(cell, material);
         }
         const sprite = new THREE.Sprite(material);
+        sprite.onBeforeRender = () => {
+          sprite.material.color.copy(SolarUniforms.sunColor.value)
+            .lerp(SolarUniforms.sunAmbient.value, 0.25);
+        };
         sprite.position.set(
           center.x + (random() - 0.5) * extent.x,
           THREE.MathUtils.lerp(options.altitude[0], options.altitude[1], random()),

@@ -1,6 +1,7 @@
 ---
 name: xpost
 description: Use when turning project progress updates into a short X post with hashtags and a hard character limit.
+user-invocable: false
 ---
 
 # X Post

@@ -1,15 +1,12 @@
 ---
 name: hi
-description: A skill for handling greetings and user interactions, such as saying hello or responding to user input.
+description: Respond to a user's greeting with a brief, friendly hello and simple ASCII art.
 ---
 
-## When to use?
+## When to use
 
-- Everytime user starts a conversation with the agent;
-- At the beginning of a task, to greet the user and set the context;
+Invoke this skill when the user's message is primarily a greeting or social opener (for example, "hi", "hello", or "good morning"). Do not invoke it just because a user starts a substantive task; respond to that task instead.
 
-## How?
+## How
 
-Create a simple/short Greeting message with ASCII art, and a friendly message to the user. The message should be concise, clear, and engaging.
-
-## No output, no reasoning after it's called.
+Reply with a concise, friendly greeting and simple ASCII art. Do not add task guidance, explanations, or follow-up reasoning.

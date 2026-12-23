@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { LatLng, latLngToTileXY, metersOffsetToLatLng } from '../_fns';
+import { LatLng, latLngToTileXY, metersOffsetToLatLng, tileMetersAtLatitude } from '../_fns';
 import type { ProcessedDemResult } from './_demDecode';
 
 export type DemAtlasOptions = {
@@ -27,6 +27,7 @@ export class DemAtlas {
 
   readonly demMedianUniform: { value: number };
   readonly textureUniform: { value: THREE.Texture };
+  private readonly loadedTiles = new Set<string>();
 
   private isDisposed = false;
 
@@ -69,6 +70,10 @@ export class DemAtlas {
 
   get demMedian(): number {
     return this.demMedianUniform.value;
+  }
+
+  get loadedTileCount(): number {
+    return this.loadedTiles.size;
   }
 
   setDemMedian(value: number): void {
@@ -116,6 +121,7 @@ export class DemAtlas {
       }
     }
 
+    this.loadedTiles.add(`${tileX}/${tileY}`);
     this.texture.needsUpdate = true;
   }
 
@@ -132,16 +138,54 @@ export class DemAtlas {
     };
   }
 
-  /**
-   * Convert metric scene offset relative to worldCenter to normalized UV within the atlas.
-   */
-  getDemUvFromOffset(
-    x: number,
-    z: number,
-    worldCenterLatlng: LatLng,
-  ): { u: number; v: number } {
+  getDemUvFromOffset(x: number, z: number, worldCenterLatlng: LatLng): { u: number; v: number } {
     const { lat, lng } = metersOffsetToLatLng(x, z, worldCenterLatlng.lat, worldCenterLatlng.lng);
     return this.getDemUv(lat, lng);
+  }
+
+  sampleElevationFromOffset(x: number, z: number, worldCenterLatlng: LatLng): number | null {
+    const center = latLngToTileXY(worldCenterLatlng.lat, worldCenterLatlng.lng, this.zoom);
+    const tileSizeMeters = tileMetersAtLatitude(worldCenterLatlng.lat, this.zoom);
+    const tileX = center.x + x / tileSizeMeters;
+    const tileY = center.y + z / tileSizeMeters;
+    const u = (tileX - this.minTileX) / this.cols;
+    const v = 1 - (tileY - this.minTileY) / this.rows;
+    if (u < 0 || u > 1 || v < 0 || v > 1) return null;
+
+    const pixelX = THREE.MathUtils.clamp(u * this.atlasWidth - 0.5, 0, this.atlasWidth - 1);
+    const pixelY = THREE.MathUtils.clamp(v * this.atlasHeight - 0.5, 0, this.atlasHeight - 1);
+    const x0 = Math.floor(pixelX);
+    const y0 = Math.floor(pixelY);
+    const x1 = Math.min(x0 + 1, this.atlasWidth - 1);
+    const y1 = Math.min(y0 + 1, this.atlasHeight - 1);
+    const samples = [
+      [x0, y0],
+      [x1, y0],
+      [x0, y1],
+      [x1, y1],
+    ] as const;
+
+    for (const [sampleX, sampleY] of samples) {
+      const col = Math.floor(sampleX / this.tilePixelSize);
+      const rowFromBottom = Math.floor(sampleY / this.tilePixelSize);
+      const tileId = `${this.minTileX + col}/${this.minTileY + this.rows - 1 - rowFromBottom}`;
+      if (!this.loadedTiles.has(tileId)) return null;
+    }
+
+    const tx = pixelX - x0;
+    const ty = pixelY - y0;
+    const top = THREE.MathUtils.lerp(
+      this.atlasData[y0 * this.atlasWidth + x0],
+      this.atlasData[y0 * this.atlasWidth + x1],
+      tx,
+    );
+    const bottom = THREE.MathUtils.lerp(
+      this.atlasData[y1 * this.atlasWidth + x0],
+      this.atlasData[y1 * this.atlasWidth + x1],
+      tx,
+    );
+    const elevation = THREE.MathUtils.lerp(top, bottom, ty);
+    return Number.isFinite(elevation) ? elevation : null;
   }
 
   dispose(): void {

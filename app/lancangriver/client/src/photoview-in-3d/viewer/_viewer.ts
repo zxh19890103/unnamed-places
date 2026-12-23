@@ -1096,7 +1096,6 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
         terrainCloudOptions(this._tileGrid.getTerrainBounds(), this._tileGrid.demAtlas.demMedian),
         this.textureLoader,
       );
-      this.fitSkyToClouds();
       return this.atlasClouds.group;
     }
 
@@ -1131,19 +1130,6 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
 
   get clouds(): CloudSystem | THREE.Group | null {
     return this.cloudSystem ?? this.atlasClouds?.group ?? null;
-  }
-
-  private fitSkyToClouds(): void {
-    if (!this.sky || !this.atlasClouds) return;
-    const bounds = this.atlasClouds.bounds;
-    const center = this.sky.position;
-    const x = Math.max(Math.abs(bounds.min.x - center.x), Math.abs(bounds.max.x - center.x));
-    const y = Math.max(Math.abs(bounds.min.y - center.y), Math.abs(bounds.max.y - center.y));
-    const z = Math.max(Math.abs(bounds.min.z - center.z), Math.abs(bounds.max.z - center.z));
-    const radius = Math.hypot(x, y, z) * 1.1;
-    this.sky.scale.setScalar(Math.max(this.sky.scale.x, radius / this.sky.geometry.parameters.radius));
-    this.camera.far = Math.max(this.camera.far, radius * 4);
-    this.camera.updateProjectionMatrix();
   }
 
   readLatLng = (mouse: THREE.Vector2): LatLng | null => {
