@@ -41,12 +41,24 @@ export function latLngToMetersOffset(
   centerLat: number,
   centerLng: number,
 ): { x: number; z: number } {
-  const metersPerDegLat = (Math.PI / 180) * EARTH_RADIUS;
-  const metersPerDegLng = metersPerDegLat * Math.cos((centerLat * Math.PI) / 180);
+  const center = latLngToTileXY(centerLat, centerLng, 0);
+  const point = latLngToTileXY(lat, lng, 0);
+  const scale = tileMetersAtLatitude(centerLat, 0);
   return {
-    x: (lng - centerLng) * metersPerDegLng,
-    z: -(lat - centerLat) * metersPerDegLat,
+    x: (point.x - center.x) * scale,
+    z: (point.y - center.y) * scale,
   };
+}
+
+export function metersOffsetToLatLng(
+  x: number,
+  z: number,
+  centerLat: number,
+  centerLng: number,
+): { lat: number; lng: number } {
+  const center = latLngToTileXY(centerLat, centerLng, 0);
+  const scale = tileMetersAtLatitude(centerLat, 0);
+  return tileXYToLatLng(center.x + x / scale, center.y + z / scale, 0);
 }
 
 export async function fetchTileAltitude(z: number, x: number, y: number): Promise<TileAltitude> {

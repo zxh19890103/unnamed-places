@@ -36,6 +36,10 @@ export const EXPLORE_LOCATIONS: readonly [ExploreLocation, ...ExploreLocation[]]
     description: "Rising above the plains of Shandong, Mount Tai is one of China's most celebrated sacred mountains. Stone paths, temples, and inscriptions connect its wooded slopes with a long history of pilgrimage and mountain worship.",
   },
   {
+    lat: 35.3606, lng: 138.7274, label: 'Mount Fuji',
+    description: "Mount Fuji rises between Japan's Yamanashi and Shizuoka prefectures. The snow-capped volcano is Japan's highest mountain and has inspired artists and pilgrims for centuries.",
+  },
+  {
     lat: 34.30146, lng: 75.29252, label: 'Sonamarg',
     description: "Sonamarg lies in Kashmir's mountain country, where alpine meadows meet rugged peaks and the Sind River valley. Its name, often translated as Meadow of Gold, evokes the warm light that falls across this highland landscape.",
   },

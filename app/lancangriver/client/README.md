@@ -63,6 +63,11 @@ Electron's native **Menu** provides Home, Photos, Jobs, Create Jobs, Settings, a
 About as separate entries. The production build includes these pages with relative
 assets for packaged Electron.
 The standalone `/about` page introduces the app, its features, and its technology.
+For terrain debugging, open `/terrain-seams` on the Vite dev server with the local
+raster service running. It renders the terrain grid independently, with coordinate
+inputs, wireframe and stitching toggles, and measured edge gaps before and after stitching.
+Unloaded or failed DEM tiles are excluded from those measurements. Shading and
+satellite imagery boundaries are not corrected by terrain-height stitching.
 
 ## Knowledge guides
 

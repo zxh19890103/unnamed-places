@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { MapControls } from 'three/examples/jsm/controls/MapControls.js';
 
-import { BASE_URL, EARTH_RADIUS } from '@/calc/constants.js';
+import { BASE_URL } from '@/calc/constants.js';
+import { metersOffsetToLatLng } from '../_fns';
 import type { JourneyGeoNode, PhotoRecord } from '@/photos/types';
 import { Sky } from '../environment/Sky.js';
 import { buildHighwaysGroup, disposeHighwaysGroup } from '../vectors/_highways.js';
@@ -1175,13 +1176,7 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
     }
 
     const center = this._tileGrid.worldCenterLatlng;
-    const metersPerDegLat = (Math.PI / 180) * EARTH_RADIUS;
-    const metersPerDegLng = metersPerDegLat * Math.cos((center.lat * Math.PI) / 180);
-
-    const lat = center.lat - hit.point.z / metersPerDegLat;
-    const lng = center.lng + hit.point.x / metersPerDegLng;
-
-    return { lat, lng };
+    return metersOffsetToLatLng(hit.point.x, hit.point.z, center.lat, center.lng);
   };
 
   private setupTileGrid(chip: LatLng): TileGrid {

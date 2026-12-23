@@ -1,6 +1,5 @@
 import * as THREE from 'three';
-import { EARTH_RADIUS } from '@/calc/constants';
-import { LatLng, latLngToTileXY, tileMetersAtLatitude } from '../../_fns';
+import { LatLng, latLngToTileXY, metersOffsetToLatLng, tileMetersAtLatitude } from '../../_fns';
 import { OSMSdfGenerator } from './_osmSdf';
 
 // --- Width Scaling Constants for Tuning ---
@@ -366,12 +365,7 @@ export class BwOSMMaskAtlas {
    * Convert metric scene offset relative to worldCenter to normalized UV within the atlas.
    */
   getMaskUvFromOffset(x: number, z: number, worldCenterLatlng: LatLng): { u: number; v: number } {
-    const metersPerDegLat = (Math.PI / 180) * EARTH_RADIUS;
-    const metersPerDegLng = metersPerDegLat * Math.cos((worldCenterLatlng.lat * Math.PI) / 180);
-
-    const lat = worldCenterLatlng.lat - z / metersPerDegLat;
-    const lng = worldCenterLatlng.lng + x / metersPerDegLng;
-
+    const { lat, lng } = metersOffsetToLatLng(x, z, worldCenterLatlng.lat, worldCenterLatlng.lng);
     return this.getMaskUv(lat, lng);
   }
 

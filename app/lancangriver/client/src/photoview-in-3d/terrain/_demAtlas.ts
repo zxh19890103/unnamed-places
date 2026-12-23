@@ -1,6 +1,5 @@
 import * as THREE from 'three';
-import { EARTH_RADIUS } from '@/calc/constants';
-import { LatLng, latLngToTileXY } from '../_fns';
+import { LatLng, latLngToTileXY, metersOffsetToLatLng } from '../_fns';
 import type { ProcessedDemResult } from './_demDecode';
 
 export type DemAtlasOptions = {
@@ -141,12 +140,7 @@ export class DemAtlas {
     z: number,
     worldCenterLatlng: LatLng,
   ): { u: number; v: number } {
-    const metersPerDegLat = (Math.PI / 180) * EARTH_RADIUS;
-    const metersPerDegLng = metersPerDegLat * Math.cos((worldCenterLatlng.lat * Math.PI) / 180);
-
-    const lat = worldCenterLatlng.lat - z / metersPerDegLat;
-    const lng = worldCenterLatlng.lng + x / metersPerDegLng;
-
+    const { lat, lng } = metersOffsetToLatLng(x, z, worldCenterLatlng.lat, worldCenterLatlng.lng);
     return this.getDemUv(lat, lng);
   }
 

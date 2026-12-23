@@ -9,7 +9,6 @@ import {
   tileXYToLatLng,
   latLngToTileXY,
   fetchTileAltitude,
-  latLngToMetersOffset,
 } from '../_fns';
 import { __glsl_chunks_common__, __glsl_chunks_cbs__ } from '../_glsl';
 import {
@@ -23,6 +22,12 @@ import { SatelliteAtlas } from './_satelliteAtlas';
 import { BwOSMMaskAtlas } from './osm-mask/_bwOSMMaskAtlas';
 import { SolarUniforms } from '../environment/_solar.js';
 import { CloudShadowUniforms } from '../environment/_cloud.js';
+import {
+  TERRAIN_SEGMENTS,
+  stitchTerrainEdges,
+  type SeamDiagnostics,
+  type SeamTile,
+} from './_terrainSeams';
 
 type TileEvents = THREE.Object3DEventMap & {
   terrianReady: {};
@@ -47,7 +52,9 @@ const distToZoomLevel = (dist: number) => {
 };
 
 export class TileGeometry extends THREE.BufferGeometry {
-  constructor(size: number, segments = 128, skirt = TILE_SKIRT_METERS) {
+  readonly skirtTopIndices: number[] = [];
+
+  constructor(size: number, segments = TERRAIN_SEGMENTS, skirt = TILE_SKIRT_METERS) {
     super();
 
     const segmentCount = Math.max(1, Math.floor(segments));
@@ -96,6 +103,7 @@ export class TileGeometry extends THREE.BufferGeometry {
       for (let row = segmentCount; row > 0; row -= 1) perimeter.push(gridIndex(row, segmentCount));
 
       const skirtStart = positions.length / 3;
+      this.skirtTopIndices.push(...perimeter);
       for (const topIndex of perimeter) {
         addVertex(
           positions[topIndex * 3],
@@ -118,6 +126,10 @@ export class TileGeometry extends THREE.BufferGeometry {
 
     this.setAttribute('position', new THREE.BufferAttribute(new Float32Array(positions), 3));
     this.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uvs), 2));
+    this.setAttribute(
+      'seamHeight',
+      new THREE.BufferAttribute(new Float32Array((positions.length / 3) * 2), 2),
+    );
     this.setIndex(indices);
     this.computeVertexNormals();
     this.computeBoundingSphere();
@@ -149,13 +161,11 @@ class TileSegment extends THREE.Mesh<TileGeometry, THREE.ShaderMaterial> {
     readonly satelliteAtlas?: SatelliteAtlas,
     readonly bwOSMMaskAtlas?: BwOSMMaskAtlas,
   ) {
-    const tileCenter = tileXYToLatLng(x + 0.5, y + 0.5, zoom);
-    const offset = latLngToMetersOffset(
-      tileCenter.lat,
-      tileCenter.lng,
-      worldCenterLatlng.lat,
-      worldCenterLatlng.lng,
-    );
+    const center = latLngToTileXY(worldCenterLatlng.lat, worldCenterLatlng.lng, zoom);
+    const offset = {
+      x: (x + 0.5 - center.x) * sizeMeters,
+      z: (y + 0.5 - center.y) * sizeMeters,
+    };
 
     // Loader callbacks are async, so `segment` is assigned (after super) before they run.
     let segment: TileSegment | undefined;
@@ -212,6 +222,7 @@ class TileSegment extends THREE.Mesh<TileGeometry, THREE.ShaderMaterial> {
         idColor: { value: new THREE.Color(Math.floor(Math.random() * 0xffffff)) },
         demTexture: demTextureUniform,
         demNormalTexture: demNormalTextureUniform,
+        seamsEnabled: { value: 1 },
         demUvOffset: { value: demUvOffset },
         demUvScale: { value: demUvScale },
         demAvg: { value: demAvg },
@@ -294,13 +305,11 @@ class TileGridCell extends THREE.Group {
   ) {
     super();
 
-    const tileCenter = tileXYToLatLng(x + 0.5, y + 0.5, zoom);
-    const offset = latLngToMetersOffset(
-      tileCenter.lat,
-      tileCenter.lng,
-      worldCenterLatlng.lat,
-      worldCenterLatlng.lng,
-    );
+    const center = latLngToTileXY(worldCenterLatlng.lat, worldCenterLatlng.lng, zoom);
+    const offset = {
+      x: (x + 0.5 - center.x) * tileSizeMeters,
+      z: (y + 0.5 - center.y) * tileSizeMeters,
+    };
 
     this.worldPosition.set(offset.x, 0, offset.z);
 
@@ -413,6 +422,23 @@ class TileGridCell extends THREE.Group {
     return this.demTextureOwner ? this.demTextureOwner.demReady : this._demReady;
   }
 
+  get seamTile(): SeamTile | null {
+    const texture = this.demTextureUniform.value;
+    if (!this.demReady || !this.tileMesh) return null;
+    if (!(texture instanceof THREE.DataTexture)) {
+      throw new Error(`Invalid DEM texture for terrain tile ${this.gridKey}`);
+    }
+    return {
+      zoom: this.zoom,
+      x: this.x,
+      y: this.y,
+      geometry: this.tileMesh.geometry,
+      dem: texture,
+      uvOffset: this.demUvOffset,
+      uvScale: this.demUvScale,
+    };
+  }
+
   private get demFailed(): boolean {
     return this.demTextureOwner ? this.demTextureOwner.demFailed : this._demFailed;
   }
@@ -433,7 +459,7 @@ class TileGridCell extends THREE.Group {
     if (!(data instanceof Float32Array)) return null;
 
     // Include neighboring mesh vertices and bilinear texels contributing to the footprint.
-    const padding = this.tileSizeMeters / 128;
+    const padding = this.tileSizeMeters / TERRAIN_SEGMENTS;
     const minX = Math.max(this.volume.min.x, bounds.min.x - padding);
     const maxX = Math.min(this.volume.max.x, bounds.max.x + padding);
     const minZ = Math.max(this.volume.min.z, bounds.min.y - padding);
@@ -462,6 +488,16 @@ class TileGridCell extends THREE.Group {
     for (let y = startY; y <= endY; y += 1) {
       for (let x = startX; x <= endX; x += 1) {
         maximum = Math.max(maximum, data[y * width + x] - this.demMedian);
+      }
+    }
+    const geometry = this.tileMesh.geometry;
+    const positions = geometry.getAttribute('position');
+    const seams = geometry.getAttribute('seamHeight');
+    for (const index of geometry.skirtTopIndices) {
+      const x = positions.getX(index);
+      const z = positions.getZ(index);
+      if (seams.getY(index) > 0 && x >= minX && x <= maxX && z >= minZ && z <= maxZ) {
+        maximum = Math.max(maximum, seams.getX(index) - this.demMedian);
       }
     }
     return Number.isFinite(maximum) ? maximum : null;
@@ -631,6 +667,15 @@ export class TileGrid extends THREE.Group<TileEvents> {
   readonly bwOSMMaskAtlas: BwOSMMaskAtlas;
   private isDisposed = false;
   private readonly terrainBounds = new THREE.Box3();
+  seamDiagnostics: SeamDiagnostics = {
+    edges: 0,
+    readyTiles: 0,
+    pendingTiles: 0,
+    maxBefore: 0,
+    maxAfter: 0,
+    maxHorizontal: 0,
+    durationMs: 0,
+  };
 
   constructor(
     readonly textureLoader: THREE.TextureLoader,
@@ -647,6 +692,8 @@ export class TileGrid extends THREE.Group<TileEvents> {
     const centerX = Math.floor(tileXY.x);
     const centerY = Math.floor(tileXY.y);
     const terrainExpand = expand + 1;
+    const worldCenterLatlng = tileXYToLatLng(centerX + 0.5, centerY + 0.5, zoom);
+    this.worldCenterLatlng = worldCenterLatlng;
 
     this.demAtlas = new DemAtlas({
       centerX,
@@ -665,7 +712,7 @@ export class TileGrid extends THREE.Group<TileEvents> {
     this.bwOSMMaskAtlas = new BwOSMMaskAtlas({
       centerX,
       centerY,
-      centerLat: chip.lat,
+      centerLat: worldCenterLatlng.lat,
       expand: terrainExpand,
       zoom,
       tilePixelSize: 256,
@@ -743,10 +790,7 @@ export class TileGrid extends THREE.Group<TileEvents> {
 
     // this.add(debugPlane2);
 
-    const worldCenterLatlng = tileXYToLatLng(centerX + 0.5, centerY + 0.5, zoom);
-    this.worldCenterLatlng = worldCenterLatlng;
-
-    const tileSizeMeters = tileMetersAtLatitude(chip.lat, zoom);
+    const tileSizeMeters = tileMetersAtLatitude(worldCenterLatlng.lat, zoom);
 
     this.worldCenter = new THREE.Vector3(0, 0, 0);
 
@@ -790,7 +834,7 @@ export class TileGrid extends THREE.Group<TileEvents> {
         const xyMax = 2 ** zoom - 1;
         const onTextureReady = () => {
           if (this.latestCamera) this.scheduleLodUpdate(this.latestCamera, 0);
-          else this.dispatchEvent({ type: 'terrainChanged' });
+          else this.scheduleSeamUpdate();
         };
         // Processed DEM values are clamped around the mean; placeholders and skirts need separate bounds.
         const minHeight =
@@ -919,6 +963,16 @@ export class TileGrid extends THREE.Group<TileEvents> {
     return !pending && Number.isFinite(maximum) ? maximum : null;
   }
 
+  private scheduleSeamUpdate() {
+    if (this.isDisposed || this.timer !== null) return;
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      if (this.isDisposed) return;
+      this.updateSeams();
+      this.dispatchEvent({ type: 'terrainChanged' });
+    }, 0);
+  }
+
   private scheduleLodUpdate(camera: THREE.PerspectiveCamera, delay = 600) {
     if (this.isDisposed || this.printPaused) return;
 
@@ -938,8 +992,25 @@ export class TileGrid extends THREE.Group<TileEvents> {
           child.reconcile(currentCamera);
         }
       }
+      this.updateSeams();
       this.dispatchEvent({ type: 'terrainChanged' });
     }, delay);
+  }
+
+  private updateSeams() {
+    const tiles: SeamTile[] = [];
+    let pendingTiles = 0;
+    this.traverseVisible((child) => {
+      if (child instanceof TileGridCell && child.tileMesh?.visible) {
+        const tile = child.seamTile;
+        if (tile) tiles.push(tile);
+        else pendingTiles += 1;
+      }
+    });
+    const started = performance.now();
+    this.seamDiagnostics = stitchTerrainEdges(tiles);
+    this.seamDiagnostics.durationMs = performance.now() - started;
+    this.seamDiagnostics.pendingTiles = pendingTiles;
   }
 
   onEyesMove(camera: THREE.PerspectiveCamera) {
@@ -1032,7 +1103,9 @@ const tileVertexShader = /*glsl */ `
   uniform vec2 demUvScale;
   uniform float demAvg;
   uniform float demMedian;
+  uniform float seamsEnabled;
 
+  attribute vec2 seamHeight;
   varying vec2 vUv;
   varying float vViewZ;
   varying vec3 vWorldPosition;
@@ -1048,7 +1121,7 @@ const tileVertexShader = /*glsl */ `
     vUv = uv;
     vec2 demUv = uv * demUvScale + demUvOffset;
     
-    float elevation = sampleDem(demUv);
+    float elevation = mix(sampleDem(demUv), seamHeight.x, seamHeight.y * seamsEnabled);
     float raise = elevation - demMedian;
 
     vec4 worldPosition = modelMatrix * vec4(position, 1.0);

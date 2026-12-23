@@ -18,6 +18,7 @@ const pagesCfg = {
   ['volclouds']: `./src/(experiments)/volclouds`,
   ['tile12-osm']: `./src/tile12-osm`,
   ['photoview-in-3d']: `./src/photoview-in-3d`,
+  ['terrain-seams']: `./src/terrain-seams`,
   ['solar-color-tuning']: `./src/solar-color-tuning`,
   ['photos-on-map']: `./src/photos-on-map`,
   ['photo-settings']: `./src/photo-settings`,
@@ -83,6 +84,7 @@ export default defineConfig({
         'photoview-in-3d': fileURLToPath(
           new URL('./src/photoview-in-3d/index.html', import.meta.url),
         ),
+        'terrain-seams': fileURLToPath(new URL('./src/terrain-seams/index.html', import.meta.url)),
         volclouds: fileURLToPath(new URL('./src/(experiments)/volclouds/index.html', import.meta.url)),
         'solar-color-tuning': fileURLToPath(
           new URL('./src/solar-color-tuning/index.html', import.meta.url),
