@@ -137,7 +137,7 @@ class SkyMaterial extends THREE.ShaderMaterial {
     super({
       side: THREE.BackSide,
       wireframe: false,
-      depthWrite: true,
+      depthWrite: false,
       vertexShader: /*glsl */ `
         #include <logdepthbuf_pars_vertex>
         uniform float radius;
