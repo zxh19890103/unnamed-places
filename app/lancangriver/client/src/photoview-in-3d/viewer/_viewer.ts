@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { MapControls } from 'three/examples/jsm/controls/MapControls.js';
 
 import { BASE_URL } from '@/calc/constants.js';
+import { getDateForLocalTimeAtLatLng } from '@/calc/timezone';
 import { metersOffsetToLatLng } from '../_fns';
 import type { JourneyGeoNode, PhotoRecord } from '@/photos/types';
 import { Sky } from '../environment/Sky.js';
@@ -543,6 +544,10 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
   setDaytime(timeStr: string) {
     this.photoSunlight = null;
     setSolarDaytime(timeStr);
+    if (this._tileGrid) {
+      const location = this._tileGrid.chip;
+      this.sky?.lunarMesh.setDateTime(getDateForLocalTimeAtLatLng(location, timeStr), location);
+    }
     this.syncSolarAppearance();
   }
 
@@ -560,7 +565,10 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
     }
     const time = captureTime(photo);
     if (time === null) throw new Error('Photo sunlight requires a capture time with a timezone.');
-    setSolarDateTime(new Date(time), { lat: photo.lat, lng: photo.lng });
+    const date = new Date(time);
+    const location = { lat: photo.lat, lng: photo.lng };
+    setSolarDateTime(date, location);
+    this.sky?.lunarMesh.setDateTime(date, location);
     this.photoSunlight = photo;
     this.syncSolarAppearance();
   }
@@ -569,8 +577,14 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
     if (this.currentTimeSunlight) {
       if (!this._tileGrid) throw new Error('Current sunlight requires a scene location.');
       setSolarDateTime(instant, this._tileGrid.chip);
+      this.sky?.lunarMesh.setDateTime(instant, this._tileGrid.chip);
     } else {
       setSolarDaytime(DEFAULT_DAYTIME);
+      if (this._tileGrid) {
+        const location = this._tileGrid.chip;
+        const date = getDateForLocalTimeAtLatLng(location, DEFAULT_DAYTIME, instant);
+        this.sky?.lunarMesh.setDateTime(date, location);
+      }
     }
     this.syncSolarAppearance();
   }
@@ -1093,7 +1107,7 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
       this.atlasClouds = createClouds(
         this.scene,
         this.renderScene,
-        terrainCloudOptions(this._tileGrid.getTerrainBounds(), this._tileGrid.demAtlas.demMedian),
+        terrainCloudOptions(this._tileGrid.getTerrainBounds()),
         this.textureLoader,
       );
       return this.atlasClouds.group;
@@ -1203,8 +1217,7 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
       sky.position.copy(center);
 
       if (this.photoSunlight) this.setPhotoSunlight(this.photoSunlight);
-      else if (this.currentTimeSunlight) this.applyBaseSunlight();
-      else this.syncSolarAppearance();
+      else this.applyBaseSunlight();
       this.setCloudsEnabled(this.cloudsEnabled);
     };
 

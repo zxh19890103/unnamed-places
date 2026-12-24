@@ -17,6 +17,13 @@ tiles, DEM processing, imagery atlases, and the OSM mask and SDF are grouped in
 `terrain/`; shared shader utilities remain in the page directory.
 The 3D photo manager and its marker-color helper are grouped in `photos/`.
 Sky, cloud, and solar modules are grouped in `environment/`.
+The moon uses SunCalc's position and illumination for the current-time or photo
+sunlight instant and location. In the default stylized daytime mode it uses
+today's local date at the default time; the stylized sun is not astronomical.
+The moon is hidden below the horizon and does not illuminate the terrain.
+The decorative star field is fixed to the sky and fades in as the sun drops
+between approximately 2 and 12 degrees below the horizon. Stars are masked by
+the moon's disc and remain behind clouds and terrain.
 The sky sphere is sized from the 5x5 core terrain's horizontal and displaced
 elevation bounds, including any larger core bounds introduced by terrain LOD.
 The outer ring of the loaded 7x7 grid and cloud bounds do not enlarge the sky.
@@ -30,10 +37,10 @@ The viewer defaults to atlas cloud sprites from
 `CLOUD_MODE` in [`viewer/_viewer.ts`](../../src/photoview-in-3d/viewer/_viewer.ts)
 to `'procedural'` to use the existing cloud
 system instead. The Clouds toggle controls either mode; no tuning panel is added.
-Atlas clouds cover the terrain's XZ bounds with a 25% margin, sit 1.5–2.0 km
-above sea level, and have widths of 0.5–1.5 km. Cloud scene Y is sea-level
-altitude minus the terrain's DEM median, matching terrain coordinates; clouds
-can sit below mountain peaks and are not raised to clear the ground. Their seeded count
+Atlas clouds cover the terrain's XZ bounds with a 25% margin, sit 800 m above
+the terrain DEM median, and have widths of 0.5–1.5 km. Cloud scene Y is fixed
+at 800 m in DEM-normalized terrain coordinates, rather than at a fixed
+sea-level altitude. Their seeded count
 scales at ten clouds per 25 square kilometers, capped at 80, with opacity 0.9.
 They rebuild when core terrain bounds grow without changing the sky enclosure.
 The viewer's texture loader tracks atlas loading for exports. Procedural terrain

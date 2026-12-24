@@ -3,6 +3,7 @@ import cloudAtlasUrl from '/clouds_in-one.png?url';
 import { SolarUniforms } from './_solar.js';
 
 const CLOUD_COVERAGE_SCALE = 2;
+const CLOUD_HEIGHT_ABOVE_DEM_MEDIAN = 800;
 
 export type CloudOptions = {
   groundBounds: THREE.Box3;
@@ -13,12 +14,13 @@ export type CloudOptions = {
   opacity: number;
 };
 
-export function terrainCloudOptions(groundBounds: THREE.Box3, demMedian: number): CloudOptions {
+export function terrainCloudOptions(groundBounds: THREE.Box3): CloudOptions {
   const size = groundBounds.getSize(new THREE.Vector3());
   return {
     groundBounds,
-    // Terrain vertices use sea-level elevation minus the DEM median.
-    altitude: [1_500 - demMedian, 2_000 - demMedian],
+    // DEM-normalized terrain has median elevation at 0 m, so hold clouds
+    // 800 m above the median terrain elevation.
+    altitude: [CLOUD_HEIGHT_ABOVE_DEM_MEDIAN, CLOUD_HEIGHT_ABOVE_DEM_MEDIAN],
     size: [500, 1_500],
     count: Math.min(80, Math.max(
       1,

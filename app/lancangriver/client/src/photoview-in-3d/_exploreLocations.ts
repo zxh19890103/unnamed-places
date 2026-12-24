@@ -24,6 +24,14 @@ export const EXPLORE_LOCATIONS: readonly [ExploreLocation, ...ExploreLocation[]]
     description: 'Jiaozi Xueshan rises north of Kunming in Yunnan, with steep mountain slopes, alpine meadows, and seasonal snow and ice. Its name comes from the resemblance of its summit to a traditional sedan chair.',
   },
   {
+    lat: 24.96, lng: 102.622, label: 'Kunming Xishan',
+    description: 'Xishan, or Western Hills, overlooks Kunming and Dianchi Lake from the western shore. Forested slopes, dramatic ridges, and the cliffside Dragon Gate offer expansive views across the lake and the city beyond.',
+  },
+  {
+    lat: 31.06667, lng: 81.3125, label: 'Mount Kailash',
+    description: 'Mount Kailash rises in the Gangdise Mountains of western Tibet, near Lake Manasarovar. Sacred to several religious traditions, its distinctive summit and surrounding high-altitude landscape draw pilgrims from across Asia.',
+  },
+  {
     lat: 24.785, lng: 113.21361, label: 'Nanshui Reservoir',
     description: 'Nanshui Reservoir is a long, narrow lake in Ruyuan Yao Autonomous County, Guangdong. Created by damming the Nanshui River, it provides water to the surrounding region and the city of Shaoguan.',
   },
