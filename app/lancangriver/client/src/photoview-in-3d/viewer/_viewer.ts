@@ -69,6 +69,8 @@ const CAMERA_TRANSITION_MS = 700;
 const PHOTO_HOVER_SETTLE_MS = 200;
 
 export type VectorLayerName = 'roads' | 'waterways' | 'naturalWater' | 'places';
+export type LineVectorLayerName = 'roads' | 'waterways';
+export type LineVectorLayerMode = 'off' | 'labels' | 'labels-and-lines';
 
 export type PhotoMarkerPreviewState = {
   key: string;
@@ -130,9 +132,11 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
   private printActive = false;
   private texturesLoading = false;
   private vectorLoad: Promise<void> = Promise.resolve();
-  private vectorLayerVisibility: Record<VectorLayerName, boolean> = {
-    roads: false,
-    waterways: false,
+  private lineVectorLayerModes: Record<LineVectorLayerName, LineVectorLayerMode> = {
+    roads: 'off',
+    waterways: 'off',
+  };
+  private vectorLayerVisibility: Record<Exclude<VectorLayerName, LineVectorLayerName>, boolean> = {
     naturalWater: false,
     places: false,
   };
@@ -1072,18 +1076,14 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
   }
 
   setVectorLayerVisible(layer: VectorLayerName, visible: boolean): void {
+    if (layer === 'roads' || layer === 'waterways') {
+      this.setLineVectorLayerMode(layer, visible ? 'labels-and-lines' : 'off');
+      return;
+    }
     if (this.vectorLayerVisibility[layer] === visible) return;
     this.vectorLayerVisibility[layer] = visible;
 
     switch (layer) {
-      case 'roads':
-        if (this.highwaysGroup) this.highwaysGroup.visible = visible;
-        if (this.roadLabelsGroup) this.roadLabelsGroup.visible = visible;
-        break;
-      case 'waterways':
-        if (this.watersGroup) this.watersGroup.visible = visible;
-        if (this.waterwayLabelsGroup) this.waterwayLabelsGroup.visible = visible;
-        break;
       case 'naturalWater':
         if (this.naturalWatersGroup) this.naturalWatersGroup.visible = visible;
         if (this.naturalWaterLabelsGroup) this.naturalWaterLabelsGroup.visible = visible;
@@ -1092,6 +1092,16 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
         if (this.placesGroup) this.placesGroup.visible = visible;
         break;
     }
+    this.renderScene();
+  }
+
+  setLineVectorLayerMode(layer: LineVectorLayerName, mode: LineVectorLayerMode): void {
+    if (this.lineVectorLayerModes[layer] === mode) return;
+    this.lineVectorLayerModes[layer] = mode;
+    const lines = layer === 'roads' ? this.highwaysGroup : this.watersGroup;
+    const labels = layer === 'roads' ? this.roadLabelsGroup : this.waterwayLabelsGroup;
+    if (lines) lines.visible = mode === 'labels-and-lines';
+    if (labels) labels.visible = mode !== 'off';
     this.renderScene();
   }
 
@@ -1318,7 +1328,7 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
             tileGrid.demAtlas,
             -0.0,
           );
-          this.highwaysGroup.visible = this.vectorLayerVisibility.roads;
+          this.highwaysGroup.visible = this.lineVectorLayerModes.roads === 'labels-and-lines';
 
           this.scene.add(this.highwaysGroup);
 
@@ -1336,7 +1346,7 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
               label_roads: this.options.label_roads ?? this.options.labelRoads,
             },
           );
-          this.roadLabelsGroup.visible = this.vectorLayerVisibility.roads;
+          this.roadLabelsGroup.visible = this.lineVectorLayerModes.roads !== 'off';
           this.scene.add(this.roadLabelsGroup);
         }
       }
@@ -1365,7 +1375,7 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
             1.0,
             naturalWatersData,
           );
-          this.watersGroup.visible = this.vectorLayerVisibility.waterways;
+          this.watersGroup.visible = this.lineVectorLayerModes.waterways === 'labels-and-lines';
 
           this.scene.add(this.watersGroup);
 
@@ -1384,7 +1394,7 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
               label_waterways: this.options.label_waterways ?? this.options.labelWaterways,
             },
           );
-          this.waterwayLabelsGroup.visible = this.vectorLayerVisibility.waterways;
+          this.waterwayLabelsGroup.visible = this.lineVectorLayerModes.waterways !== 'off';
           this.scene.add(this.waterwayLabelsGroup);
         }
       }

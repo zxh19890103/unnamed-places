@@ -7,6 +7,8 @@ type Props = Omit<ComponentPropsWithRef<'button'>, 'children' | 'role' | 'aria-c
   icon?: ReactNode;
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
+  checkedTrackClassName?: string;
+  orientation?: 'horizontal' | 'vertical';
 };
 
 export const ToggleSwitch = ({
@@ -14,6 +16,8 @@ export const ToggleSwitch = ({
   icon,
   checked,
   onCheckedChange,
+  checkedTrackClassName = 'bg-jade-river',
+  orientation = 'horizontal',
   onClick,
   className = 'text-jade-text',
   ...props
@@ -31,6 +35,7 @@ export const ToggleSwitch = ({
     className={clsx(
       'group inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent p-0 text-xs',
       'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-jade-river-300 disabled:cursor-not-allowed disabled:opacity-40',
+      orientation === 'vertical' && 'flex-col',
       className,
     )}
   >
@@ -47,7 +52,7 @@ export const ToggleSwitch = ({
       aria-hidden="true"
       className={clsx(
         'relative h-4 w-7 shrink-0 rounded-full shadow-inner ring-1 ring-inset ring-white/15 transition-colors duration-150 motion-reduce:transition-none',
-        checked ? 'bg-jade-river' : 'bg-stone-600',
+        checked ? checkedTrackClassName : 'bg-stone-600',
       )}
     >
       <span
@@ -66,6 +71,20 @@ ToggleSwitch.__storybook = (): ComponentStoryBook<Props> => [
     run: function ToggleSwitchDemo() {
       const [checked, setChecked] = useState(false);
       return <ToggleSwitch label="Layers" checked={checked} onCheckedChange={setChecked} />;
+    },
+  },
+  {
+    description: 'Stack the label above the switch.',
+    run: function VerticalToggleSwitchDemo() {
+      const [checked, setChecked] = useState(false);
+      return (
+        <ToggleSwitch
+          label="Layers"
+          checked={checked}
+          onCheckedChange={setChecked}
+          orientation="vertical"
+        />
+      );
     },
   },
 ];

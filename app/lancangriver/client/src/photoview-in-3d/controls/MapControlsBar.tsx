@@ -1,13 +1,14 @@
-import { useEffect, useState } from 'react';
-import {
-  RowsIcon,
-  SewingPinIcon,
-  SymbolIcon,
-} from '@radix-ui/react-icons';
+import { useEffect, useId, useState } from 'react';
+import { SewingPinIcon } from '@radix-ui/react-icons';
 import { Popover, ToggleSwitch, Tooltip } from '@/_components';
 import { ExploreLocations } from '../ExploreLocations';
 import type { ExploreLocation } from '../_exploreLocations';
-import type { PhotoviewViewer, VectorLayerName } from '../viewer/_viewer';
+import type {
+  LineVectorLayerMode,
+  LineVectorLayerName,
+  PhotoviewViewer,
+  VectorLayerName,
+} from '../viewer/_viewer';
 
 type Props = {
   hidden?: boolean;
@@ -124,11 +125,18 @@ export function MapControlsBar({
   onExploreSelect,
   hidden = false,
 }: Props) {
+  const layerModeId = useId();
   const [cloudsVisible, setCloudsVisible] = useState(true);
   const [autoRotate, setAutoRotate] = useState(false);
-  const [vectorLayersVisible, setVectorLayersVisible] = useState<Record<VectorLayerName, boolean>>({
-    roads: false,
-    waterways: false,
+  const [lineLayerModes, setLineLayerModes] = useState<
+    Record<LineVectorLayerName, LineVectorLayerMode>
+  >({
+    roads: 'off',
+    waterways: 'off',
+  });
+  const [vectorLayersVisible, setVectorLayersVisible] = useState<
+    Record<Exclude<VectorLayerName, LineVectorLayerName>, boolean>
+  >({
     naturalWater: false,
     places: false,
   });
@@ -147,9 +155,14 @@ export function MapControlsBar({
 
   useEffect(() => {
     if (!viewer) return;
-    (Object.keys(vectorLayersVisible) as VectorLayerName[]).forEach((layer) => {
-      viewer.setVectorLayerVisible(layer, vectorLayersVisible[layer]);
-    });
+    viewer.setLineVectorLayerMode('roads', lineLayerModes.roads);
+    viewer.setLineVectorLayerMode('waterways', lineLayerModes.waterways);
+  }, [viewer, lineLayerModes]);
+
+  useEffect(() => {
+    if (!viewer) return;
+    viewer.setVectorLayerVisible('naturalWater', vectorLayersVisible.naturalWater);
+    viewer.setVectorLayerVisible('places', vectorLayersVisible.places);
   }, [viewer, vectorLayersVisible]);
 
   const toggleClouds = () => {
@@ -157,7 +170,7 @@ export function MapControlsBar({
     setCloudsVisible((previous) => !previous);
   };
 
-  const toggleVectorLayer = (layer: VectorLayerName) => {
+  const toggleVectorLayer = (layer: Exclude<VectorLayerName, LineVectorLayerName>) => {
     setVectorLayersVisible((previous) => ({ ...previous, [layer]: !previous[layer] }));
   };
 
@@ -229,55 +242,71 @@ export function MapControlsBar({
         title="Layers"
         side="top"
         align="center"
-        width={240}
+        width={360}
         content={
           <div className=" px-2">
             <Tooltip label="Clouds" side="left">
               <ToggleSwitch
                 label="Clouds"
-                icon={
-                  <svg
-                    className="size-5"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                  >
-                    <path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 20 10a4 4 0 0 1-1 8Z" />
-                  </svg>
-                }
+                orientation="vertical"
                 checked={cloudsVisible}
                 onCheckedChange={toggleClouds}
-                className="flex w-full justify-between text-jade-text"
+                checkedTrackClassName="bg-slate-800"
+                className="flex w-full justify-between text-jade-text focus-visible:outline-slate-700!"
               />
             </Tooltip>
             {(
               [
-                ['roads', 'Roads', <RowsIcon className="size-5" />],
-                ['waterways', 'Waterways', <SymbolIcon className="size-5" />],
-                [
-                  'naturalWater',
-                  'Natural',
-                  <svg
-                    className="size-5"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                  >
-                    <path d="M2 7q2.5-3 5 0t5 0t5 0t5 0M2 12q2.5-3 5 0t5 0t5 0t5 0M2 17q2.5-3 5 0t5 0t5 0t5 0" />
-                  </svg>,
-                ],
-                ['places', 'Places', <SewingPinIcon className="size-5" />],
+                ['roads', 'Roads'],
+                ['waterways', 'Waterways'],
               ] as const
-            ).map(([layer, label, icon]) => (
+            ).map(([layer, label]) => (
+              <fieldset key={layer} className="space-y-1 py-1">
+                <legend className="text-xs">{label}</legend>
+                <div className="flex gap-1">
+                  {(
+                    [
+                      ['off', 'Off'],
+                      ['labels', 'Labels'],
+                      ['labels-and-lines', 'Labels + lines'],
+                    ] as const
+                  ).map(([mode, modeLabel]) => (
+                    <label key={mode} className="flex min-w-0 flex-1 cursor-pointer">
+                      <input
+                        type="radio"
+                        name={`${layerModeId}-${layer}`}
+                        value={mode}
+                        checked={lineLayerModes[layer] === mode}
+                        onChange={() =>
+                          setLineLayerModes((previous) => ({
+                            ...previous,
+                            [layer]: mode,
+                          }))
+                        }
+                        className="peer sr-only"
+                      />
+                      <span className="flex min-h-8 w-full items-center justify-center font-share-tech-mono rounded-full border border-jade-border-soft px-1 text-center text-[11px] text-jade-text-muted peer-checked:border-slate-800 peer-checked:bg-slate-800 peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-slate-700">
+                        {modeLabel}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            ))}
+            {(
+              [
+                ['naturalWater', 'Natural'],
+                ['places', 'Places'],
+              ] as const
+            ).map(([layer, label]) => (
               <Tooltip key={layer} label={label} side="left">
                 <ToggleSwitch
                   label={label}
-                  icon={icon}
+                  orientation="vertical"
                   checked={vectorLayersVisible[layer]}
                   onCheckedChange={() => toggleVectorLayer(layer)}
-                  className="flex w-full justify-between text-jade-text"
+                  checkedTrackClassName="bg-slate-800"
+                  className="flex w-full justify-between text-jade-text focus-visible:!outline-slate-700"
                 />
               </Tooltip>
             ))}

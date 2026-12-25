@@ -8,6 +8,9 @@ which owns viewer setup, photo event subscriptions, and cleanup.
 The `controls/` folder contains the map controls, photo actions, map windows,
 OSM job action, and capture-time legend; layer visibility state stays with the
 map controls.
+In the 3D Layers menu, Roads and Waterways each have independent Off, Labels,
+and Labels + lines modes. Both default to Off; the selected modes remain active
+when the scene location changes. Natural water and Places retain their switches.
 The photo modal and its filmstrip, timeline, and viewport are grouped in
 `photo-modal/`. Its map panel, layers, markers, and shared map utilities are
 grouped in `photo-map/`.
