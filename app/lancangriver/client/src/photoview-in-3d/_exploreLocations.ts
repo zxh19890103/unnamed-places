@@ -28,6 +28,14 @@ export const EXPLORE_LOCATIONS: readonly [ExploreLocation, ...ExploreLocation[]]
     description: 'Xishan, or Western Hills, overlooks Kunming and Dianchi Lake from the western shore. Forested slopes, dramatic ridges, and the cliffside Dragon Gate offer expansive views across the lake and the city beyond.',
   },
   {
+    lat: 23.09192, lng: 102.79474, label: 'Yuanyang Rice Terraces',
+    description: 'The Hani rice terraces of Yuanyang cascade down the mountains of southern Yunnan. Around Duoyishu, generations of Hani farmers have shaped the slopes into intricate fields that reflect the sky when flooded.',
+  },
+  {
+    lat: 23.27436, lng: 99.31405, label: 'Cangyuan Cliff Paintings',
+    description: 'The Cangyuan cliff paintings lie among limestone hills in Lincang, western Yunnan. Ancient red figures on the rock faces depict scenes of people and animals, preserving traces of life in this mountainous landscape.',
+  },
+  {
     lat: 31.06667, lng: 81.3125, label: 'Mount Kailash',
     description: 'Mount Kailash rises in the Gangdise Mountains of western Tibet, near Lake Manasarovar. Sacred to several religious traditions, its distinctive summit and surrounding high-altitude landscape draw pilgrims from across Asia.',
   },

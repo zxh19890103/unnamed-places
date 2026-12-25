@@ -234,7 +234,7 @@ class SkyMaterial extends THREE.ShaderMaterial {
     super({
       side: THREE.BackSide,
       wireframe: false,
-      depthWrite: false,
+      depthWrite: true,
       vertexShader: /*glsl */ `
         #include <logdepthbuf_pars_vertex>
         uniform float radius;
@@ -270,6 +270,12 @@ class SkyMaterial extends THREE.ShaderMaterial {
         varying float vAlt;
         varying vec3 vPos;
         varying vec3 vWorldPos;
+
+        vec3 softenWarmTint(vec3 color) {
+          float warmth = smoothstep(0.0, 0.02, color.r - color.b);
+          float luminance = dot(color, vec3(0.2126, 0.7152, 0.0722));
+          return mix(color, vec3(luminance), 0.5 * warmth);
+        }
 
         float starHash(vec3 cell) {
           return fract(sin(dot(cell, vec3(127.1, 311.7, 74.7))) * 43758.5453);
@@ -319,7 +325,11 @@ class SkyMaterial extends THREE.ShaderMaterial {
 
           // 3. Vertical atmospheric gradient (horizon haze -> horizon -> zenith)
           float skyFactor = smoothstep(-0.05, 0.35, vAlt);
-          vec3 verticalGradient = mix(skyHaze, mix(skyHorizon, skyZenith, skyFactor), smoothstep(0.0, 0.15, skyFactor));
+          vec3 verticalGradient = mix(
+            softenWarmTint(skyHaze),
+            mix(softenWarmTint(skyHorizon), skyZenith, skyFactor),
+            smoothstep(0.0, 0.15, skyFactor)
+          );
 
           // 4. Blend warm directional sun glow into the sky
           vec3 sky = mix(verticalGradient, sunColor, sunGlow * 0.75);

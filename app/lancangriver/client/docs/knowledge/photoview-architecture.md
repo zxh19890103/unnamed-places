@@ -17,6 +17,8 @@ tiles, DEM processing, imagery atlases, and the OSM mask and SDF are grouped in
 `terrain/`; shared shader utilities remain in the page directory.
 The 3D photo manager and its marker-color helper are grouped in `photos/`.
 Sky, cloud, and solar modules are grouped in `environment/`.
+Warm horizon and haze colors are softened by up to 50% in the sky gradient,
+while the separate directional sun glow remains unchanged.
 The moon uses SunCalc's position and illumination for the current-time or photo
 sunlight instant and location. In the default stylized daytime mode it uses
 today's local date at the default time; the stylized sun is not astronomical.
@@ -27,8 +29,8 @@ the moon's disc and remain behind clouds and terrain.
 The sky sphere is sized from the 5x5 core terrain's horizontal and displaced
 elevation bounds, including any larger core bounds introduced by terrain LOD.
 The outer ring of the loaded 7x7 grid and cloud bounds do not enlarge the sky.
-The sky renders before terrain without writing depth, so clouds beyond the sky
-dome remain visible while terrain depth still occludes clouds behind it.
+The sky renders before terrain and writes depth, so terrain and clouds beyond
+the sky dome are occluded.
 Atlas cloud placement spans 2x the 5x5 core terrain bounds in each horizontal
 dimension, with cloud count scaled by the footprint area (up to its existing
 80-sprite cap).
