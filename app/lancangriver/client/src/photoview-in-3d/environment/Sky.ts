@@ -271,10 +271,12 @@ class SkyMaterial extends THREE.ShaderMaterial {
         varying vec3 vPos;
         varying vec3 vWorldPos;
 
-        vec3 softenWarmTint(vec3 color) {
+        vec3 twilightHorizon(vec3 color, float sunFacing, float twilight) {
           float warmth = smoothstep(0.0, 0.02, color.r - color.b);
           float luminance = dot(color, vec3(0.2126, 0.7152, 0.0722));
-          return mix(color, vec3(luminance), 0.5 * warmth);
+          vec3 cool = luminance * vec3(0.82, 0.96, 1.20);
+          float facingSun = smoothstep(-0.3, 0.9, sunFacing);
+          return mix(color, mix(cool, color, facingSun), twilight * warmth);
         }
 
         float starHash(vec3 cell) {
@@ -324,10 +326,14 @@ class SkyMaterial extends THREE.ShaderMaterial {
           float sunGlow = pow(sunProximity, 4.0) * smoothstep(0.45, -0.05, vAlt);
 
           // 3. Vertical atmospheric gradient (horizon haze -> horizon -> zenith)
+          float twilight = smoothstep(-0.208, -0.105, lightDir.y) *
+            (1.0 - smoothstep(0.105, 0.31, lightDir.y));
+          float horizontalLength = length(viewDir.xz) * length(lightDir.xz);
+          float sunFacing = dot(viewDir.xz, lightDir.xz) / max(horizontalLength, 0.0001);
           float skyFactor = smoothstep(-0.05, 0.35, vAlt);
           vec3 verticalGradient = mix(
-            softenWarmTint(skyHaze),
-            mix(softenWarmTint(skyHorizon), skyZenith, skyFactor),
+            twilightHorizon(skyHaze, sunFacing, twilight),
+            mix(twilightHorizon(skyHorizon, sunFacing, twilight), skyZenith, skyFactor),
             smoothstep(0.0, 0.15, skyFactor)
           );
 

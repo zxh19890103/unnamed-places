@@ -17,8 +17,9 @@ tiles, DEM processing, imagery atlases, and the OSM mask and SDF are grouped in
 `terrain/`; shared shader utilities remain in the page directory.
 The 3D photo manager and its marker-color helper are grouped in `photos/`.
 Sky, cloud, and solar modules are grouped in `environment/`.
-Warm horizon and haze colors are softened by up to 50% in the sky gradient,
-while the separate directional sun glow remains unchanged.
+At sunrise and sunset, horizon and haze colors transition from warm toward the
+sun to cool opposite it; the directional effect fades outside twilight. The
+separate sun glow remains unchanged.
 The moon uses SunCalc's position and illumination for the current-time or photo
 sunlight instant and location. In the default stylized daytime mode it uses
 today's local date at the default time; the stylized sun is not astronomical.
