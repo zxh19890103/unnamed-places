@@ -82,6 +82,7 @@ grow; keep this README focused on client-wide setup and navigation.
 | Page modules and responsibilities | [PhotoView architecture](./docs/knowledge/photoview-architecture.md) |
 | Default terrain, curated destinations, descriptions, and startup camera | [Exploration](./docs/knowledge/exploration.md) |
 | Terrain and cloud color preview | [Solar color tuning](./docs/knowledge/solar-color-tuning.md) |
+| Candidate weather APIs and scene considerations | [Scene weather](./docs/knowledge/scene-weather.md) |
 | Folder selection, saved sources, and OS permissions | [Photo settings](./docs/knowledge/photo-settings.md) |
 | YouTube source preferences and journey audio | [Background music](./docs/knowledge/background-music.md) |
 | Ground photo cards, selection, scene controls, and daylight colors | [Scene photos](./docs/knowledge/scene-photos.md) |

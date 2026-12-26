@@ -20,6 +20,8 @@ tiles, DEM processing, imagery atlases, and the OSM mask and SDF are grouped in
 `terrain/`; shared shader utilities remain in the page directory.
 The 3D photo manager and its marker-color helper are grouped in `photos/`.
 Sky, cloud, and solar modules are grouped in `environment/`.
+The Layers menu provides manual Sunny and Overcast weather modes; see
+[Scene weather](./scene-weather.md) for their rendering behavior.
 At sunrise and sunset, horizon and haze colors transition from warm toward the
 sun to cool opposite it; the directional effect fades outside twilight. The
 separate sun glow remains unchanged.

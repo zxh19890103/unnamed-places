@@ -20,6 +20,7 @@ import { PhotoTour } from './photo-tour/PhotoTour';
 import { ExploreLocationInfo } from './ExploreLocationInfo';
 import { EXPLORE_LOCATIONS, type ExploreLocation } from './_exploreLocations';
 import type { LatLng } from './terrain/_tile';
+import { useSceneWeather } from './environment/useSceneWeather';
 
 export default function App() {
   const printAbortRef = useRef<AbortController | null>(null);
@@ -38,7 +39,9 @@ export default function App() {
   const [printProgress, setPrintProgress] = useState<string | null>(null);
   const [printError, setPrintError] = useState<string | null>(null);
   const [isTourActive, setIsTourActive] = useState(false);
+  const [tourPhoto, setTourPhoto] = useState<PhotoRecord | null>(null);
   const [isTourMinimized, setIsTourMinimized] = useState(false);
+  const weather = useSceneWeather(viewer, isTourActive, tourPhoto);
   const [currentTimeSunlight, setCurrentTimeSunlight] = useState(false);
   const [sunlightClock, setSunlightClock] = useState<{
     label: string;
@@ -280,6 +283,8 @@ export default function App() {
           viewer={viewer}
           controlsMode={controlsMode}
           onControlsModeChange={switchControls}
+          weather={weather.mode}
+          onWeatherChange={weather.setManualMode}
           exploreHidden={isTourActive || isModalOpen || printProgress !== null}
           exploreLocation={exploreLocation}
           onExploreSelect={handleExploreSelect}
@@ -296,9 +301,11 @@ export default function App() {
           isPrinting={printProgress !== null}
           disabled={isTourActive}
           currentTimeSunlight={currentTimeSunlight}
+          automaticWeather={weather.mode === 'auto'}
           sunlightClock={sunlightClock}
           result={result}
           onCurrentGeo={handleCurrentGeo}
+          onToggleAutomaticWeather={weather.toggleAutomatic}
           onToggleCurrentTimeSunlight={() => {
             setPhotoError(null);
             setSunlightClock(null);
@@ -318,6 +325,7 @@ export default function App() {
               blocked={isModalOpen || printProgress !== null}
               onActiveChange={setIsTourActive}
               onMinimizedChange={setIsTourMinimized}
+              onTourPhotoChange={setTourPhoto}
             />
           )}
         </PhotoActions>
@@ -334,7 +342,7 @@ export default function App() {
           )}
         </div>
 
-        {(printError || photoError || showExploreInfo) && (
+        {(printError || photoError || showExploreInfo || weather.mode === 'auto') && (
           <div className="pointer-events-none fixed bottom-[16px] right-[16px] z-20 flex max-h-[45dvh] w-[352px] max-w-[calc(100vw-96px)] flex-col gap-2">
             {(printError || photoError) && (
               <div className="pointer-events-auto max-h-[25dvh] shrink-0 space-y-2 overflow-y-auto wrap-break-word">
@@ -348,6 +356,31 @@ export default function App() {
                     {photoError}
                   </p>
                 )}
+              </div>
+            )}
+            {weather.mode === 'auto' && (
+              <div className="pointer-events-auto rounded-lg bg-jade-panel p-3 text-xs text-jade-text shadow-lg">
+                <p role="status" aria-live="polite">
+                  {weather.status.kind === 'loading' && `Loading ${weather.status.source === 'photo' ? 'photo-time' : 'current'} weather; scene unchanged.`}
+                  {weather.status.kind === 'error' && `Weather unavailable: ${weather.status.message} Scene unchanged.`}
+                  {weather.status.kind === 'ready' && `Estimated ${weather.status.source === 'photo' ? 'photo-time' : 'current'} weather: ${weather.status.sample.weather === 'overcast' ? 'rain / thunderstorm' : 'clear / cloudy'}, ${weather.status.sample.cloudCover}% cloud cover (${new Date(weather.status.sample.time).toISOString().replace('T', ' ').slice(0, 16)} UTC).${weather.status.sample.unsupportedCondition ? ` ${weather.status.sample.unsupportedCondition === 'fog' ? 'Fog' : 'Snow'} is not rendered.` : ''}`}
+                </p>
+                {weather.coverage && weather.status.kind === 'ready' &&
+                  weather.status.sample.weather === 'sunny' && (
+                  <p>
+                    Estimated sprite coverage at terrain center: {weather.coverage.measured.toFixed(1)}%
+                    {' '}(target {weather.coverage.target.toFixed(1)}%).
+                  </p>
+                )}
+                {weather.coverageError && weather.status.kind === 'ready' &&
+                  weather.status.sample.weather === 'sunny' && (
+                  <p>Cloud sprites unavailable: {weather.coverageError}</p>
+                )}
+                Weather data by{' '}
+                <a className="underline" href="https://open-meteo.com/" target="_blank" rel="noreferrer">
+                  Open-Meteo
+                </a>{' '}
+                (<a className="underline" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>)
               </div>
             )}
             {showExploreInfo && <ExploreLocationInfo location={exploreLocation} />}

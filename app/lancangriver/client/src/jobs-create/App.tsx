@@ -1,4 +1,4 @@
-import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AlertProvider } from '../_components';
 import { Tile12OsmLink } from '../_partials';
 import { LeafletBBoxMap } from './map.js';
@@ -123,97 +123,6 @@ function FocusTileIcon({ className }: { className?: string }) {
   );
 }
 
-function BuildingsIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden="true"
-    >
-      <path d="M4 20V7.5L12 4l8 3.5V20" />
-      <path d="M8 20v-6h8v6M8 9h2M14 9h2M8 12h2M14 12h2" />
-    </svg>
-  );
-}
-
-function HighwaysIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden="true"
-    >
-      <path d="M4 18h16M6 18V8M12 18V5M18 18v-9" />
-      <path d="M8 7l2 2 2-2 2 2" />
-    </svg>
-  );
-}
-
-function WaterIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden="true"
-    >
-      <path d="M5 16c1.5-2 3.5-3 5.5-3 2.5 0 4.5 1.5 6.5 3.5 1.5 1.5 2.5 3.5 2.5 5.5H3c0-2 1-4 2-5Z" />
-      <path d="M7 11c1.5-1.5 3-2.5 5-2.5s3.5 1 5 2.5" />
-    </svg>
-  );
-}
-
-function PlacesIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden="true"
-    >
-      <path d="M12 20s6-5.2 6-10a6 6 0 1 0-12 0c0 4.8 6 10 6 10Z" />
-      <circle cx="12" cy="10" r="2.1" fill="currentColor" stroke="none" />
-    </svg>
-  );
-}
-
-function NaturalWaterIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden="true"
-    >
-      <path d="M4 15c2-2 3.5-3 6-3 2.5 0 4 1.5 6 3 1.5 1.2 2.5 2.5 4 4" />
-      <path d="M4 11c1.5-1.5 2.5-2.5 4-2.5 1.5 0 2.5 1 4 2.5 1.5 1.5 2.5 2.5 4 2.5 1.5 0 3-.8 4-2" />
-      <path d="M4 19c1.5-1.3 2.8-2 4.5-2 2 0 3.5 1.2 5.5 2.2S18.5 20 20 20" />
-    </svg>
-  );
-}
-
 function TrashIcon({ className }: { className?: string }) {
   return (
     <svg
@@ -250,39 +159,32 @@ function TileActionButton({
   className?: string;
   ariaLabel: string;
 }) {
-  const iconByKind = {
-    buildings: BuildingsIcon,
-    highways: HighwaysIcon,
-    waters: WaterIcon,
-    places: PlacesIcon,
-    natural_water: NaturalWaterIcon,
-  } satisfies Record<TileActionKind, (args: { className?: string }) => React.ReactNode>;
-
-  const Icon = iconByKind[kind];
-
-  const content =
-    status === 'queuing' ? (
-      '…'
-    ) : status === 'queued' ? (
-      '✓'
-    ) : status === 'error' ? (
-      '↻'
-    ) : (
-      <Icon className="h-4 w-4" />
-    );
+  const labelByKind: Record<TileActionKind, string> = {
+    buildings: 'Buildings',
+    highways: 'Highways',
+    waters: 'Waterways',
+    places: 'Places',
+    natural_water: 'Natural water',
+  };
+  const statusText = {
+    idle: '',
+    queuing: 'Checking',
+    queued: 'Checked',
+    error: 'Failed - retry',
+  }[status];
 
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
-      aria-label={ariaLabel}
+      aria-label={statusText ? `${ariaLabel} - ${statusText}` : ariaLabel}
       className={clsx(
-        'inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-2xl border hover:ring ring-offset-1 transition-colors disabled:cursor-not-allowed disabled:opacity-60',
+        'inline-flex h-8 cursor-pointer items-center justify-center whitespace-nowrap rounded-2xl border px-3 font-share-tech-mono text-xs hover:ring ring-offset-1 transition-colors disabled:cursor-not-allowed disabled:opacity-60',
         className,
       )}
     >
-      {typeof content === 'string' ? <span className="text-sm">{content}</span> : content}
+      {labelByKind[kind]}{statusText && ` - ${statusText}`}
     </button>
   );
 }

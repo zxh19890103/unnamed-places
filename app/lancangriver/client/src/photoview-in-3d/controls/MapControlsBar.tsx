@@ -3,10 +3,12 @@ import { SewingPinIcon } from '@radix-ui/react-icons';
 import { Popover, ToggleSwitch, Tooltip } from '@/_components';
 import { ExploreLocations } from '../ExploreLocations';
 import type { ExploreLocation } from '../_exploreLocations';
+import type { WeatherMode } from '../environment/useSceneWeather';
 import type {
   LineVectorLayerMode,
   LineVectorLayerName,
   PhotoviewViewer,
+  SceneWeather,
   VectorLayerName,
 } from '../viewer/_viewer';
 
@@ -15,6 +17,8 @@ type Props = {
   viewer: PhotoviewViewer | null;
   controlsMode: 'orbit' | 'map';
   onControlsModeChange: (mode: 'orbit' | 'map') => void;
+  weather: WeatherMode;
+  onWeatherChange: (mode: SceneWeather) => void;
   exploreHidden: boolean;
   exploreLocation: ExploreLocation | null;
   onExploreSelect: (location: ExploreLocation) => void;
@@ -120,6 +124,8 @@ export function MapControlsBar({
   viewer,
   controlsMode,
   onControlsModeChange,
+  weather,
+  onWeatherChange,
   exploreHidden,
   exploreLocation,
   onExploreSelect,
@@ -245,6 +251,39 @@ export function MapControlsBar({
         width={360}
         content={
           <div className=" px-2">
+            <fieldset className="space-y-1 py-1">
+              <legend className="text-xs">Weather</legend>
+              <div className="flex gap-1">
+                {([
+                  ['sunny', 'Sunny'],
+                  ['overcast', 'Overcast'],
+                ] as const).map(([mode, label]) => (
+                  <label
+                    key={mode}
+                    className={`flex min-w-0 flex-1 ${weather === 'auto' ? 'cursor-not-allowed opacity-40' : 'cursor-pointer'}`}
+                  >
+                    <input
+                      type="radio"
+                      name={`${layerModeId}-weather`}
+                      value={mode}
+                      checked={weather === mode}
+                      disabled={weather === 'auto'}
+                      onChange={() => onWeatherChange(mode)}
+                      className="peer sr-only"
+                    />
+                    <span className="flex min-h-8 w-full items-center justify-center rounded-full border border-jade-border-soft px-1 text-center font-share-tech-mono text-[11px] text-jade-text-muted peer-checked:border-slate-800 peer-checked:bg-slate-800 peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-slate-700">
+                      {label}
+                    </span>
+                  </label>
+                ))}
+                <span
+                  aria-label={`Automatic weather ${weather === 'auto' ? 'on' : 'off'}; controlled by the left-side weather button`}
+                  className={`flex min-h-8 min-w-0 flex-1 items-center justify-center rounded-full border px-1 text-center font-share-tech-mono text-[11px] ${weather === 'auto' ? 'border-slate-800 bg-slate-800 text-white' : 'border-jade-border-soft text-jade-text-muted'}`}
+                >
+                  Auto
+                </span>
+              </div>
+            </fieldset>
             <Tooltip label="Clouds" side="left">
               <ToggleSwitch
                 label="Clouds"

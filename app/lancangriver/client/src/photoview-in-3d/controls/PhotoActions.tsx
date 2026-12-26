@@ -26,9 +26,11 @@ type Props = {
   isPrinting: boolean;
   disabled: boolean;
   currentTimeSunlight: boolean;
+  automaticWeather: boolean;
   sunlightClock: { label: string; instant: string; timeZone: string } | null;
   result: JourneyBuildResult | null;
   onCurrentGeo: () => void;
+  onToggleAutomaticWeather: () => void;
   onToggleCurrentTimeSunlight: () => void;
   onOpenPhotoModal: () => void;
   onPrint: () => void;
@@ -48,9 +50,11 @@ export function PhotoActions({
   isPrinting,
   disabled,
   currentTimeSunlight,
+  automaticWeather,
   sunlightClock,
   result,
   onCurrentGeo,
+  onToggleAutomaticWeather,
   onToggleCurrentTimeSunlight,
   onOpenPhotoModal,
   onPrint,
@@ -79,6 +83,35 @@ export function PhotoActions({
                 onClick={onCurrentGeo}
               >
                 <TargetIcon className="size-5" aria-hidden="true" />
+              </IconButton>
+            </span>
+          </Tooltip>
+          <Tooltip
+            label={automaticWeather ? 'Turn off automatic weather (reset to Sunny)' : 'Turn on automatic weather (refresh from Open-Meteo)'}
+            side="right"
+          >
+            <span className="inline-flex">
+              <IconButton
+                size="lg"
+                aria-label="Automatic weather"
+                aria-pressed={automaticWeather}
+                variant={automaticWeather ? 'selected' : 'default'}
+                disabled={disabled || !viewer}
+                onClick={onToggleAutomaticWeather}
+              >
+                <svg
+                  className="size-5"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="8" cy="8" r="3" />
+                  <path d="M8 2v1M2 8h1m1-4 1 1m5-2 1-1M3 13l1-1m3 8h10a4 4 0 0 0 .2-8A5.5 5.5 0 0 0 7 13a3.5 3.5 0 0 0 0 7Z" />
+                </svg>
               </IconButton>
             </span>
           </Tooltip>

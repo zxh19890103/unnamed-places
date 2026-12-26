@@ -10,7 +10,7 @@ import {
   ResetIcon,
 } from '@radix-ui/react-icons';
 import { Button, IconButton, Tooltip } from '@/_components';
-import type { JourneyBuildResult, JourneyGeoNode } from '@/photos/types';
+import type { JourneyBuildResult, JourneyGeoNode, PhotoRecord } from '@/photos/types';
 import type { PhotoviewViewer } from '../viewer/_viewer';
 import {
   formatTourPlaybackTime,
@@ -34,6 +34,7 @@ type Props = {
   blocked: boolean;
   onActiveChange: (active: boolean) => void;
   onMinimizedChange: (minimized: boolean) => void;
+  onTourPhotoChange: (photo: PhotoRecord | null) => void;
 };
 
 export function PhotoTour({
@@ -44,6 +45,7 @@ export function PhotoTour({
   blocked,
   onActiveChange,
   onMinimizedChange,
+  onTourPhotoChange,
 }: Props) {
   const {
     data,
@@ -91,6 +93,10 @@ export function PhotoTour({
     }
   }, [active]);
   const stop = data.stops[state.firstPerson ? state.photoIndex : state.index];
+  useEffect(() => {
+    onTourPhotoChange(active ? stop?.photo ?? null : null);
+  }, [active, stop?.photo, onTourPhotoChange]);
+  useEffect(() => () => onTourPhotoChange(null), [onTourPhotoChange]);
   const canStart = chipData.stops.length >= 2;
   const unavailable =
     chipData.stops.length === 0

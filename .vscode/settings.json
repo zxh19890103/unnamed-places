@@ -21,4 +21,11 @@
   "js/ts.tsdk.promptToUseWorkspaceVersion": true,
   "webgl-glsl-editor.diagnostics": false,
   "css.lint.unknownAtRules": "ignore",
+  "python-envs.pythonProjects": [
+    {
+      "path": ".",
+      "envManager": "ms-python.python:venv",
+      "packageManager": "ms-python.python:pip"
+    }
+  ],
 }

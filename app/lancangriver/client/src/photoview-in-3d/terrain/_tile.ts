@@ -663,6 +663,7 @@ export class TileGrid extends THREE.Group<TileEvents> {
 
   readonly zoom0: number;
   readonly demAtlas: DemAtlas;
+  demMedianElevation: number | null = null;
   readonly satelliteAtlas: SatelliteAtlas;
   readonly bwOSMMaskAtlas: BwOSMMaskAtlas;
   private isDisposed = false;
@@ -822,8 +823,15 @@ export class TileGrid extends THREE.Group<TileEvents> {
     this.box = box;
 
     fetchTileAltitude(THUMB_ELEVATION_ZOOM, elevationTileX, elevationTileY)
-      .then((altitude) => ({ median: altitude.median, min: altitude.min, avg: altitude.avg }))
-      .catch(() => ({ median: 0, min: 0, avg: 0 }))
+      .then((altitude) => {
+        if (!Number.isFinite(altitude.median)) throw new Error('Invalid terrain median elevation.');
+        this.demMedianElevation = altitude.median;
+        return { median: altitude.median, min: altitude.min, avg: altitude.avg };
+      })
+      .catch((error: unknown) => {
+        console.error('Failed to obtain terrain median elevation:', error);
+        return { median: 0, min: 0, avg: 0 };
+      })
       .then(({ min: demMin, avg: demAvg, median }) => {
         if (this.isDisposed) return;
 
@@ -1158,6 +1166,8 @@ export const tileFragmentShader = /*glsl */ `
   uniform vec3 sunColor;
   uniform vec3 sunAmbient;
   uniform vec3 terrainLightFloor;
+  uniform float weatherOvercast;
+  uniform float weatherTerrainDim;
 
   uniform float demMedian;
 
@@ -1202,6 +1212,9 @@ export const tileFragmentShader = /*glsl */ `
       * smoothstep(-0.309016994, 0.0, lightDir.y)
       * (1.0 - smoothstep(0.139173101, 0.559192903, lightDir.y));
     hillshade += min(vec3(lowSunFill), max(vec3(1.5) - hillshade, vec3(0.0)));
+    float diffuse = dot(max(sunAmbient, terrainLightFloor), vec3(0.2126, 0.7152, 0.0722)) * 0.9;
+    hillshade = mix(hillshade, vec3(diffuse), weatherOvercast);
+    hillshade *= 1.0 - weatherTerrainDim * (1.0 - weatherOvercast);
     finalColor *= hillshade;
 
     gl_FragColor = vec4(finalColor, 1.0);

@@ -7,6 +7,7 @@ import { getDateForLocalTimeAtLatLng } from '@/calc/timezone';
 import { metersOffsetToLatLng } from '../_fns';
 import type { JourneyGeoNode, PhotoRecord } from '@/photos/types';
 import { Sky } from '../environment/Sky.js';
+import { OvercastClouds } from '../environment/overcastClouds.js';
 import { buildHighwaysGroup, disposeHighwaysGroup } from '../vectors/_highways.js';
 import { PhotosManager } from '../photos/_photo.js';
 import { disposeGridTile, type LatLng, TileGeometry, TileGrid } from '../terrain/_tile.js';
@@ -61,7 +62,7 @@ import {
 import { CameraTransition } from './_cameraTransition.js';
 import type { PhotoMarkerGroup } from '../photos/_photoMarkerGroups';
 import { EXPLORE_LOCATIONS } from '../_exploreLocations';
-import { createClouds, terrainCloudOptions } from '../environment/clouds.js';
+import { cloudyAppearance, createClouds, terrainCloudOptions } from '../environment/clouds.js';
 
 const CLOUD_MODE: 'atlas' | 'procedural' = 'atlas';
 const PHOTO_VIEWPORT_FRACTION = 0.6;
@@ -71,6 +72,7 @@ const PHOTO_HOVER_SETTLE_MS = 200;
 export type VectorLayerName = 'roads' | 'waterways' | 'naturalWater' | 'places';
 export type LineVectorLayerName = 'roads' | 'waterways';
 export type LineVectorLayerMode = 'off' | 'labels' | 'labels-and-lines';
+export type SceneWeather = 'sunny' | 'overcast';
 
 export type PhotoMarkerPreviewState = {
   key: string;
@@ -95,6 +97,9 @@ type ViewerEvents = {
   sceneChanged: {};
   locationChanged: {};
   autoRotateChanged: { enabled: boolean };
+  cloudCoverageChanged: {
+    targetPercent: number | null; measuredPercent: number | null; errorMessage: string | null;
+  };
 };
 
 export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
@@ -120,7 +125,13 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
   private waterwayLabelsGroup: WaterwayLabelsGroup | null = null;
   private cloudSystem: CloudSystem | null = null;
   private atlasClouds: ReturnType<typeof createClouds> | null = null;
+  private overcastClouds: OvercastClouds | null = null;
+  private overcastRenderElapsed = 0;
   private cloudsEnabled = true;
+  private weather: SceneWeather = 'sunny';
+  private sunnyCoverage: number | null = null;
+  private sunnyCloudGrey = 0;
+  private sunnyCloudCover: number | null = null;
   private tileGridReady = false;
   private sky: Sky | null = null;
 
@@ -174,6 +185,8 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
     this.textureLoader = new THREE.TextureLoader(loadingManager);
 
     this.scene = new THREE.Scene();
+    SolarUniforms.weatherOvercast.value = 0;
+    SolarUniforms.weatherTerrainDim.value = 0;
     this.scene.background = new THREE.Color(0x000000);
     this.scene.fog = new THREE.FogExp2(SolarUniforms.skyHorizon.value, 0.00008);
 
@@ -596,6 +609,11 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
   private syncSolarAppearance() {
     if (this.scene.fog instanceof THREE.FogExp2 || this.scene.fog instanceof THREE.Fog) {
       this.scene.fog.color.copy(SolarUniforms.skyHorizon.value);
+      if (this.weather === 'overcast') {
+        const color = this.scene.fog.color;
+        const luminance = (color.r * 0.2126 + color.g * 0.7152 + color.b * 0.0722) * 0.8;
+        color.setRGB(luminance, luminance, luminance);
+      }
     }
     this.sky?.solarMesh.updatePosition();
     this.renderScene();
@@ -1069,10 +1087,26 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
     this.cloudsEnabled = enabled;
     if (!enabled) {
       this.removeClouds();
-    } else if (this.tileGridReady && !this.cloudSystem && !this.atlasClouds) {
+    } else if (this.tileGridReady && !this.cloudSystem && !this.atlasClouds && !this.overcastClouds) {
       this.addClouds();
     }
     this.renderScene();
+  }
+
+  setWeather(weather: SceneWeather, cloudCoverPercent?: number): void {
+    const coverage = weather === 'sunny' ? cloudCoverPercent ?? null : null;
+    const appearance = coverage === null ? null : cloudyAppearance(coverage);
+    if (this.isDisposed || (this.weather === weather && this.sunnyCloudCover === coverage)) return;
+    this.weather = weather;
+    this.sunnyCloudCover = coverage;
+    this.sunnyCoverage = appearance?.coverage ?? null;
+    this.sunnyCloudGrey = appearance?.cloudGrey ?? 0;
+    SolarUniforms.weatherOvercast.value = weather === 'overcast' ? 1 : 0;
+    SolarUniforms.weatherTerrainDim.value = appearance?.terrainDim ?? 0;
+    this.sky?.setOvercast(weather === 'overcast');
+    this.removeClouds();
+    if (this.cloudsEnabled && this.tileGridReady) this.addClouds();
+    this.syncSolarAppearance();
   }
 
   setVectorLayerVisible(layer: VectorLayerName, visible: boolean): void {
@@ -1108,16 +1142,52 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
   /**
    * Add the configured cloud renderer, using the current terrain dimensions.
    */
-  addClouds(options: CloudSystemOptions = {}): CloudSystem | THREE.Group {
+  addClouds(options: CloudSystemOptions = {}): CloudSystem | THREE.Group | OvercastClouds | null {
     this.removeClouds();
+
+    if (this.weather === 'overcast') {
+      if (!this.sky || !this.tileGridReady)
+        throw new Error('Overcast clouds require a ready sky.');
+      this.overcastClouds = new OvercastClouds(this.sky.geometry.parameters.radius);
+      this.sky.add(this.overcastClouds);
+      return this.overcastClouds;
+    }
 
     if (CLOUD_MODE === 'atlas') {
       if (!this._tileGrid || !this.tileGridReady)
         throw new Error('Atlas clouds require ready terrain bounds.');
+      if (!this.sky) throw new Error('Cloud coverage requires a ready sky.');
+      if (this._tileGrid.demMedianElevation === null) {
+        const errorMessage = 'Terrain median elevation is unavailable; cannot place cloud sprites.';
+        console.error(errorMessage);
+        this.dispatchEvent({
+          type: 'cloudCoverageChanged', targetPercent: null, measuredPercent: null, errorMessage,
+        });
+        return null;
+      }
+      const cloudOptions = terrainCloudOptions(
+        this._tileGrid.getTerrainBounds(),
+        this.sky.geometry.parameters.radius * this.sky.scale.x,
+        this._tileGrid.demMedianElevation,
+        this.sunnyCoverage,
+        this.sunnyCloudGrey,
+      );
+      cloudOptions.onCoverageMeasured = (target, measured) => {
+        this.dispatchEvent({
+          type: 'cloudCoverageChanged', targetPercent: target, measuredPercent: measured,
+          errorMessage: null,
+        });
+      };
+      cloudOptions.onCoverageError = (error) => {
+        this.dispatchEvent({
+          type: 'cloudCoverageChanged', targetPercent: null, measuredPercent: null,
+          errorMessage: error instanceof Error ? error.message : 'Could not load cloud sprites.',
+        });
+      };
       this.atlasClouds = createClouds(
         this.scene,
         this.renderScene,
-        terrainCloudOptions(this._tileGrid.getTerrainBounds()),
+        cloudOptions,
         this.textureLoader,
       );
       return this.atlasClouds.group;
@@ -1142,6 +1212,12 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
    * Remove and dispose the current cloud system.
    */
   removeClouds(): void {
+    this.dispatchEvent({
+      type: 'cloudCoverageChanged', targetPercent: null, measuredPercent: null, errorMessage: null,
+    });
+    this.overcastClouds?.dispose();
+    this.overcastClouds = null;
+    this.overcastRenderElapsed = 0;
     this.atlasClouds?.dispose();
     this.atlasClouds = null;
     if (this.cloudSystem) {
@@ -1152,8 +1228,8 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
     CloudShadowUniforms.cloudShadowDarkness.value = 0.0;
   }
 
-  get clouds(): CloudSystem | THREE.Group | null {
-    return this.cloudSystem ?? this.atlasClouds?.group ?? null;
+  get clouds(): CloudSystem | THREE.Group | OvercastClouds | null {
+    return this.overcastClouds ?? this.cloudSystem ?? this.atlasClouds?.group ?? null;
   }
 
   readLatLng = (mouse: THREE.Vector2): LatLng | null => {
@@ -1223,6 +1299,7 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
       const center = tileGrid.box.getCenter(new THREE.Vector3());
       const sky = new Sky({ DAYTIME: DEFAULT_DAYTIME, r: tileGrid.getSkyRadius(center) });
       this.sky = sky;
+      sky.setOvercast(this.weather === 'overcast');
       this.scene.add(sky);
       sky.position.copy(center);
 
@@ -1514,6 +1591,15 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
       if (this.cloudSystem) {
         this.cloudSystem.update(deltaTime);
       }
+      let overcastChanged = false;
+      if (this.overcastClouds && !this.reducedMotion.matches) {
+        this.overcastClouds.update(deltaTime);
+        this.overcastRenderElapsed += deltaTime;
+        if (this.overcastRenderElapsed >= 1 / 30) {
+          this.overcastRenderElapsed %= 1 / 30;
+          overcastChanged = true;
+        }
+      }
 
       const now = performance.now();
       const cameraChanged = this.updateCameraTransition(now);
@@ -1534,7 +1620,10 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
         this.schedulePhotoHover();
       }
       // VideoTexture updates independently of camera and control changes.
-      if (cameraChanged || photoChanged || controlsChanged || this.photosManager.videoPlaying)
+      if (
+        cameraChanged || photoChanged || controlsChanged || this.photosManager.videoPlaying ||
+        overcastChanged
+      )
         this.renderScene();
       this.timer.update();
     };

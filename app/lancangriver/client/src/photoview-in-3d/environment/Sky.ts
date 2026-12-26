@@ -221,6 +221,11 @@ export class Sky extends THREE.Mesh<THREE.SphereGeometry, SkyMaterial> {
     this.material.uniforms.uTime.value = time;
   }
 
+  setOvercast(overcast: boolean): void {
+    this.solarMesh.material.visible = !overcast;
+    this.lunarMesh.material.visible = !overcast;
+  }
+
   dispose() {
     this.solarMesh.dispose();
     this.lunarMesh.dispose();
@@ -266,6 +271,7 @@ class SkyMaterial extends THREE.ShaderMaterial {
         uniform float moonRadius;
         uniform float moonVisible;
         uniform float uTime;
+        uniform float weatherOvercast;
 
         varying float vAlt;
         varying vec3 vPos;
@@ -338,7 +344,9 @@ class SkyMaterial extends THREE.ShaderMaterial {
           );
 
           // 4. Blend warm directional sun glow into the sky
-          vec3 sky = mix(verticalGradient, sunColor, sunGlow * 0.75);
+          vec3 sky = mix(verticalGradient, sunColor, sunGlow * 0.75 * (1.0 - weatherOvercast));
+          float skyLuminance = dot(verticalGradient, vec3(0.2126, 0.7152, 0.0722));
+          sky = mix(sky, vec3(skyLuminance * 0.8), weatherOvercast);
 
           float night = 1.0 - smoothstep(-0.208, -0.035, lightDir.y);
           if (night > 0.0 && viewDir.y > 0.02) {
@@ -354,7 +362,7 @@ class SkyMaterial extends THREE.ShaderMaterial {
                 }
               }
             }
-            sky += vec3(0.8, 0.85, 1.0) * stars;
+            sky += vec3(0.8, 0.85, 1.0) * stars * (1.0 - weatherOvercast);
           }
 
           gl_FragColor = vec4(sky, 1.0);

@@ -383,166 +383,184 @@ export function TourPhotoOverlay({
   const preparingVideo = pending?.videoSource === 'preparing';
 
   return (
-    <figure
-      aria-label="Current journey media"
-      aria-busy={loading || (photo.mediaType === 'video' && !presented)}
+    <div
       style={{
         width: folded
           ? 'min(120px, calc(100vw - 2rem))'
           : `min(${PHOTO_WIDTHS[size]}px, calc(100vw - 24rem))`,
       }}
-      className={`pointer-events-none fixed right-4 top-6 z-40 m-0 aspect-[4/3] ${addressVisible ? 'max-h-[calc(100dvh-10rem)]' : 'max-h-[calc(100dvh-6rem)]'} overflow-hidden rounded-2xl border border-jade-border-soft bg-black/80 shadow-2xl backdrop-blur-md max-sm:top-20 ${folded ? '' : MOBILE_PHOTO_WIDTHS[size]}`}
+      className={`pointer-events-none fixed right-4 top-6 z-40 max-sm:top-20 ${folded ? '' : MOBILE_PHOTO_WIDTHS[size]}`}
     >
-      {(loading || failed || videoFailed || preparingVideo) && (
-        <p
-          role="status"
-          className="absolute inset-0 z-10 flex items-center justify-center bg-black/80 p-4 text-center text-sm text-white"
-        >
-          {failed || videoFailed
-            ? `${photo.mediaType === 'video' ? 'Video' : 'Photo'} unavailable.`
-            : preparingVideo
-              ? 'Preparing compatible video...'
-              : `Loading ${photo.mediaType === 'video' ? 'video' : 'photo'}...`}
-        </p>
-      )}
-      {layers.map((layer) =>
-        layer.photo.mediaType === 'video' ? (
-          <video
-            key={layer.key}
-            ref={layer.photo.id === photo.id ? videoRef : undefined}
-            src={
-              layer.videoSource === 'preparing'
-                ? undefined
-                : getPhotoUrl(layer.videoSource, layer.photo.filePath)
-            }
-            poster={getPhotoUrl('thumb', layer.photo.filePath)}
-            aria-label={`Journey video captured ${formatTourTime(layer.photo)}`}
-            aria-hidden={layer.phase !== 'shown' || undefined}
-            playsInline
-            muted
-            preload="auto"
-            onLoadedMetadata={(event) => {
-              const resume = videoResume.current;
-              if (layer.videoSource !== 'compatible' || resume?.key !== layer.key) return;
-              const video = event.currentTarget;
-              if (resume.time > 0) {
-                video.currentTime = Number.isFinite(video.duration)
-                  ? Math.min(resume.time, video.duration)
-                  : resume.time;
+      <figure
+        aria-label="Current journey media"
+        aria-busy={loading || (photo.mediaType === 'video' && !presented)}
+        className={`relative m-0 aspect-[4/3] w-full ${addressVisible ? 'max-h-[calc(100dvh-10rem)]' : 'max-h-[calc(100dvh-6rem)]'} overflow-hidden rounded-md border-2 border-slate-900 bg-black shadow-xl shadow-black/40`}
+      >
+        {(loading || failed || videoFailed || preparingVideo) && (
+          <p
+            role="status"
+            className="absolute inset-0 z-10 flex items-center justify-center bg-black/80 p-4 text-center text-sm text-white"
+          >
+            {failed || videoFailed
+              ? `${photo.mediaType === 'video' ? 'Video' : 'Photo'} unavailable.`
+              : preparingVideo
+                ? 'Preparing compatible video...'
+                : `Loading ${photo.mediaType === 'video' ? 'video' : 'photo'}...`}
+          </p>
+        )}
+        {layers.map((layer) =>
+          layer.photo.mediaType === 'video' ? (
+            <video
+              key={layer.key}
+              ref={layer.photo.id === photo.id ? videoRef : undefined}
+              src={
+                layer.videoSource === 'preparing'
+                  ? undefined
+                  : getPhotoUrl(layer.videoSource, layer.photo.filePath)
               }
-              videoResume.current = null;
-            }}
-            onLoadedData={() => dispatch({ type: 'loaded', key: layer.key })}
-            onEnded={() => onVideoEnded(layer.photo.id, run)}
-            onError={(event) => {
-              if (
-                layer.photo.id !== photo.id ||
-                layer.photo.id !== targetId ||
-                layer.phase === 'leaving'
-              )
-                return;
-              const mediaError = event.currentTarget.error;
-              if (layer.videoSource === 'preparing') return;
-              if (
-                layer.videoSource === 'original' &&
-                (mediaError?.code === MediaError.MEDIA_ERR_DECODE ||
-                  mediaError?.code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED)
-              ) {
-                videoResume.current = { key: layer.key, time: event.currentTarget.currentTime };
-                dispatch({ type: 'prepare-video', key: layer.key });
-                return;
-              }
-              const message = 'Could not load the journey video.';
-              console.error('Failed to load journey video:', layer.photo.id, mediaError);
-              dispatch({ type: 'failed', key: layer.key });
-              setVideoFailed(true);
-              onVideoError(layer.photo.id, run, message);
-            }}
-            onTransitionEnd={(event) => {
-              if (event.propertyName === 'opacity' && layer.phase === 'leaving')
-                dispatch({ type: 'removed', key: layer.key });
-            }}
-            className={`absolute inset-0 h-full w-full object-contain transition-opacity duration-500 ease-in-out motion-reduce:transition-none ${layer.phase === 'shown' ? 'opacity-100' : 'opacity-0'}`}
-          />
-        ) : (
-          <img
-            key={layer.key}
-            src={getPhotoUrl('original', layer.photo.filePath)}
-            alt={`Journey photo taken ${formatTourTime(layer.photo)}`}
-            aria-hidden={layer.phase !== 'shown' || undefined}
-            decoding="async"
-            draggable={false}
-            onLoad={() => dispatch({ type: 'loaded', key: layer.key })}
-            onError={() => {
-              console.error('Failed to load journey photo overlay:', layer.photo.id);
-              dispatch({ type: 'failed', key: layer.key });
-            }}
-            onTransitionEnd={(event) => {
-              if (event.propertyName === 'opacity' && layer.phase === 'leaving')
-                dispatch({ type: 'removed', key: layer.key });
-            }}
-            className={`absolute inset-0 h-full w-full object-contain transition-opacity duration-500 ease-in-out motion-reduce:transition-none ${layer.phase === 'shown' ? 'opacity-100' : 'opacity-0'}`}
-          />
-        ),
-      )}
-      {photo.mediaType === 'video' && autoplayBlocked && !videoFailed && (
-        <div className="pointer-events-none absolute inset-0 z-20 grid place-items-center">
+              poster={getPhotoUrl('thumb', layer.photo.filePath)}
+              aria-label={`Journey video captured ${formatTourTime(layer.photo)}`}
+              aria-hidden={layer.phase !== 'shown' || undefined}
+              playsInline
+              muted
+              preload="auto"
+              onLoadedMetadata={(event) => {
+                const resume = videoResume.current;
+                if (layer.videoSource !== 'compatible' || resume?.key !== layer.key) return;
+                const video = event.currentTarget;
+                if (resume.time > 0) {
+                  video.currentTime = Number.isFinite(video.duration)
+                    ? Math.min(resume.time, video.duration)
+                    : resume.time;
+                }
+                videoResume.current = null;
+              }}
+              onLoadedData={() => dispatch({ type: 'loaded', key: layer.key })}
+              onEnded={() => onVideoEnded(layer.photo.id, run)}
+              onError={(event) => {
+                if (
+                  layer.photo.id !== photo.id ||
+                  layer.photo.id !== targetId ||
+                  layer.phase === 'leaving'
+                )
+                  return;
+                const mediaError = event.currentTarget.error;
+                if (layer.videoSource === 'preparing') return;
+                if (
+                  layer.videoSource === 'original' &&
+                  (mediaError?.code === MediaError.MEDIA_ERR_DECODE ||
+                    mediaError?.code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED)
+                ) {
+                  videoResume.current = { key: layer.key, time: event.currentTarget.currentTime };
+                  dispatch({ type: 'prepare-video', key: layer.key });
+                  return;
+                }
+                const message = 'Could not load the journey video.';
+                console.error('Failed to load journey video:', layer.photo.id, mediaError);
+                dispatch({ type: 'failed', key: layer.key });
+                setVideoFailed(true);
+                onVideoError(layer.photo.id, run, message);
+              }}
+              onTransitionEnd={(event) => {
+                if (event.propertyName === 'opacity' && layer.phase === 'leaving')
+                  dispatch({ type: 'removed', key: layer.key });
+              }}
+              className={`absolute inset-0 h-full w-full object-contain transition-opacity duration-500 ease-in-out motion-reduce:transition-none ${layer.phase === 'shown' ? 'opacity-100' : 'opacity-0'}`}
+            />
+          ) : (
+            <img
+              key={layer.key}
+              src={getPhotoUrl('original', layer.photo.filePath)}
+              alt={`Journey photo taken ${formatTourTime(layer.photo)}`}
+              aria-hidden={layer.phase !== 'shown' || undefined}
+              decoding="async"
+              draggable={false}
+              onLoad={() => dispatch({ type: 'loaded', key: layer.key })}
+              onError={() => {
+                console.error('Failed to load journey photo overlay:', layer.photo.id);
+                dispatch({ type: 'failed', key: layer.key });
+              }}
+              onTransitionEnd={(event) => {
+                if (event.propertyName === 'opacity' && layer.phase === 'leaving')
+                  dispatch({ type: 'removed', key: layer.key });
+              }}
+              className={`absolute inset-0 h-full w-full object-contain transition-opacity duration-500 ease-in-out motion-reduce:transition-none ${layer.phase === 'shown' ? 'opacity-100' : 'opacity-0'}`}
+            />
+          ),
+        )}
+        {photo.mediaType === 'video' && autoplayBlocked && !videoFailed && (
+          <div className="pointer-events-none absolute inset-0 z-20 grid place-items-center">
+            <button
+              type="button"
+              onClick={playVideo}
+              className="pointer-events-auto rounded-lg bg-black/80 px-4 py-2 text-sm text-white"
+            >
+              Play video with sound
+            </button>
+          </div>
+        )}
+        {folded ? (
           <button
             type="button"
-            onClick={playVideo}
-            className="pointer-events-auto rounded-lg bg-black/80 px-4 py-2 text-sm text-white"
+            aria-label={failed ? 'Restore photo preview; photo unavailable' : 'Restore photo preview'}
+            onPointerDown={(event) => event.stopPropagation()}
+            onPointerUp={(event) => event.stopPropagation()}
+            onKeyDown={(event) => event.stopPropagation()}
+            onKeyUp={(event) => event.stopPropagation()}
+            onClick={(event) => {
+              event.stopPropagation();
+              onFoldedChange(false);
+            }}
+            className="pointer-events-auto absolute inset-0 cursor-pointer rounded-sm focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-white"
+          />
+        ) : (
+          <div
+            role="group"
+            aria-label="Photo preview controls"
+            onPointerDown={(event) => event.stopPropagation()}
+            onPointerUp={(event) => event.stopPropagation()}
+            onKeyDown={(event) => event.stopPropagation()}
+            onKeyUp={(event) => event.stopPropagation()}
+            onClick={(event) => event.stopPropagation()}
+            className="pointer-events-auto absolute right-2 top-2 flex items-center gap-1 rounded-lg bg-black/70 p-1 transition-opacity duration-150 focus-within:opacity-100 motion-reduce:transition-none [@media(hover:hover)]:opacity-75 [@media(hover:hover)]:hover:opacity-100"
           >
-            Play video with sound
-          </button>
-        </div>
-      )}
-      {folded ? (
-        <button
-          type="button"
-          aria-label={failed ? 'Restore photo preview; photo unavailable' : 'Restore photo preview'}
-          onPointerDown={(event) => event.stopPropagation()}
-          onPointerUp={(event) => event.stopPropagation()}
-          onKeyDown={(event) => event.stopPropagation()}
-          onKeyUp={(event) => event.stopPropagation()}
-          onClick={(event) => {
-            event.stopPropagation();
-            onFoldedChange(false);
-          }}
-          className="pointer-events-auto absolute inset-0 cursor-pointer rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-white"
-        />
-      ) : (
-        <div
-          role="group"
-          aria-label="Photo preview controls"
-          onPointerDown={(event) => event.stopPropagation()}
-          onPointerUp={(event) => event.stopPropagation()}
-          onKeyDown={(event) => event.stopPropagation()}
-          onKeyUp={(event) => event.stopPropagation()}
-          onClick={(event) => event.stopPropagation()}
-          className="pointer-events-auto absolute right-2 top-2 flex items-center gap-1 rounded-2xl bg-black/70 p-1"
-        >
-          {(['sm', 'md', 'lg'] satisfies TourPhotoSize[]).map((option) => (
-            <Button
-              key={option}
+            {(['sm', 'md', 'lg'] satisfies TourPhotoSize[]).map((option) => (
+              <Button
+                key={option}
+                size="xs"
+                variant={size === option ? 'selected' : 'secondary'}
+                aria-label={`${{ sm: 'Small', md: 'Medium', lg: 'Large' }[option]} photo preview`}
+                aria-pressed={size === option}
+                onClick={() => onSizeChange(option)}
+              >
+                {option}
+              </Button>
+            ))}
+            <IconButton
               size="xs"
-              variant={size === option ? 'selected' : 'secondary'}
-              aria-label={`${{ sm: 'Small', md: 'Medium', lg: 'Large' }[option]} photo preview`}
-              aria-pressed={size === option}
-              onClick={() => onSizeChange(option)}
+              variant="secondary"
+              aria-label="Fold photo preview"
+              onClick={() => onFoldedChange(true)}
             >
-              {option}
-            </Button>
-          ))}
-          <IconButton
-            size="xs"
-            variant="secondary"
-            aria-label="Fold photo preview"
-            onClick={() => onFoldedChange(true)}
-          >
-            <ChevronUpIcon aria-hidden="true" />
-          </IconButton>
-        </div>
+              <ChevronUpIcon aria-hidden="true" />
+            </IconButton>
+          </div>
+        )}
+      </figure>
+      {!folded && (
+        <svg
+          aria-hidden="true"
+          focusable="false"
+          viewBox="0 0 600 24"
+          className="block h-auto w-full drop-shadow-[0_0_4px_rgba(255,255,255,0.7)]"
+        >
+          <path d="M92 0h14L88 18l-17 3-5-3z" fill="#334155" />
+          <path d="M66 18l5 3 17-3v3l-18 3-6-3z" fill="#0f172a" />
+          <path d="M508 0h-14l18 18 17 3 5-3z" fill="#334155" />
+          <path d="M534 18l-5 3-17-3v3l18 3 6-3z" fill="#0f172a" />
+          <path d="M92 1h10M508 1h-10" fill="none" stroke="#64748b" strokeWidth="1.5" />
+        </svg>
       )}
-    </figure>
+    </div>
   );
 }

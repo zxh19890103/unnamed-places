@@ -1,33 +1,82 @@
 import * as THREE from 'three';
 import cloudAtlasUrl from '/clouds_in-one.png?url';
 import { SolarUniforms } from './_solar.js';
+import { SCENE_WEATHER_CONFIG } from './sceneWeatherConfig';
+import { cloudCenterAltitude, placeCloudsForCoverage } from './cloudCoverage';
 
 const CLOUD_COVERAGE_SCALE = 2;
-const CLOUD_HEIGHT_ABOVE_DEM_MEDIAN = 800;
+const CLOUD_MIN_BASE_ASL = 1_500;
+const CLOUD_MIN_CLEARANCE = 800;
 
 export type CloudOptions = {
   groundBounds: THREE.Box3;
-  altitude: readonly [number, number];
+  baseAltitude: number;
   size: readonly [number, number];
   count: number;
   seed: number;
   opacity: number;
+  cloudGrey: number;
+  coverage: number | null;
+  skyRadius: number;
+  onCoverageMeasured?: (target: number, measured: number) => void;
+  onCoverageError?: (error: unknown) => void;
 };
 
-export function terrainCloudOptions(groundBounds: THREE.Box3): CloudOptions {
+export function cloudyAppearance(coveragePercent: number) {
+  if (!Number.isFinite(coveragePercent) || coveragePercent < 0 || coveragePercent > 100) {
+    throw new Error('Cloud coverage must be a percentage between 0 and 100.');
+  }
+  const points = SCENE_WEATHER_CONFIG.cloudyAppearance;
+  for (const [index, point] of points.entries()) {
+    if (
+      !Number.isFinite(point.coveragePercent) || point.coveragePercent < 0 ||
+      point.coveragePercent > 100 ||
+      (index > 0 && point.coveragePercent <= points[index - 1].coveragePercent) ||
+      !Number.isFinite(point.coverage) || point.coverage < 0 || point.coverage > 100 ||
+      !Number.isFinite(point.cloudGrey) || point.cloudGrey < 0 || point.cloudGrey > 1 ||
+      !Number.isFinite(point.terrainDim) || point.terrainDim < 0 || point.terrainDim > 1
+    ) {
+      throw new Error('Invalid cloudy appearance configuration.');
+    }
+  }
+  if (coveragePercent <= points[0].coveragePercent) return points[0];
+  for (let index = 1; index < points.length; index += 1) {
+    const lower = points[index - 1];
+    const upper = points[index];
+    if (coveragePercent <= upper.coveragePercent) {
+      const fraction = (coveragePercent - lower.coveragePercent) /
+        (upper.coveragePercent - lower.coveragePercent);
+      return {
+        coverage: THREE.MathUtils.lerp(lower.coverage, upper.coverage, fraction),
+        cloudGrey: THREE.MathUtils.lerp(lower.cloudGrey, upper.cloudGrey, fraction),
+        terrainDim: THREE.MathUtils.lerp(lower.terrainDim, upper.terrainDim, fraction),
+      };
+    }
+  }
+  return points[points.length - 1];
+}
+
+export function terrainCloudOptions(
+  groundBounds: THREE.Box3, skyRadius: number, demMedian: number,
+  coverage: number | null = null, cloudGrey = 0,
+): CloudOptions {
+  if (!Number.isFinite(demMedian)) throw new Error('Terrain median elevation is unavailable.');
   const size = groundBounds.getSize(new THREE.Vector3());
+  const base = Math.max(CLOUD_MIN_BASE_ASL - demMedian, CLOUD_MIN_CLEARANCE);
+  const baseCount = Math.min(80, Math.max(
+    1,
+    Math.round((size.x * size.z / 25_000_000) * 10 * CLOUD_COVERAGE_SCALE ** 2),
+  ));
   return {
     groundBounds,
-    // DEM-normalized terrain has median elevation at 0 m, so hold clouds
-    // 800 m above the median terrain elevation.
-    altitude: [CLOUD_HEIGHT_ABOVE_DEM_MEDIAN, CLOUD_HEIGHT_ABOVE_DEM_MEDIAN],
+    baseAltitude: base,
     size: [500, 1_500],
-    count: Math.min(80, Math.max(
-      1,
-      Math.round((size.x * size.z / 25_000_000) * 10 * CLOUD_COVERAGE_SCALE ** 2),
-    )),
+    count: baseCount,
     seed: 42,
     opacity: 0.9,
+    cloudGrey,
+    coverage,
+    skyRadius,
   };
 }
 
@@ -52,16 +101,17 @@ export function createClouds(
   const textures: THREE.Texture[] = [];
   const materials = new Map<number, THREE.SpriteMaterial>();
   const random = seededRandom(options.seed);
+  const greyTint = new THREE.Color();
   let disposed = false;
 
   const center = options.groundBounds.getCenter(new THREE.Vector3());
   const extent = options.groundBounds.getSize(new THREE.Vector3()).multiplyScalar(CLOUD_COVERAGE_SCALE);
   const padding = options.size[1] / Math.SQRT2;
+  const reachX = options.coverage === null ? extent.x / 2 : options.skyRadius * 0.95;
+  const reachZ = options.coverage === null ? extent.z / 2 : options.skyRadius * 0.95;
   const bounds = new THREE.Box3(
-    new THREE.Vector3(center.x - extent.x / 2 - padding, options.altitude[0] - padding,
-      center.z - extent.z / 2 - padding),
-    new THREE.Vector3(center.x + extent.x / 2 + padding, options.altitude[1] + padding,
-      center.z + extent.z / 2 + padding),
+    new THREE.Vector3(center.x - reachX - padding, options.baseAltitude, center.z - reachZ - padding),
+    new THREE.Vector3(center.x + reachX + padding, options.baseAltitude + 2 * padding, center.z + reachZ + padding),
   );
   scene.add(group);
 
@@ -71,13 +121,51 @@ export function createClouds(
       if (disposed) return;
       texture.colorSpace = THREE.SRGBColorSpace;
 
-      for (let i = 0; i < options.count; i += 1) {
-        const cell = Math.floor(random() * 25);
+      let placements: Array<{ cell: number; x: number; y: number; z: number; size: number }>;
+      if (options.coverage === null) {
+        placements = Array.from({ length: options.count }, () => {
+          const cell = Math.floor(random() * 25);
+          const x = (random() - 0.5) * extent.x;
+          const z = (random() - 0.5) * extent.z;
+          const size = THREE.MathUtils.lerp(options.size[0], options.size[1], random());
+          return {
+            cell, x, y: cloudCenterAltitude(options.baseAltitude, size), z, size,
+          };
+        });
+      } else {
+        let measured: ReturnType<typeof placeCloudsForCoverage>;
+        try {
+          if (!(texture.image instanceof HTMLImageElement)) {
+            throw new Error('Cloud atlas image is unavailable for coverage measurement.');
+          }
+          measured = placeCloudsForCoverage(
+            texture.image, options.coverage, options.baseAltitude, options.skyRadius,
+            options.size, options.opacity, random,
+          );
+        } catch (error) {
+          console.error('Failed to measure cloud coverage:', error);
+          options.onCoverageError?.(error);
+          return;
+        }
+        placements = measured.placements;
+        options.onCoverageMeasured?.(options.coverage, measured.achievedPercent);
+        if (Math.abs(measured.achievedPercent - options.coverage) > 3) {
+          console.warn(`Cloud coverage target ${options.coverage.toFixed(1)}% reached ${measured.achievedPercent.toFixed(1)}% at the reference point.`);
+        }
+      }
+
+      for (const placement of placements) {
+        const { cell } = placement;
         let material = materials.get(cell);
         if (!material) {
           const map = texture.clone();
           map.repeat.set(1 / 5, 1 / 5);
           map.offset.set((cell % 5) / 5, (4 - Math.floor(cell / 5)) / 5);
+          if (options.coverage !== null) {
+            // Mipmaps blend atlas cells and make their alpha differ from the coverage mask.
+            map.generateMipmaps = false;
+            map.minFilter = THREE.LinearFilter;
+          }
           map.needsUpdate = true;
           textures.push(map);
           material = new THREE.SpriteMaterial({
@@ -90,20 +178,26 @@ export function createClouds(
         sprite.onBeforeRender = () => {
           sprite.material.color.copy(SolarUniforms.sunColor.value)
             .lerp(SolarUniforms.sunAmbient.value, 0.25);
+          const color = sprite.material.color;
+          const grey = (color.r * 0.2126 + color.g * 0.7152 + color.b * 0.0722) * 0.7;
+          color.lerp(greyTint.setRGB(grey, grey, grey), options.cloudGrey);
         };
         sprite.position.set(
-          center.x + (random() - 0.5) * extent.x,
-          THREE.MathUtils.lerp(options.altitude[0], options.altitude[1], random()),
-          center.z + (random() - 0.5) * extent.z,
+          center.x + placement.x,
+          placement.y,
+          center.z + placement.z,
         );
-        const size = THREE.MathUtils.lerp(options.size[0], options.size[1], random());
-        sprite.scale.set(size, size, 1);
+        sprite.scale.set(placement.size, placement.size, 1);
         group.add(sprite);
       }
       render();
     },
     undefined,
-    (error) => console.error('Failed to load photo viewer cloud atlas:', error),
+    (error) => {
+      if (disposed) return;
+      console.error('Failed to load photo viewer cloud atlas:', error);
+      options.onCoverageError?.(error);
+    },
   );
 
   return {

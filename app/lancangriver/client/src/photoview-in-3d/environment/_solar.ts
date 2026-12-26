@@ -199,6 +199,8 @@ export const SolarUniforms = {
   sunPosition: { value: sharedSunDirection },
   sunColor: { value: sharedSunColor },
   sunAmbient: { value: sharedSunAmbient },
+  weatherOvercast: { value: 0 },
+  weatherTerrainDim: { value: 0 },
   terrainLightFloor: { value: new THREE.Vector3() },
   coronaColor: { value: sharedCoronaColor },
   flareColor: { value: sharedFlareColor },
