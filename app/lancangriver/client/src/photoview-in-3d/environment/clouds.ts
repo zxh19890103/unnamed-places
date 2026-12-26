@@ -7,6 +7,7 @@ import { cloudCenterAltitude, placeCloudsForCoverage } from './cloudCoverage';
 const CLOUD_COVERAGE_SCALE = 2;
 const CLOUD_MIN_BASE_ASL = 1_500;
 const CLOUD_MIN_CLEARANCE = 800;
+const MANUAL_HORIZON_CLOUDS = 300;
 
 export type CloudOptions = {
   groundBounds: THREE.Box3;
@@ -99,7 +100,8 @@ export function createClouds(
   const group = new THREE.Group();
   group.name = 'atlas-clouds';
   const textures: THREE.Texture[] = [];
-  const materials = new Map<number, THREE.SpriteMaterial>();
+  const materials = new Map<number, THREE.MeshBasicMaterial>();
+  const geometry = new THREE.PlaneGeometry(1, 1);
   const random = seededRandom(options.seed);
   const greyTint = new THREE.Color();
   let disposed = false;
@@ -107,8 +109,8 @@ export function createClouds(
   const center = options.groundBounds.getCenter(new THREE.Vector3());
   const extent = options.groundBounds.getSize(new THREE.Vector3()).multiplyScalar(CLOUD_COVERAGE_SCALE);
   const padding = options.size[1] / Math.SQRT2;
-  const reachX = options.coverage === null ? extent.x / 2 : options.skyRadius * 0.95;
-  const reachZ = options.coverage === null ? extent.z / 2 : options.skyRadius * 0.95;
+  const reachX = Math.max(extent.x / 2, options.skyRadius * 0.95);
+  const reachZ = Math.max(extent.z / 2, options.skyRadius * 0.95);
   const bounds = new THREE.Box3(
     new THREE.Vector3(center.x - reachX - padding, options.baseAltitude, center.z - reachZ - padding),
     new THREE.Vector3(center.x + reachX + padding, options.baseAltitude + 2 * padding, center.z + reachZ + padding),
@@ -132,6 +134,21 @@ export function createClouds(
             cell, x, y: cloudCenterAltitude(options.baseAltitude, size), z, size,
           };
         });
+        for (let attempt = 0, added = 0; attempt < MANUAL_HORIZON_CLOUDS * 10 &&
+            added < MANUAL_HORIZON_CLOUDS; attempt += 1) {
+          const size = THREE.MathUtils.lerp(options.size[0], options.size[1], random());
+          const y = cloudCenterAltitude(options.baseAltitude, size);
+          const elevation = THREE.MathUtils.lerp(0.04, 0.25, random());
+          const distance = y / elevation;
+          if (distance > options.skyRadius * 0.95) continue;
+          const angle = random() * Math.PI * 2;
+          const horizontal = distance * Math.sqrt(1 - elevation * elevation);
+          const x = Math.cos(angle) * horizontal;
+          const z = Math.sin(angle) * horizontal;
+          if (Math.abs(x) < extent.x / 2 && Math.abs(z) < extent.z / 2) continue;
+          placements.push({ cell: Math.floor(random() * 25), x, y, z, size });
+          added += 1;
+        }
       } else {
         let measured: ReturnType<typeof placeCloudsForCoverage>;
         try {
@@ -154,41 +171,61 @@ export function createClouds(
         }
       }
 
+      const byCell = new Map<number, typeof placements>();
       for (const placement of placements) {
-        const { cell } = placement;
-        let material = materials.get(cell);
-        if (!material) {
-          const map = texture.clone();
-          map.repeat.set(1 / 5, 1 / 5);
-          map.offset.set((cell % 5) / 5, (4 - Math.floor(cell / 5)) / 5);
-          if (options.coverage !== null) {
-            // Mipmaps blend atlas cells and make their alpha differ from the coverage mask.
-            map.generateMipmaps = false;
-            map.minFilter = THREE.LinearFilter;
-          }
-          map.needsUpdate = true;
-          textures.push(map);
-          material = new THREE.SpriteMaterial({
-            map, transparent: true, opacity: options.opacity, depthWrite: false,
-            toneMapped: false,
-          });
-          materials.set(cell, material);
+        const cellPlacements = byCell.get(placement.cell) ?? [];
+        cellPlacements.push(placement);
+        byCell.set(placement.cell, cellPlacements);
+      }
+      const transform = new THREE.Object3D();
+      for (const [cell, cellPlacements] of byCell) {
+        const map = texture.clone();
+        map.repeat.set(1 / 5, 1 / 5);
+        map.offset.set((cell % 5) / 5, (4 - Math.floor(cell / 5)) / 5);
+        if (options.coverage !== null) {
+          // Mipmaps blend atlas cells and make their alpha differ from the coverage mask.
+          map.generateMipmaps = false;
+          map.minFilter = THREE.LinearFilter;
         }
-        const sprite = new THREE.Sprite(material);
-        sprite.onBeforeRender = () => {
-          sprite.material.color.copy(SolarUniforms.sunColor.value)
+        map.needsUpdate = true;
+        textures.push(map);
+        const material = new THREE.MeshBasicMaterial({
+          map, transparent: true, opacity: options.opacity, depthWrite: false,
+          toneMapped: false,
+        });
+        material.onBeforeCompile = (shader) => {
+          shader.uniforms.cloudFogScale = { value: SCENE_WEATHER_CONFIG.cloudFogScale };
+          shader.vertexShader = shader.vertexShader.replace(
+            '#include <project_vertex>',
+            `vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+             mvPosition.xy += transformed.xy * vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz));
+             gl_Position = projectionMatrix * mvPosition;`,
+          );
+          shader.fragmentShader = shader.fragmentShader
+            .replace('#include <fog_pars_fragment>', '#include <fog_pars_fragment>\nuniform float cloudFogScale;')
+            .replace(
+              '#include <fog_fragment>',
+              THREE.ShaderChunk.fog_fragment.replaceAll('fogDensity', '(fogDensity * cloudFogScale)'),
+            );
+        };
+        materials.set(cell, material);
+        const batch = new THREE.InstancedMesh(geometry, material, cellPlacements.length);
+        batch.frustumCulled = false;
+        batch.onBeforeRender = () => {
+          material.color.copy(SolarUniforms.sunColor.value)
             .lerp(SolarUniforms.sunAmbient.value, 0.25);
-          const color = sprite.material.color;
+          const color = material.color;
           const grey = (color.r * 0.2126 + color.g * 0.7152 + color.b * 0.0722) * 0.7;
           color.lerp(greyTint.setRGB(grey, grey, grey), options.cloudGrey);
         };
-        sprite.position.set(
-          center.x + placement.x,
-          placement.y,
-          center.z + placement.z,
-        );
-        sprite.scale.set(placement.size, placement.size, 1);
-        group.add(sprite);
+        cellPlacements.forEach((placement, index) => {
+          transform.position.set(center.x + placement.x, placement.y, center.z + placement.z);
+          transform.scale.set(placement.size, placement.size, 1);
+          transform.updateMatrix();
+          batch.setMatrixAt(index, transform.matrix);
+        });
+        batch.instanceMatrix.needsUpdate = true;
+        group.add(batch);
       }
       render();
     },
@@ -206,7 +243,11 @@ export function createClouds(
     dispose: () => {
       disposed = true;
       scene.remove(group);
+      group.children.forEach((child) => {
+        if (child instanceof THREE.InstancedMesh) child.dispose();
+      });
       materials.forEach((material) => material.dispose());
+      geometry.dispose();
       textures.forEach((texture) => texture.dispose());
       atlas.dispose();
     },

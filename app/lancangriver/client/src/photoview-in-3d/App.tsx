@@ -363,7 +363,7 @@ export default function App() {
                 <p role="status" aria-live="polite">
                   {weather.status.kind === 'loading' && `Loading ${weather.status.source === 'photo' ? 'photo-time' : 'current'} weather; scene unchanged.`}
                   {weather.status.kind === 'error' && `Weather unavailable: ${weather.status.message} Scene unchanged.`}
-                  {weather.status.kind === 'ready' && `Estimated ${weather.status.source === 'photo' ? 'photo-time' : 'current'} weather: ${weather.status.sample.weather === 'overcast' ? 'rain / thunderstorm' : 'clear / cloudy'}, ${weather.status.sample.cloudCover}% cloud cover (${new Date(weather.status.sample.time).toISOString().replace('T', ' ').slice(0, 16)} UTC).${weather.status.sample.unsupportedCondition ? ` ${weather.status.sample.unsupportedCondition === 'fog' ? 'Fog' : 'Snow'} is not rendered.` : ''}`}
+                  {weather.status.kind === 'ready' && `Estimated ${weather.status.source === 'photo' ? 'photo-time' : 'current'} weather: ${weather.status.sample.weather === 'overcast' ? 'rain / thunderstorm' : 'clear / cloudy'}, ${weather.status.sample.cloudCover}% cloud cover (${new Date(weather.status.sample.time).toISOString().replace('T', ' ').slice(0, 16)} UTC).${[45, 48].includes(weather.status.sample.weatherCode) ? ' Fog is approximated with haze.' : ''}${weather.status.sample.unsupportedCondition ? ' Snow is not rendered.' : ''}`}
                 </p>
                 {weather.coverage && weather.status.kind === 'ready' &&
                   weather.status.sample.weather === 'sunny' && (

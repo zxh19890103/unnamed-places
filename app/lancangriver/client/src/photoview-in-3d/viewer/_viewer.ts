@@ -63,6 +63,7 @@ import { CameraTransition } from './_cameraTransition.js';
 import type { PhotoMarkerGroup } from '../photos/_photoMarkerGroups';
 import { EXPLORE_LOCATIONS } from '../_exploreLocations';
 import { cloudyAppearance, createClouds, terrainCloudOptions } from '../environment/clouds.js';
+import { SCENE_WEATHER_CONFIG } from '../environment/sceneWeatherConfig';
 
 const CLOUD_MODE: 'atlas' | 'procedural' = 'atlas';
 const PHOTO_VIEWPORT_FRACTION = 0.6;
@@ -128,7 +129,9 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
   private overcastClouds: OvercastClouds | null = null;
   private overcastRenderElapsed = 0;
   private cloudsEnabled = true;
+  private hazeEnabled = true;
   private weather: SceneWeather = 'sunny';
+  private haze: keyof typeof SCENE_WEATHER_CONFIG.haze = 'clear';
   private sunnyCoverage: number | null = null;
   private sunnyCloudGrey = 0;
   private sunnyCloudCover: number | null = null;
@@ -188,10 +191,12 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
     SolarUniforms.weatherOvercast.value = 0;
     SolarUniforms.weatherTerrainDim.value = 0;
     this.scene.background = new THREE.Color(0x000000);
-    this.scene.fog = new THREE.FogExp2(SolarUniforms.skyHorizon.value, 0.00008);
+    this.scene.fog = new THREE.FogExp2(
+      SolarUniforms.skyHaze.value, SCENE_WEATHER_CONFIG.haze.clear.density,
+    );
 
     const aspect = mountEl.clientWidth / mountEl.clientHeight;
-    this.camera = new THREE.PerspectiveCamera(53.1, aspect, 0.1, 100_000);
+    this.camera = new THREE.PerspectiveCamera(53.1, aspect, 0.1, 150_000);
     this.setInitialCameraView();
 
     this.renderer = new THREE.WebGLRenderer({
@@ -608,13 +613,18 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
 
   private syncSolarAppearance() {
     if (this.scene.fog instanceof THREE.FogExp2 || this.scene.fog instanceof THREE.Fog) {
-      this.scene.fog.color.copy(SolarUniforms.skyHorizon.value);
+      this.scene.fog.color.copy(SolarUniforms.skyHaze.value);
+      if (this.scene.fog instanceof THREE.FogExp2) {
+        this.scene.fog.density = this.hazeEnabled
+          ? SCENE_WEATHER_CONFIG.haze[this.haze].density : 0;
+      }
       if (this.weather === 'overcast') {
         const color = this.scene.fog.color;
         const luminance = (color.r * 0.2126 + color.g * 0.7152 + color.b * 0.0722) * 0.8;
         color.setRGB(luminance, luminance, luminance);
       }
     }
+    this.sky?.setHaze(this.hazeEnabled ? SCENE_WEATHER_CONFIG.haze[this.haze].skyStrength : 0);
     this.sky?.solarMesh.updatePosition();
     this.renderScene();
   }
@@ -1093,19 +1103,31 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
     this.renderScene();
   }
 
-  setWeather(weather: SceneWeather, cloudCoverPercent?: number): void {
+  setHazeEnabled(enabled: boolean): void {
+    if (this.isDisposed || this.hazeEnabled === enabled) return;
+    this.hazeEnabled = enabled;
+    this.syncSolarAppearance();
+  }
+
+  setWeather(weather: SceneWeather, cloudCoverPercent?: number, weatherCode?: number): void {
     const coverage = weather === 'sunny' ? cloudCoverPercent ?? null : null;
     const appearance = coverage === null ? null : cloudyAppearance(coverage);
-    if (this.isDisposed || (this.weather === weather && this.sunnyCloudCover === coverage)) return;
+    const haze = weatherCode === 45 || weatherCode === 48
+      ? 'fog' : weather === 'overcast' ? 'overcast' : 'clear';
+    const cloudsChanged = this.weather !== weather || this.sunnyCloudCover !== coverage;
+    if (this.isDisposed || (!cloudsChanged && this.haze === haze)) return;
     this.weather = weather;
+    this.haze = haze;
     this.sunnyCloudCover = coverage;
     this.sunnyCoverage = appearance?.coverage ?? null;
     this.sunnyCloudGrey = appearance?.cloudGrey ?? 0;
     SolarUniforms.weatherOvercast.value = weather === 'overcast' ? 1 : 0;
     SolarUniforms.weatherTerrainDim.value = appearance?.terrainDim ?? 0;
     this.sky?.setOvercast(weather === 'overcast');
-    this.removeClouds();
-    if (this.cloudsEnabled && this.tileGridReady) this.addClouds();
+    if (cloudsChanged) {
+      this.removeClouds();
+      if (this.cloudsEnabled && this.tileGridReady) this.addClouds();
+    }
     this.syncSolarAppearance();
   }
 
@@ -1297,7 +1319,10 @@ export class PhotoviewViewer extends THREE.EventDispatcher<ViewerEvents> {
       this.tileGridReady = true;
       this.removeSky();
       const center = tileGrid.box.getCenter(new THREE.Vector3());
-      const sky = new Sky({ DAYTIME: DEFAULT_DAYTIME, r: tileGrid.getSkyRadius(center) });
+      const sky = new Sky({
+        DAYTIME: DEFAULT_DAYTIME,
+        r: Math.max(SCENE_WEATHER_CONFIG.skyRadius, tileGrid.getSkyRadius(center)),
+      });
       this.sky = sky;
       sky.setOvercast(this.weather === 'overcast');
       this.scene.add(sky);

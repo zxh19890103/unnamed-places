@@ -9,7 +9,7 @@ export type WeatherSample = {
   cloudCover: number;
   weatherCode: number;
   time: number;
-  unsupportedCondition: 'fog' | 'snow' | null;
+  unsupportedCondition: 'snow' | null;
 };
 
 const CURRENT_CACHE_MS = 10 * 60_000;
@@ -19,7 +19,6 @@ const WEATHER_CODES = new Set([
   80, 81, 82, 85, 86, 95, 96, 99,
 ]);
 const RAIN_AND_STORM_CODES = new Set([51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99]);
-const FOG_CODES = new Set([45, 48]);
 const SNOW_CODES = new Set([71, 73, 75, 77, 85, 86]);
 
 function record(value: unknown): Record<string, unknown> {
@@ -43,7 +42,7 @@ function sample(cloudCover: unknown, weatherCode: unknown, time: unknown): Weath
     cloudCover,
     weatherCode,
     time: time * 1000,
-    unsupportedCondition: FOG_CODES.has(weatherCode) ? 'fog' : SNOW_CODES.has(weatherCode) ? 'snow' : null,
+    unsupportedCondition: SNOW_CODES.has(weatherCode) ? 'snow' : null,
   };
 }
 

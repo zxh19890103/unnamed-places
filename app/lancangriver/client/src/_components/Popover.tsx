@@ -37,7 +37,7 @@ export function Popover({
           collisionPadding={12}
           aria-labelledby={titleId}
           style={{ width }}
-          className="z-2000 max-h-(--radix-popover-content-available-height) max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-xl border border-jade-border bg-jade-panel p-3 font-suse-mono text-xs text-jade-text shadow-lg shadow-jade-text/10 outline-none"
+          className="z-2000 max-h-(--radix-popover-content-available-height) max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-xl border border-jade-border bg-jade-panel p-3 text-xs text-jade-text shadow-lg shadow-jade-text/10 outline-none"
         >
           <div className="mb-2 flex items-center justify-between gap-3">
             <h3 id={titleId} className="font-semibold font-share-tech-mono uppercase">
@@ -46,7 +46,7 @@ export function Popover({
             <Tooltip label="Close popup">
               <RadixPopover.Close
                 aria-label="Close popup"
-                className="flex rounded-full size-8 shrink-0 cursor-pointer items-center justify-center bg-transparent text-jade-error hover:bg-jade-error/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-jade-error"
+                className="flex rounded-full size-8 shrink-0 cursor-pointer items-center justify-center border-0 bg-jade-lotus text-white hover:bg-jade-lotus-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-jade-lotus"
               >
                 <Cross1Icon aria-hidden="true" />
               </RadixPopover.Close>

@@ -1,4 +1,11 @@
 export const SCENE_WEATHER_CONFIG = {
+  skyRadius: 60_000,
+  cloudFogScale: 0.1,
+  haze: {
+    clear: { density: 0.0001, skyStrength: 0.25 },
+    overcast: { density: 0.00015, skyStrength: 0.5 },
+    fog: { density: 0.0003, skyStrength: 0.8 },
+  },
   // coveragePercent is the API input; coverage is the desired sky-dome percentage.
   cloudyAppearance: [
     { coveragePercent: 0, coverage: 0, cloudGrey: 0, terrainDim: 0 },

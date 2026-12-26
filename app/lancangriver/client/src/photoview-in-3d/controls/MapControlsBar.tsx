@@ -133,6 +133,7 @@ export function MapControlsBar({
 }: Props) {
   const layerModeId = useId();
   const [cloudsVisible, setCloudsVisible] = useState(true);
+  const [hazeVisible, setHazeVisible] = useState(true);
   const [autoRotate, setAutoRotate] = useState(false);
   const [lineLayerModes, setLineLayerModes] = useState<
     Record<LineVectorLayerName, LineVectorLayerMode>
@@ -150,6 +151,10 @@ export function MapControlsBar({
   useEffect(() => {
     viewer?.setCloudsEnabled(cloudsVisible);
   }, [viewer, cloudsVisible]);
+
+  useEffect(() => {
+    viewer?.setHazeEnabled(hazeVisible);
+  }, [viewer, hazeVisible]);
 
   useEffect(() => {
     setAutoRotate(viewer?.autoRotate ?? false);
@@ -250,17 +255,29 @@ export function MapControlsBar({
         align="center"
         width={360}
         content={
-          <div className=" px-2">
-            <fieldset className="space-y-1 py-1">
-              <legend className="text-xs">Weather</legend>
-              <div className="flex gap-1">
+          <div className="space-y-3 px-1">
+            <section aria-label="Atmosphere" className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="text-[10px] font-semibold uppercase tracking-widest text-slate-500">
+                  Atmosphere
+                </h4>
+                <span
+                  aria-label={`Automatic weather ${weather === 'auto' ? 'on' : 'off'}; controlled by the left-side weather button`}
+                  className={`rounded-md px-2 py-0.5 text-[10px] ${weather === 'auto' ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-500'}`}
+                >
+                  {weather === 'auto' ? 'Auto active' : 'Manual'}
+                </span>
+              </div>
+            <fieldset className="min-w-0">
+              <legend className="mb-1 text-xs font-medium text-slate-800">Weather</legend>
+              <div className="flex flex-wrap gap-x-2">
                 {([
                   ['sunny', 'Sunny'],
-                  ['overcast', 'Overcast'],
+                  ['overcast', 'Rainny'],
                 ] as const).map(([mode, label]) => (
                   <label
                     key={mode}
-                    className={`flex min-w-0 flex-1 ${weather === 'auto' ? 'cursor-not-allowed opacity-40' : 'cursor-pointer'}`}
+                    className={`flex min-h-8 items-center gap-1.5 ${weather === 'auto' ? 'cursor-not-allowed opacity-40' : 'cursor-pointer'}`}
                   >
                     <input
                       type="radio"
@@ -269,40 +286,55 @@ export function MapControlsBar({
                       checked={weather === mode}
                       disabled={weather === 'auto'}
                       onChange={() => onWeatherChange(mode)}
-                      className="peer sr-only"
+                      className="peer size-4 shrink-0 accent-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-700"
                     />
-                    <span className="flex min-h-8 w-full items-center justify-center rounded-full border border-jade-border-soft px-1 text-center font-share-tech-mono text-[11px] text-jade-text-muted peer-checked:border-slate-800 peer-checked:bg-slate-800 peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-slate-700">
+                    <span className="text-xs text-slate-600 peer-checked:text-slate-900">
                       {label}
                     </span>
                   </label>
                 ))}
-                <span
-                  aria-label={`Automatic weather ${weather === 'auto' ? 'on' : 'off'}; controlled by the left-side weather button`}
-                  className={`flex min-h-8 min-w-0 flex-1 items-center justify-center rounded-full border px-1 text-center font-share-tech-mono text-[11px] ${weather === 'auto' ? 'border-slate-800 bg-slate-800 text-white' : 'border-jade-border-soft text-jade-text-muted'}`}
-                >
-                  Auto
-                </span>
               </div>
+              {weather === 'auto' && (
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Managed by the left-side weather button.
+                </p>
+              )}
             </fieldset>
             <Tooltip label="Clouds" side="left">
               <ToggleSwitch
                 label="Clouds"
-                orientation="vertical"
+                orientation="horizontal"
                 checked={cloudsVisible}
                 onCheckedChange={toggleClouds}
                 checkedTrackClassName="bg-slate-800"
-                className="flex w-full justify-between text-jade-text focus-visible:outline-slate-700!"
+                className="flex w-full justify-between text-slate-800 focus-visible:outline-slate-700!"
               />
             </Tooltip>
+            <Tooltip label="Distance fog and sky-horizon haze" side="left">
+              <ToggleSwitch
+                label="Haze"
+                orientation="horizontal"
+                checked={hazeVisible}
+                onCheckedChange={setHazeVisible}
+                disabled={!viewer}
+                checkedTrackClassName="bg-slate-800"
+                className="flex w-full justify-between text-slate-800 focus-visible:outline-slate-700!"
+              />
+            </Tooltip>
+            </section>
+            <section aria-label="Map features" className="space-y-1.5 border-t border-slate-200 pt-2">
+              <h4 className="text-[10px] font-semibold uppercase tracking-widest text-slate-500">
+                Map features
+              </h4>
             {(
               [
                 ['roads', 'Roads'],
                 ['waterways', 'Waterways'],
               ] as const
             ).map(([layer, label]) => (
-              <fieldset key={layer} className="space-y-1 py-1">
-                <legend className="text-xs">{label}</legend>
-                <div className="flex gap-1">
+              <fieldset key={layer} className="min-w-0">
+                <legend className="mb-1 text-xs font-medium text-slate-800">{label}</legend>
+                <div className="flex flex-wrap gap-x-2">
                   {(
                     [
                       ['off', 'Off'],
@@ -310,7 +342,7 @@ export function MapControlsBar({
                       ['labels-and-lines', 'Labels + lines'],
                     ] as const
                   ).map(([mode, modeLabel]) => (
-                    <label key={mode} className="flex min-w-0 flex-1 cursor-pointer">
+                    <label key={mode} className="flex min-h-8 cursor-pointer items-center gap-1.5">
                       <input
                         type="radio"
                         name={`${layerModeId}-${layer}`}
@@ -322,9 +354,9 @@ export function MapControlsBar({
                             [layer]: mode,
                           }))
                         }
-                        className="peer sr-only"
+                        className="peer size-4 shrink-0 accent-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-700"
                       />
-                      <span className="flex min-h-8 w-full items-center justify-center font-share-tech-mono rounded-full border border-jade-border-soft px-1 text-center text-[11px] text-jade-text-muted peer-checked:border-slate-800 peer-checked:bg-slate-800 peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-slate-700">
+                      <span className="text-[11px] text-slate-600 peer-checked:text-slate-900">
                         {modeLabel}
                       </span>
                     </label>
@@ -334,21 +366,22 @@ export function MapControlsBar({
             ))}
             {(
               [
-                ['naturalWater', 'Natural'],
+                ['naturalWater', 'Natural water'],
                 ['places', 'Places'],
               ] as const
             ).map(([layer, label]) => (
               <Tooltip key={layer} label={label} side="left">
                 <ToggleSwitch
                   label={label}
-                  orientation="vertical"
+                  orientation="horizontal"
                   checked={vectorLayersVisible[layer]}
                   onCheckedChange={() => toggleVectorLayer(layer)}
                   checkedTrackClassName="bg-slate-800"
-                  className="flex w-full justify-between text-jade-text focus-visible:!outline-slate-700"
+                  className="flex w-full justify-between text-slate-800 focus-visible:outline-slate-700!"
                 />
               </Tooltip>
             ))}
+            </section>
           </div>
         }
       >

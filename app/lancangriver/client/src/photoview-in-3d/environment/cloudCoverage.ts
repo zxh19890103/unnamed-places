@@ -6,12 +6,12 @@ type Sample = {
   face: number; x: number; y: number; direction: THREE.Vector3; weight: number; region: number;
 };
 
-const RESOLUTION = 48;
+const RESOLUTION = 96;
 const AZIMUTH_REGIONS = 8;
 const ELEVATION_REGIONS = 4;
 const ALPHA_THRESHOLD = 0.2;
-const MAX_SPRITES = 1200;
-const MAX_ATTEMPTS = 60000;
+const MAX_SPRITES = 5000;
+const MAX_ATTEMPTS = 240000;
 const COVERAGE_TOLERANCE = 0.01;
 const REGION_STALL_SCALE = 256;
 const FACES: Face[] = [

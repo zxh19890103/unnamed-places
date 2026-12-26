@@ -1,8 +1,13 @@
 # Scene weather
 
-PhotoView offers manual **Sunny** and **Overcast** modes in the Layers menu,
+PhotoView offers manual **Sunny** and **Rainny** modes in the Layers menu,
 plus a non-interactive **Auto** indicator.
-Sunny is the default. Overcast uses a procedural grey cloud blanket, muted sky,
+Layers groups weather, Clouds and Haze under **Atmosphere**, with roads,
+waterways, Natural water and Places under **Map features**. Auto appears as a
+status badge, not a selectable weather option.
+The compact controls use dark-slate selection and switch accents.
+Weather, Roads and Waterways use visible radio buttons with item labels.
+Sunny is the default. Rainny uses a procedural grey cloud blanket, muted sky,
 reduced sun glow and diffuse, dimmer terrain lighting. Weather does not change
 the selected time of day; the Clouds switch hides the cloud layer independently
 of the weather's lighting. The selection remains active across location changes
@@ -18,7 +23,7 @@ dome behind terrain, rather than at a measured cloud altitude.
 The left-side weather button is the only toggle for automatic weather. Every
 off-to-on transition selects Auto and requests fresh current conditions for
 the scene location, bypassing the current-weather cache. Turning it off cancels
-the request and resets the scene to manual Sunny. Sunny and Overcast are
+the request and resets the scene to manual Sunny. Sunny and Rainny are
 disabled in Layers while Auto is on; Auto is highlighted but never interactive.
 While Auto is off, users can choose either manual mode in Layers.
 Auto also checks current conditions when the scene location
@@ -29,11 +34,12 @@ browser sends the scene coordinates or rounded photo coordinates and capture
 day to Open-Meteo. The provider also receives the browser's network request.
 
 Open-Meteo's model-based rain, drizzle, rain shower and thunderstorm codes
-(51, 53, 55–57, 61, 63, 65–67, 80–82, 95, 96, 99) use the fixed dark Overcast
+(51, 53, 55–57, 61, 63, 65–67, 80–82, 95, 96, 99) use the fixed dark Rainny
 appearance, regardless of cloud cover. Other supported codes use Clear / Cloudy,
-including 100% cover and code 3. Fog and snow have no dedicated effects; their
-status explicitly notes that they are not rendered. Falling rain, lightning
-and snow are not rendered.
+including 100% cover and code 3. Fog codes 45 and 48 use stronger haze as an
+approximation, not a reconstruction of actual fog or visibility. Snow has no
+dedicated effect and its status notes that it is not rendered. Falling rain,
+lightning and snow are not rendered.
 The status shows the data time, attribution, loading and errors. If weather is
 unavailable, the previous scene appearance stays in place and the error is
 shown; toggling automatic weather off and back on retries outside a journey.
@@ -76,13 +82,34 @@ greater of 1,500 m ASL and the DEM median elevation plus 800 m. Sprites retain
 their original proportions, with no separate upper-altitude or thickness
 constraint. Their centers account for sprite size so the bottom stays above
 that minimum at any camera angle. Clearance is relative to the median, not the
-highest terrain point. The separate dark Overcast layer does not use this
+highest terrain point. The separate dark Rainny layer does not use this
 altitude rule. If the terrain median cannot be loaded, sprites are not placed
 using a guessed altitude; the failure is logged and shown in Auto weather status.
 
+The terrain grid is unchanged; the sky radius is at least 60 km and the
+existing atlas sprites extend beyond the loaded terrain. Sprites are batched
+by atlas cell, so overlapping transparent clouds are not individually sorted.
+At very high coverage the bounded placement may fall short of its target.
+The lower sky dome has a continuous atmospheric gradient that darkens gently
+toward its bottom, rather than revealing the black background beyond terrain.
+This base fill follows sunlight and the overcast appearance and remains
+visible with Haze off; it adds neither distant terrain nor another cloud layer.
+
+The same configuration defines the sky radius, cloud fog scale, and haze
+density and sky strength for clear, overcast and fog conditions. Haze softens
+the terrain edge and uses the sunlight-dependent sky color; distant sprites
+use a lower fog density to remain visible. Manual Sunny uses clear haze and
+manual Rainny uses overcast haze. Auto selects stronger fog haze from
+weather codes 45 and 48; no visibility measurement is requested.
+The **Haze** switch in Layers is on by default. Turning it off disables
+distance fog for terrain and clouds and the added sky-horizon haze tint,
+without changing clouds, weather or sunlight. It remains available in Auto;
+turning it back on restores the current conditions' haze. The choice persists
+across location changes while the page is open.
+
 The lighting adjustment applies to terrain, not all scene objects; cloud
 shadows are not projected. Manual Sunny uses seeded sprite placement, manual
-Overcast retains the dark appearance, and the Clouds switch hides clouds without
+Rainny retains the dark appearance, and the Clouds switch hides clouds without
 changing lighting.
 
 Historical requests group photos into coordinates rounded to 0.1 degrees and

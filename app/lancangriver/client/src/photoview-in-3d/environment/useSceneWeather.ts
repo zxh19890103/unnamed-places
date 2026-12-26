@@ -93,7 +93,7 @@ export function useSceneWeather(
           result = await service.current(location, force);
         }
         if (stale) return;
-        viewer.setWeather(result.weather, result.cloudCover);
+        viewer.setWeather(result.weather, result.cloudCover, result.weatherCode);
         setStatus({ kind: 'ready', source, sample: result });
       } catch (error) {
         if (stale) return;

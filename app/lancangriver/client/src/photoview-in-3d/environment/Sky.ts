@@ -226,6 +226,10 @@ export class Sky extends THREE.Mesh<THREE.SphereGeometry, SkyMaterial> {
     this.lunarMesh.material.visible = !overcast;
   }
 
+  setHaze(strength: number): void {
+    this.material.uniforms.weatherHaze.value = strength;
+  }
+
   dispose() {
     this.solarMesh.dispose();
     this.lunarMesh.dispose();
@@ -272,6 +276,7 @@ class SkyMaterial extends THREE.ShaderMaterial {
         uniform float moonVisible;
         uniform float uTime;
         uniform float weatherOvercast;
+        uniform float weatherHaze;
 
         varying float vAlt;
         varying vec3 vPos;
@@ -320,7 +325,6 @@ class SkyMaterial extends THREE.ShaderMaterial {
 
         void main() {
           #include <logdepthbuf_fragment>
-          if (vAlt < -0.1) discard;
 
           // 1. Normalized viewing direction to sky dome
           vec3 viewDir = normalize(vPos);
@@ -329,7 +333,8 @@ class SkyMaterial extends THREE.ShaderMaterial {
           // 2. Solar phase forward scattering (warm sunset glow around the sun)
           float cosAngle = dot(viewDir, lightDir);
           float sunProximity = max(0.0, cosAngle);
-          float sunGlow = pow(sunProximity, 4.0) * smoothstep(0.45, -0.05, vAlt);
+          float sunGlow = pow(sunProximity, 4.0) * smoothstep(0.45, -0.05, vAlt)
+            * smoothstep(-0.1, 0.0, vAlt);
 
           // 3. Vertical atmospheric gradient (horizon haze -> horizon -> zenith)
           float twilight = smoothstep(-0.208, -0.105, lightDir.y) *
@@ -342,11 +347,16 @@ class SkyMaterial extends THREE.ShaderMaterial {
             mix(twilightHorizon(skyHorizon, sunFacing, twilight), skyZenith, skyFactor),
             smoothstep(0.0, 0.15, skyFactor)
           );
+          // Continue the atmosphere below the horizon instead of exposing the background.
+          verticalGradient *= mix(0.65, 1.0, smoothstep(-1.0, 0.0, vAlt));
 
           // 4. Blend warm directional sun glow into the sky
           vec3 sky = mix(verticalGradient, sunColor, sunGlow * 0.75 * (1.0 - weatherOvercast));
           float skyLuminance = dot(verticalGradient, vec3(0.2126, 0.7152, 0.0722));
           sky = mix(sky, vec3(skyLuminance * 0.8), weatherOvercast);
+          float hazeLuminance = dot(skyHaze, vec3(0.2126, 0.7152, 0.0722)) * 0.8;
+          vec3 hazeColor = mix(skyHaze, vec3(hazeLuminance), weatherOvercast);
+          sky = mix(sky, hazeColor, weatherHaze * (1.0 - smoothstep(0.0, 0.22, viewDir.y)));
 
           float night = 1.0 - smoothstep(-0.208, -0.035, lightDir.y);
           if (night > 0.0 && viewDir.y > 0.02) {
@@ -380,6 +390,7 @@ class SkyMaterial extends THREE.ShaderMaterial {
         mieCoefficient: { value: 0.002 },
         mieDirectionalG: { value: 0.8 },
         uTime: { value: 0 },
+        weatherHaze: { value: 0 },
       },
     });
   }
