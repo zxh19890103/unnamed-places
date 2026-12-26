@@ -61,7 +61,7 @@ export type TourCameraHeight = 300 | 600 | 1200 | 2400;
 export type TourPhotoSize = 'sm' | 'md' | 'lg';
 export type TourMode = 'chip' | 'all';
 export type TourState = {
-  status: 'idle' | 'flying' | 'holding' | 'paused' | 'ended';
+  status: 'idle' | 'opening' | 'flying' | 'holding' | 'paused' | 'ended';
   mode: TourMode;
   autoplay: boolean;
   index: number;
@@ -102,6 +102,7 @@ export const initialTourState: TourState = {
 
 type TourAction =
   | { type: 'start'; mode: TourMode; index: number }
+  | { type: 'opening-complete'; run: number }
   | { type: 'exit' | 'pause' | 'resume' | 'end' }
   | { type: 'select'; index: number; autoplay?: boolean }
   | { type: 'arrive'; id: string }
@@ -118,7 +119,11 @@ type TourAction =
 export function tourReducer(state: TourState, action: TourAction): TourState {
   switch (action.type) {
     case 'start':
-      return { ...state, mode: action.mode, status: 'flying', autoplay: true, index: action.index, photoIndex: action.index, run: state.run + 1, navigation: state.navigation + 1, visited: new Set(), viewChanging: false, error: null };
+      return { ...state, mode: action.mode, status: 'opening', autoplay: true, index: action.index, photoIndex: action.index, run: state.run + 1, navigation: state.navigation + 1, visited: new Set(), viewChanging: false, error: null };
+    case 'opening-complete':
+      return state.status === 'opening' && state.run === action.run
+        ? { ...state, status: 'flying' }
+        : state;
     case 'exit':
       return { ...initialTourState, run: state.run, speed: state.speed, showVisited: state.showVisited, firstPerson: state.firstPerson, cameraHeight: state.cameraHeight, photoSize: state.photoSize, photoSunlight: state.photoSunlight, waitForTiles: state.waitForTiles };
     case 'pause':

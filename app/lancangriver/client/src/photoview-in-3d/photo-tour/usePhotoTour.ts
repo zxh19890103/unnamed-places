@@ -142,6 +142,9 @@ export function usePhotoTour(
   const stateRef = useRef(state);
   stateRef.current = state;
   const active = state.status !== 'idle';
+  const onOpeningComplete = useCallback((run: number) => {
+    dispatch({ type: 'opening-complete', run });
+  }, []);
   const currentStop = active
     ? (data.stops[state.firstPerson ? state.photoIndex : state.index] ?? null)
     : null;
@@ -277,7 +280,7 @@ export function usePhotoTour(
     [viewer, clearPreview],
   );
 
-  const start = (mode: TourMode, restart = false) => {
+  const start = useCallback((mode: TourMode, restart = false) => {
     const stops = mode === 'all' ? allData.stops : chipData.stops;
     const selected = viewer.photosManager.selectedPhoto;
     const index = restart
@@ -324,8 +327,31 @@ export function usePhotoTour(
       };
     }
     endedVideoKeys.current.clear();
+    if (viewer.autoRotate) viewer.toggleAutoRotate();
+    const controller = new AbortController();
+    flight.current = controller;
+    void viewer.animateCameraTo(
+      viewer.camera.position.clone(),
+      viewer.currentControls.target.clone(),
+      0,
+      controller.signal,
+    ).catch((error) => {
+      if (controller.signal.aborted) return;
+      console.error('Failed to hold the opening camera:', error);
+      dispatch({ type: 'fail', message: 'Could not hold the opening camera.' });
+    });
     dispatch({ type: 'start', mode, index });
-  };
+  }, [
+    viewer,
+    allData.stops,
+    chipData.stops,
+    blocked,
+    active,
+    clearPreview,
+    allVisits,
+    chipVisits,
+    state.run,
+  ]);
 
   const select = useCallback(
     (index: number) => {
@@ -428,10 +454,7 @@ export function usePhotoTour(
         )
           pause();
         else if (stateRef.current.status === 'ended') {
-          if (installedVisit.current) {
-            installedVisit.current = { ...installedVisit.current, run: stateRef.current.run + 1 };
-          }
-          dispatch({ type: 'start', mode: stateRef.current.mode, index: startIndex.current });
+          start(stateRef.current.mode, true);
         } else dispatch({ type: 'resume' });
       } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
         event.preventDefault();
@@ -440,10 +463,14 @@ export function usePhotoTour(
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [active, blocked, exit, pause, select]);
+  }, [active, blocked, exit, pause, select, start]);
 
   useEffect(() => {
-    if ((state.status !== 'flying' && !state.viewChanging) || blocked) return;
+    if (
+      state.status === 'opening' ||
+      (state.status !== 'flying' && !state.viewChanging) ||
+      blocked
+    ) return;
     const controller = new AbortController();
     flight.current = controller;
     const ownsNavigation = () =>
@@ -905,6 +932,12 @@ export function usePhotoTour(
     locationPreview,
     addressLocation,
     onPreviewReady,
+    onOpeningComplete,
+    openingLocationCount: state.status === 'opening'
+      ? new Set(visits.slice(state.index).flatMap((visit) =>
+          visit ? [visit.node.chipKey] : [],
+        )).size
+      : 0,
     start,
     pause,
     select,

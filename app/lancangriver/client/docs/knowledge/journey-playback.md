@@ -42,6 +42,21 @@ second into the clip.
 
 ## Controls and interruptions
 
+Starting or restarting either journey shows a centered **Photo Journey** opening
+card before camera travel or the photo preview. It uses the elapsed label's ivory,
+dark-slate and jade styling, with the remaining eligible media's capture-date range
+and media/location counts. It holds for six seconds after a brief entrance fade,
+independent of playback speed; reduced motion removes the fade, not the hold.
+While the opening is visible, a full-screen, lightly tinted blur sits above the
+scene and other positioned panels/labels. The opening title and **Skip** stay
+sharp above the blur, with the usable journey controls above the title and
+modal/export overlays still highest. The backdrop does not intercept clicks.
+Normal panel layering returns when the opening closes.
+**Skip** is available immediately.
+Pause, manual navigation, a blocking modal/export, or leaving the tab dismisses
+the opening; Resume continues without replaying it. Exit clears it, and stale
+opening callbacks cannot advance a later run.
+
 The journey panel provides progress, Previous/Next, Pause/Resume, Restart,
 an index-based timeline, 0.5x/1x/2x speeds, and a visited-marker toggle.
 Manual navigation pauses autoplay; Resume explicitly restarts it.

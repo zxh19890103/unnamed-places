@@ -23,6 +23,7 @@ import { TourLocationMap } from './TourLocationMap';
 import { TourElapsedTimeLabel } from './TourElapsedTimeLabel';
 import { TourLocationAddress } from './TourLocationAddress';
 import { TourBgMusicPlay } from './BgMusic';
+import { TourOpeningTitle } from './TourOpeningTitle';
 
 type Props = {
   viewer: PhotoviewViewer;
@@ -68,6 +69,8 @@ export function PhotoTour({
     locationPreview,
     addressLocation,
     onPreviewReady,
+    onOpeningComplete,
+    openingLocationCount,
     start,
     pause,
     select,
@@ -95,9 +98,10 @@ export function PhotoTour({
     }
   }, [active]);
   const stop = data.stops[state.firstPerson ? state.photoIndex : state.index];
+  const opening = state.status === 'opening';
   useEffect(() => {
-    onTourPhotoChange(active ? stop?.photo ?? null : null);
-  }, [active, stop?.photo, onTourPhotoChange]);
+    onTourPhotoChange(active && !opening ? stop?.photo ?? null : null);
+  }, [active, opening, stop?.photo, onTourPhotoChange]);
   useEffect(() => () => onTourPhotoChange(null), [onTourPhotoChange]);
   const canStart = chipData.stops.length >= 2;
   const unavailable =
@@ -130,7 +134,9 @@ export function PhotoTour({
     else if (state.status === 'ended') start(state.mode, true);
     else dispatch({ type: 'resume' });
   };
-  const status = locationPreview
+  const status = opening
+    ? 'Opening journey'
+    : locationPreview
     ? state.status === 'paused'
       ? 'Paused'
       : 'Showing location map'
@@ -171,6 +177,21 @@ export function PhotoTour({
           </span>
         </Tooltip>
       )}
+      {opening &&
+        !blocked &&
+        stop &&
+        createPortal(
+          <TourOpeningTitle
+            key={state.run}
+            run={state.run}
+            firstPhoto={stop.photo}
+            lastPhoto={data.stops[data.stops.length - 1].photo}
+            photoCount={data.stops.length - state.index}
+            locationCount={openingLocationCount}
+            onComplete={onOpeningComplete}
+          />,
+          document.body,
+        )}
       {!minimized && journey && (
         <Tooltip label={allTooltip} side="right">
           <span className="inline-flex">
@@ -210,7 +231,7 @@ export function PhotoTour({
           visit={active ? addressLocation : null}
           run={state.run}
           blocked={blocked}
-          photo={active && stop && state.autoplay ? stop.photo : null}
+          photo={active && !opening && stop && state.autoplay ? stop.photo : null}
         />,
         document.body,
       )}
@@ -226,6 +247,7 @@ export function PhotoTour({
           document.body,
         )}
       {active &&
+        !opening &&
         !blocked &&
         stop &&
         createPortal(
@@ -271,9 +293,9 @@ export function PhotoTour({
             aria-label="Photo Journey controls"
             hidden={blocked}
             className={
-              isMinimized
-                ? 'fixed bottom-4 left-4 z-45 w-fit max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-500 ring ring-offset-1 bg-jade-panel/95 px-3 py-2 text-sm text-jade-text shadow-2xl backdrop-blur-md'
-                : `fixed left-18 top-1/2 z-45 max-h-[calc(100dvh-2rem)] w-72 max-w-[calc(100vw-5.5rem)] -translate-y-1/2 space-y-4 overflow-y-auto rounded-2xl border border-slate-500 ring ring-offset-1 bg-jade-panel/95 p-4 text-sm text-jade-text shadow-2xl backdrop-blur-md max-sm:translate-y-0 ${locationPreview ? 'max-[1100px]:top-auto max-[1100px]:bottom-4 max-[1100px]:max-h-[30dvh] max-[1100px]:translate-y-0' : `max-sm:top-[calc(24dvh+6rem)] ${addressLocation ? 'max-sm:max-h-[calc(76dvh-14rem)]' : 'max-sm:max-h-[calc(76dvh-7rem)]'}`}`
+              (opening ? 'z-48 ' : 'z-45 ') + (isMinimized
+                ? 'fixed bottom-4 left-4 w-fit max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-500 ring ring-offset-1 bg-jade-panel/95 px-3 py-2 text-sm text-jade-text shadow-2xl backdrop-blur-md'
+                : `fixed left-18 top-1/2 max-h-[calc(100dvh-2rem)] w-72 max-w-[calc(100vw-5.5rem)] -translate-y-1/2 space-y-4 overflow-y-auto rounded-2xl border border-slate-500 ring ring-offset-1 bg-jade-panel/95 p-4 text-sm text-jade-text shadow-2xl backdrop-blur-md max-sm:translate-y-0 ${locationPreview ? 'max-[1100px]:top-auto max-[1100px]:bottom-4 max-[1100px]:max-h-[30dvh] max-[1100px]:translate-y-0' : `max-sm:top-[calc(24dvh+6rem)] ${addressLocation ? 'max-sm:max-h-[calc(76dvh-14rem)]' : 'max-sm:max-h-[calc(76dvh-7rem)]'}`}`)
             }
           >
             <header

@@ -25,7 +25,7 @@ reduced motion skips typing and movement. A failed or empty lookup displays
 
 The centered elapsed/gap label uses a cinematic intertitle: a translucent ivory
 card with a small `TIME PASSES` caption, a delicate divider and jade accent,
-and larger dark-slate serif text. Its final text reserves space throughout typing
+and larger dark-slate text in the default font. Its final text reserves space throughout typing
 so the card stays the same size. Styling does not change wording, playback timing,
 reduced-motion behavior, or layer order.
 

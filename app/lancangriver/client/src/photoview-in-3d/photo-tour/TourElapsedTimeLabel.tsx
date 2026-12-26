@@ -149,11 +149,11 @@ export function TourElapsedTimeLabel({
       role="status"
       aria-live="polite"
       aria-atomic="true"
-      className="pointer-events-none fixed left-1/2 top-1/2 z-30 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-amber-50/95 px-6 py-4 text-center text-slate-800 shadow-lg backdrop-blur-md sm:px-8 sm:py-5"
+      className="pointer-events-none fixed left-1/2 top-1/2 z-30 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-amber-50/70 px-6 py-4 text-center text-slate-800 shadow-lg sm:px-8 sm:py-5"
     >
       <span className="sr-only">{label.text}</span>
       <div aria-hidden="true">
-        <div className="text-[10px] font-medium tracking-[0.25em] text-slate-500">
+        <div className="text-[10px] font-medium tracking-[0.25em] text-slate-900">
           TIME PASSES
         </div>
         <div className="my-3 flex items-center justify-center gap-2">
