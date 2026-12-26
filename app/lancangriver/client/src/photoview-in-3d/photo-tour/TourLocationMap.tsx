@@ -1,14 +1,10 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import * as L from 'leaflet';
 import { usePhotoMapTiles } from '../photo-map/usePhotoMapTiles';
 import { LOCATION_PREVIEW_DURATIONS, type LocationPreview } from './usePhotoTour';
 import { formatTourDistance } from './_tourLabels';
 import 'leaflet/dist/leaflet.css';
 
-type Rectangle = { left: number; top: number; right: number; bottom: number };
-
-const OVERLAY_SELECTOR =
-  '#photo-tour-controls, figure[aria-label="Current journey media"], [aria-label="Current photo capture time"]';
 const MAX_MAP_LATITUDE = 85.0511287798;
 const ENDPOINT_CLEARANCE = 48;
 const ARROW_GAP = 4;
@@ -21,9 +17,12 @@ function detachedShaft(sections: L.Point[][], tip: L.Point, before: L.Point): L.
   // Leaflet rounds projected vertices and the marker anchor to CSS pixels.
   tip = tip.round();
   sections = sections.map((section) => section.map((point) => point.round()));
-  const head = [[0, 0], [11, 20], [0, 15], [-11, 20]].map(([x, y]) =>
-    tip.add(right.multiplyBy(x)).add(back.multiplyBy(y)),
-  );
+  const head = [
+    [0, 0],
+    [11, 20],
+    [0, 15],
+    [-11, 20],
+  ].map(([x, y]) => tip.add(right.multiplyBy(x)).add(back.multiplyBy(y)));
   // Distances are between centerlines; include the head border and the round shaft cap.
   const clearance = ARROW_GAP + HEAD_STROKE_WIDTH / 2 + ROUTE_OUTLINE_WIDTH / 2;
   const distance = (a: L.Point, b: L.Point) => {
@@ -34,7 +33,8 @@ function detachedShaft(sections: L.Point[][], tip: L.Point, before: L.Point): L.
       const cross = (p: L.Point, q: L.Point, r: L.Point) =>
         (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
       if (cross(a, b, c) * cross(a, b, d) < 0 && cross(c, d, a) * cross(c, d, b) < 0) return 0;
-      nearest = Math.min(nearest,
+      nearest = Math.min(
+        nearest,
         L.LineUtil.pointToSegmentDistance(a, c, d),
         L.LineUtil.pointToSegmentDistance(b, c, d),
         L.LineUtil.pointToSegmentDistance(c, a, b),
@@ -71,8 +71,8 @@ function detachedShaft(sections: L.Point[][], tip: L.Point, before: L.Point): L.
 
 function geodesic(start: L.LatLng, end: L.LatLng): L.LatLng[] {
   const vector = (point: L.LatLng): [number, number, number] => {
-    const lat = point.lat * Math.PI / 180;
-    const lng = point.lng * Math.PI / 180;
+    const lat = (point.lat * Math.PI) / 180;
+    const lng = (point.lng * Math.PI) / 180;
     return [Math.cos(lat) * Math.cos(lng), Math.cos(lat) * Math.sin(lng), Math.sin(lat)];
   };
   const a = vector(start);
@@ -92,13 +92,16 @@ function geodesic(start: L.LatLng, end: L.LatLng): L.LatLng[] {
   const path: L.LatLng[] = [];
   let previousLng = start.lng;
   for (let i = 0; i <= count; i++) {
-    const position = angle * i / count;
+    const position = (angle * i) / count;
     const x = a[0] * Math.cos(position) + tangent[0] * Math.sin(position);
     const y = a[1] * Math.cos(position) + tangent[1] * Math.sin(position);
     const z = a[2] * Math.cos(position) + tangent[2] * Math.sin(position);
-    let lng = Math.atan2(y, x) * 180 / Math.PI;
+    let lng = (Math.atan2(y, x) * 180) / Math.PI;
     lng += 360 * Math.round((previousLng - lng) / 360);
-    const lat = Math.max(-MAX_MAP_LATITUDE, Math.min(MAX_MAP_LATITUDE, Math.atan2(z, Math.hypot(x, y)) * 180 / Math.PI));
+    const lat = Math.max(
+      -MAX_MAP_LATITUDE,
+      Math.min(MAX_MAP_LATITUDE, (Math.atan2(z, Math.hypot(x, y)) * 180) / Math.PI),
+    );
     path.push(L.latLng(lat, lng));
     previousLng = lng;
   }
@@ -115,7 +118,8 @@ function outsideEndpoints(a: L.Point, b: L.Point, endpoints: L.Point[]): Array<[
     const x = a.x - endpoint.x;
     const y = a.y - endpoint.y;
     const projection = -(x * dx + y * dy) / squaredLength;
-    const discriminant = projection * projection -
+    const discriminant =
+      projection * projection -
       (x * x + y * y - ENDPOINT_CLEARANCE * ENDPOINT_CLEARANCE) / squaredLength;
     if (discriminant <= 0) continue;
     const radius = Math.sqrt(discriminant);
@@ -132,41 +136,11 @@ function outsideEndpoints(a: L.Point, b: L.Point, endpoints: L.Point[]): Array<[
   return intervals;
 }
 
-function visibleMapArea(width: number, height: number): Rectangle {
-  const obstacles = Array.from(document.querySelectorAll(OVERLAY_SELECTOR)).map((element) => {
-    const bounds = element.getBoundingClientRect();
-    return {
-      left: Math.max(0, bounds.left - 12),
-      right: Math.min(width, bounds.right + 12),
-      top: Math.max(0, bounds.top - 12),
-      bottom: Math.min(height, bounds.bottom + 12),
-    };
-  });
-  const xs = [0, width, ...obstacles.flatMap((r) => [r.left, r.right])];
-  const ys = [0, height, ...obstacles.flatMap((r) => [r.top, r.bottom])];
-  let best = { left: 0, top: 0, right: width, bottom: height };
-  let bestArea = 0;
-  for (const left of xs)
-    for (const right of xs)
-      for (const top of ys)
-        for (const bottom of ys) {
-          if (right <= left || bottom <= top) continue;
-          if (
-            obstacles.some(
-              (r) => left < r.right && right > r.left && top < r.bottom && bottom > r.top,
-            )
-          )
-            continue;
-          const area = (right - left) * (bottom - top);
-          if (area > bestArea) {
-            bestArea = area;
-            best = { left, top, right, bottom };
-          }
-        }
-  return best;
-}
-
-export function TourLocationMap({ preview, paused, onReady }: {
+export function TourLocationMap({
+  preview,
+  paused,
+  onReady,
+}: {
   preview: LocationPreview;
   paused: boolean;
   onReady: (preview: LocationPreview) => void;
@@ -176,7 +150,6 @@ export function TourLocationMap({ preview, paused, onReady }: {
   const mapRef = useRef<L.Map | null>(null);
   const updateDirectionRef = useRef<(() => void) | null>(null);
   const previewRef = useRef(preview);
-  const [area, setArea] = useState<Rectangle | null>(null);
   const { origin, destination } = preview;
   const distance = formatTourDistance(
     L.latLng(origin.representativeLat, origin.representativeLng).distanceTo(
@@ -215,7 +188,10 @@ export function TourLocationMap({ preview, paused, onReady }: {
     const direction = L.layerGroup();
     const middle = (path.length - 1) / 2;
     const midpoint = map.unproject(
-      map.project(path[Math.floor(middle)]).add(map.project(path[Math.ceil(middle)])).divideBy(2),
+      map
+        .project(path[Math.floor(middle)])
+        .add(map.project(path[Math.ceil(middle)]))
+        .divideBy(2),
     );
     const distanceLabel = document.createElement('span');
     distanceLabel.textContent = distance;
@@ -253,7 +229,9 @@ export function TourLocationMap({ preview, paused, onReady }: {
     };
     endpoint(start, '#0f766e');
     endpoint(end, '#b45309');
-    const lotus = getComputedStyle(document.documentElement).getPropertyValue('--jade-lotus').trim();
+    const lotus = getComputedStyle(document.documentElement)
+      .getPropertyValue('--jade-lotus')
+      .trim();
     const outline = L.polyline([], {
       color: '#ffffff',
       weight: ROUTE_OUTLINE_WIDTH,
@@ -262,7 +240,10 @@ export function TourLocationMap({ preview, paused, onReady }: {
       smoothFactor: 0,
     }).addTo(direction);
     const line = L.polyline([], {
-      color: lotus, weight: 5, interactive: false, smoothFactor: 0,
+      color: lotus,
+      weight: 5,
+      interactive: false,
+      smoothFactor: 0,
     }).addTo(direction);
     const arrow = document.createElement('div');
     arrow.innerHTML = `<svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M14 4 L25 24 L14 19 L3 24 Z" fill="${lotus}" stroke="white" stroke-width="${HEAD_STROKE_WIDTH}" stroke-linejoin="round" paint-order="stroke"/></svg>`;
@@ -273,21 +254,28 @@ export function TourLocationMap({ preview, paused, onReady }: {
     }).addTo(direction);
     const updateDirection = () => {
       const current = previewRef.current;
-      const elapsed = typeof current.activeSince === 'number' ? performance.now() - current.activeSince : 0;
+      const elapsed =
+        typeof current.activeSince === 'number' ? performance.now() - current.activeSince : 0;
       const remaining = Math.max(0, current.remaining - elapsed);
-      distanceLabel.style.visibility = current.phase === 'entering' || current.phase === 'arrow'
-        ? 'hidden' : 'visible';
+      distanceLabel.style.visibility =
+        current.phase === 'entering' || current.phase === 'arrow' ? 'hidden' : 'visible';
       if (wrapperRef.current) {
-        const opacity = reducedMotion.matches ? 1
-          : current.phase === 'entering' ? 1 - remaining / LOCATION_PREVIEW_DURATIONS.entering
-          : current.phase === 'exiting' ? remaining / LOCATION_PREVIEW_DURATIONS.exiting
-          : 1;
+        const opacity = reducedMotion.matches
+          ? 1
+          : current.phase === 'entering'
+            ? 1 - remaining / LOCATION_PREVIEW_DURATIONS.entering
+            : current.phase === 'exiting'
+              ? remaining / LOCATION_PREVIEW_DURATIONS.exiting
+              : 1;
         wrapperRef.current.style.opacity = String(Math.max(0, Math.min(1, opacity)));
       }
-      const progress = reducedMotion.matches ? 1
-        : current.phase === 'entering' ? 0
-        : current.phase === 'arrow' ? Math.max(0, Math.min(1, 1 - remaining / LOCATION_PREVIEW_DURATIONS.arrow))
-        : 1;
+      const progress = reducedMotion.matches
+        ? 1
+        : current.phase === 'entering'
+          ? 0
+          : current.phase === 'arrow'
+            ? Math.max(0, Math.min(1, 1 - remaining / LOCATION_PREVIEW_DURATIONS.arrow))
+            : 1;
       const projected = path.map((point) => map.project(point));
       const endpoints = [projected[0], projected[projected.length - 1]];
       const progressIndex = progress * (path.length - 1);
@@ -319,7 +307,8 @@ export function TourLocationMap({ preview, paused, onReady }: {
       }
       const tip = lastSection[lastSection.length - 1];
       let before = lastSection[lastSection.length - 2];
-      for (let i = lastSection.length - 2; i > 0 && before.distanceTo(tip) < 1; i--) before = lastSection[i - 1];
+      for (let i = lastSection.length - 2; i > 0 && before.distanceTo(tip) < 1; i--)
+        before = lastSection[i - 1];
       if (before.distanceTo(tip) < 0.01) {
         arrowMarker.setOpacity(0);
         return;
@@ -341,28 +330,9 @@ export function TourLocationMap({ preview, paused, onReady }: {
 
     const fit = () => {
       map.invalidateSize({ pan: false });
-      const { x: width, y: height } = map.getSize();
-      const area = visibleMapArea(width, height);
-      setArea((previous) =>
-        previous &&
-        previous.left === area.left &&
-        previous.top === area.top &&
-        previous.right === area.right &&
-        previous.bottom === area.bottom
-          ? previous
-          : area,
-      );
-      const attribution = map.attributionControl.getContainer();
-      const corner = attribution?.parentElement;
-      if (corner && attribution) {
-        corner.style.right = `${width - area.right}px`;
-        corner.style.bottom = `${height - area.bottom}px`;
-        attribution.style.maxWidth = `${area.right - area.left}px`;
-        attribution.style.whiteSpace = 'normal';
-      }
       map.fitBounds(L.latLngBounds(path), {
-        paddingTopLeft: [area.left + 45, area.top + 55],
-        paddingBottomRight: [width - area.right + 45, height - area.bottom + 45],
+        paddingTopLeft: [180, 200],
+        paddingBottomRight: [180, 180],
         maxZoom: 14,
         animate: false,
       });
@@ -370,33 +340,9 @@ export function TourLocationMap({ preview, paused, onReady }: {
     };
     const observer = new ResizeObserver(fit);
     observer.observe(container);
-    const overlayPositions = new MutationObserver(fit);
-    const observeOverlays = () => {
-      overlayPositions.disconnect();
-      document.querySelectorAll(OVERLAY_SELECTOR).forEach((element) => {
-        observer.observe(element);
-        overlayPositions.observe(element, { attributes: true, attributeFilter: ['class', 'style'] });
-      });
-    };
-    observeOverlays();
-    const overlayChanges = new MutationObserver((records) => {
-      if (!records.some((record) => [...Array.from(record.addedNodes), ...Array.from(record.removedNodes)].some(
-        (node) => node instanceof Element && (node.matches(OVERLAY_SELECTOR) || node.querySelector(OVERLAY_SELECTOR)),
-      ))) return;
-      observeOverlays();
-      fit();
-    });
-    overlayChanges.observe(document.body, { childList: true });
-    const onTransitionEnd = (event: TransitionEvent) => {
-      if (event.target instanceof Element && event.target.matches(OVERLAY_SELECTOR)) fit();
-    };
-    document.addEventListener('transitionend', onTransitionEnd);
     fit();
     return () => {
       observer.disconnect();
-      overlayPositions.disconnect();
-      overlayChanges.disconnect();
-      document.removeEventListener('transitionend', onTransitionEnd);
       map.off('zoomend moveend', updateDirection);
       updateDirectionRef.current = null;
       map.remove();
@@ -407,7 +353,11 @@ export function TourLocationMap({ preview, paused, onReady }: {
   useLayoutEffect(() => {
     updateDirectionRef.current?.();
     onReady(preview);
-    if (paused || (preview.phase !== 'arrow' && preview.phase !== 'entering' && preview.phase !== 'exiting')) return;
+    if (
+      paused ||
+      (preview.phase !== 'arrow' && preview.phase !== 'entering' && preview.phase !== 'exiting')
+    )
+      return;
     let frame: number;
     const animate = () => {
       updateDirectionRef.current?.();
@@ -423,7 +373,7 @@ export function TourLocationMap({ preview, paused, onReady }: {
     <div
       ref={wrapperRef}
       style={{ opacity: preview.phase === 'entering' ? 0 : 1 }}
-      className="pointer-events-none fixed inset-0 z-10 isolate bg-stone-100"
+      className="pointer-events-none fixed inset-0 z-41 isolate bg-stone-100"
     >
       <div
         ref={containerRef}
@@ -431,11 +381,10 @@ export function TourLocationMap({ preview, paused, onReady }: {
         aria-label={`Geodesic direction from A: ${origin.node.displayLabel} to B: ${destination.node.displayLabel}, ${distance}`}
         className="absolute inset-0"
       />
-      {area && (tiles.loading || tiles.error) && (
+      {(tiles.loading || tiles.error) && (
         <p
           role="status"
-          style={{ left: area.left + 4, top: area.top + 4 }}
-          className="absolute z-1000 rounded bg-stone-900/90 px-2 py-1 text-xs text-white"
+          className="absolute left-1 top-1 z-1000 rounded bg-stone-900/90 px-2 py-1 text-xs text-white"
         >
           {tiles.error ? 'Map imagery unavailable.' : 'Loading map imagery...'}
         </p>

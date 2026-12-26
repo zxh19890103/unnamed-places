@@ -17,15 +17,24 @@ On arrival, the journey looks up an approximate place address using the average
 coordinates of the current visit's eligible photos. Results are cached per visit,
 not per location. The existing reverse-geocoding service
 sends those coordinates to its configured external provider. The address loads
-and animates independently of playback, then remains in the lower-right area;
+and animates independently of playback, then remains in a compact top-left card;
 reduced motion skips typing and movement. A failed or empty lookup displays
 `Address unavailable`, and a later revisit retries it.
 
 ## Capture clock and gap labels
 
-During autoplay, a large clock display at the top center shows the active photo's
-capture time, for example **Mon 1/3 4:41 PM**, with a clock icon and white text on a
-78%-opaque black background. It uses the photo's
+The centered elapsed/gap label uses a cinematic intertitle: a translucent ivory
+card with a small `TIME PASSES` caption, a delicate divider and jade accent,
+and larger dark-slate serif text. Its final text reserves space throughout typing
+so the card stays the same size. Styling does not change wording, playback timing,
+reduced-motion behavior, or layer order.
+
+During autoplay, the same top-left card shows the active photo's capture time,
+for example **Mon 1/3/2027 4:41 PM**, below the location and address with a clock
+icon and subtle divider. The card uses a light translucent background,
+dark-slate text and border, and the default font. Without an address location,
+it shows only the clock; without autoplay, it shows only the address.
+It uses the photo's
 local capture date/time when available, otherwise the browser's local time.
 The display updates with each photo and hides when paused, finished, or exited,
 and while a modal or export blocks the journey.

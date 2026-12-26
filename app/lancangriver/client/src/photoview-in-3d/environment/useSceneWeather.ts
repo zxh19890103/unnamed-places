@@ -16,7 +16,13 @@ export function useSceneWeather(
   tourActive: boolean,
   tourPhoto: PhotoRecord | null,
 ) {
-  const [mode, setMode] = useState<WeatherMode>('sunny');
+  const [manualMode, setManualModeState] = useState<SceneWeather>('sunny');
+  const [currentWeatherEnabled, setCurrentWeatherEnabled] = useState(false);
+  const [photoWeatherEnabled, setPhotoWeatherEnabled] = useState(false);
+  const usePhotoWeather = tourActive && photoWeatherEnabled;
+  const automatic = currentWeatherEnabled || usePhotoWeather;
+  const mode: WeatherMode = automatic ? 'auto' : manualMode;
+  const activePhoto = usePhotoWeather ? tourPhoto : null;
   const [status, setStatus] = useState<WeatherStatus>({ kind: 'idle' });
   const [coverage, setCoverage] = useState<{ target: number; measured: number } | null>(null);
   const [coverageError, setCoverageError] = useState<string | null>(null);
@@ -25,19 +31,19 @@ export function useSceneWeather(
   const forceCurrent = useRef(false);
 
   const toggleAutomatic = useCallback(() => {
-    if (mode === 'auto') {
+    if (currentWeatherEnabled) {
       service.cancel();
       forceCurrent.current = false;
-      setMode('sunny');
+      setCurrentWeatherEnabled(false);
     } else {
       forceCurrent.current = true;
-      setMode('auto');
+      setCurrentWeatherEnabled(true);
     }
-  }, [mode, service]);
+  }, [currentWeatherEnabled, service]);
 
   const setManualMode = useCallback((weather: SceneWeather) => {
-    if (mode !== 'auto') setMode(weather);
-  }, [mode]);
+    if (!automatic) setManualModeState(weather);
+  }, [automatic]);
 
   useEffect(() => {
     if (!viewer) return;
@@ -62,26 +68,26 @@ export function useSceneWeather(
 
   useEffect(() => {
     if (!viewer) return;
-    if (mode !== 'auto') {
+    if (!automatic) {
       service.cancel();
       forceCurrent.current = false;
-      viewer.setWeather(mode);
+      viewer.setWeather(manualMode);
       setStatus({ kind: 'idle' });
       return;
     }
 
     let stale = false;
-    const source = tourActive ? 'photo' : 'current';
+    const source = usePhotoWeather ? 'photo' : 'current';
     setStatus({ kind: 'loading', source });
     const load = async () => {
       try {
         let result: WeatherSample;
-        if (tourActive) {
-          if (!tourPhoto) {
+        if (usePhotoWeather) {
+          if (!activePhoto) {
             service.cancel();
             throw new Error('The active journey photo is unavailable.');
           }
-          result = await service.historical(tourPhoto);
+          result = await service.historical(activePhoto);
         } else {
           const location = viewer.tileGrid?.chip;
           if (!location) {
@@ -107,7 +113,10 @@ export function useSceneWeather(
     };
     void load();
     return () => { stale = true; };
-  }, [viewer, mode, tourActive, tourPhoto, locationVersion, service]);
+  }, [viewer, automatic, manualMode, usePhotoWeather, activePhoto, locationVersion, service]);
 
-  return { mode, setManualMode, status, coverage, coverageError, toggleAutomatic };
+  return {
+    mode, setManualMode, status, coverage, coverageError, toggleAutomatic,
+    currentWeatherEnabled, photoWeatherEnabled, setPhotoWeatherEnabled,
+  };
 }

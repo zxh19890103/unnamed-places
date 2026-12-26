@@ -14,6 +14,15 @@ Superseded seeks cannot reopen an obsolete destination or replace the latest
 preview. Seeking between visits in the same loaded location needs no
 cross-location map but refreshes the address after arrival.
 
+The route fits the full map with fixed padding, without avoiding panels or
+labels. Attribution uses Leaflet's default bottom-right placement and styling.
+Only map-container resizing triggers size updates and refitting; overlays do
+not trigger layout adjustments.
+The location map (z-index 41) covers the photo overlay (40), while the
+journey panel, clock/address card, weather explanation and world-loading
+status remain above it (45). Modal/export overlays stay higher (50).
+Leaflet's internal layers are isolated within the map's stacking context.
+
 ## Direction and distance
 
 The map's geodesic direction arrow has a small 4 CSS-pixel painted-edge gap

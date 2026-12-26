@@ -20,16 +20,24 @@ dome behind terrain, rather than at a measured cloud altitude.
 
 ## Automatic weather
 
-The left-side weather button is the only toggle for automatic weather. Every
-off-to-on transition selects Auto and requests fresh current conditions for
-the scene location, bypassing the current-weather cache. Turning it off cancels
-the request and resets the scene to manual Sunny. Sunny and Rainny are
-disabled in Layers while Auto is on; Auto is highlighted but never interactive.
-While Auto is off, users can choose either manual mode in Layers.
-Auto also checks current conditions when the scene location
-changes. During a photo journey, Auto uses the active photo's coordinates and
-explicitly zoned capture time instead; it returns to current conditions when the
-journey ends. The weather toggle remains disabled during journeys. In Auto, the
+The left-side weather button controls current weather at the scene location
+only. Every off-to-on transition requests fresh current conditions, bypassing
+the current-weather cache. Turning it off restores the selected manual
+Sunny/Rainny mode, which is retained while current weather is enabled.
+Current weather also updates when the scene location changes.
+
+The journey panel's **Use photo-time weather** checkbox, below
+**Use photo-time sunlight**, is an independent setting, off by default.
+During an active journey it overrides the base weather using the active photo's
+coordinates and explicitly zoned capture time. Unchecking it or ending the
+journey restores current weather if the main toggle is on, otherwise the
+selected manual mode. The checkbox retains its selection across journeys,
+but has no effect outside an active journey. The main button retains its own
+setting and remains disabled during journeys, like the main sunlight button.
+Neither weather control changes sunlight or playback.
+
+Sunny and Rainny are disabled in Layers while either automatic source is
+active; Auto is a status indicator, never interactive. In Auto, the
 browser sends the scene coordinates or rounded photo coordinates and capture
 day to Open-Meteo. The provider also receives the browser's network request.
 

@@ -87,7 +87,7 @@ export function PhotoActions({
             </span>
           </Tooltip>
           <Tooltip
-            label={automaticWeather ? 'Turn off automatic weather (reset to Sunny)' : 'Turn on automatic weather (refresh from Open-Meteo)'}
+            label={automaticWeather ? 'Turn off current weather (restore manual weather)' : 'Turn on current weather (refresh from Open-Meteo)'}
             side="right"
           >
             <span className="inline-flex">

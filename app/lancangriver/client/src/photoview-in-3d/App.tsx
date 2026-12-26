@@ -301,7 +301,7 @@ export default function App() {
           isPrinting={printProgress !== null}
           disabled={isTourActive}
           currentTimeSunlight={currentTimeSunlight}
-          automaticWeather={weather.mode === 'auto'}
+          automaticWeather={weather.currentWeatherEnabled}
           sunlightClock={sunlightClock}
           result={result}
           onCurrentGeo={handleCurrentGeo}
@@ -326,6 +326,8 @@ export default function App() {
               onActiveChange={setIsTourActive}
               onMinimizedChange={setIsTourMinimized}
               onTourPhotoChange={setTourPhoto}
+              photoWeatherEnabled={weather.photoWeatherEnabled}
+              onPhotoWeatherChange={weather.setPhotoWeatherEnabled}
             />
           )}
         </PhotoActions>
@@ -343,7 +345,7 @@ export default function App() {
         </div>
 
         {(printError || photoError || showExploreInfo || weather.mode === 'auto') && (
-          <div className="pointer-events-none fixed bottom-[16px] right-[16px] z-20 flex max-h-[45dvh] w-[352px] max-w-[calc(100vw-96px)] flex-col gap-2">
+          <div className="pointer-events-none fixed bottom-[16px] right-[16px] z-45 flex max-h-[45dvh] w-[352px] max-w-[calc(100vw-96px)] flex-col gap-2">
             {(printError || photoError) && (
               <div className="pointer-events-auto max-h-[25dvh] shrink-0 space-y-2 overflow-y-auto wrap-break-word">
                 {printError && (

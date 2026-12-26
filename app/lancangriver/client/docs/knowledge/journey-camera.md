@@ -47,4 +47,16 @@ sunlight if the left-side sun button is enabled; otherwise it restores the
 approximate `DEFAULT_DAYTIME` lighting (`13:40`). This does not change the
 separate Explore/globe sky's `localTime` setting.
 
+## Photo-time weather
+
+**Use photo-time weather**, directly below the sunlight checkbox, is off by
+default and independent of the main current-weather toggle, sunlight and
+playback. Checking it uses the active photo's coordinates and capture time.
+Unchecking it or ending the journey restores current scene weather if the
+main toggle is on, otherwise the selected manual Sunny/Rainny mode.
+The main weather button remains disabled during journeys and retains its
+setting. The photo-time checkbox retains its preference across journeys,
+like photo-time sunlight, but only affects active journeys.
+See [Scene weather](./scene-weather.md) for limitations.
+
 [Journey playback](./journey-playback.md) | [Client README](../../README.md)

@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom';
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
-  ClockIcon,
   Cross1Icon,
   PauseIcon,
   PlayIcon,
@@ -13,7 +12,6 @@ import { Button, IconButton, Tooltip } from '@/_components';
 import type { JourneyBuildResult, JourneyGeoNode, PhotoRecord } from '@/photos/types';
 import type { PhotoviewViewer } from '../viewer/_viewer';
 import {
-  formatTourPlaybackTime,
   formatTourTime,
   type TourSpeed,
   type TourCameraHeight,
@@ -35,6 +33,8 @@ type Props = {
   onActiveChange: (active: boolean) => void;
   onMinimizedChange: (minimized: boolean) => void;
   onTourPhotoChange: (photo: PhotoRecord | null) => void;
+  photoWeatherEnabled: boolean;
+  onPhotoWeatherChange: (enabled: boolean) => void;
 };
 
 export function PhotoTour({
@@ -46,6 +46,8 @@ export function PhotoTour({
   onActiveChange,
   onMinimizedChange,
   onTourPhotoChange,
+  photoWeatherEnabled,
+  onPhotoWeatherChange,
 }: Props) {
   const {
     data,
@@ -208,6 +210,7 @@ export function PhotoTour({
           visit={active ? addressLocation : null}
           run={state.run}
           blocked={blocked}
+          photo={active && stop && state.autoplay ? stop.photo : null}
         />,
         document.body,
       )}
@@ -250,31 +253,13 @@ export function PhotoTour({
             role="status"
             aria-live="polite"
             data-tour-world-loading
-            className="pointer-events-none fixed bottom-4 left-1/2 z-30 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-xl border border-jade-border-soft bg-black/80 px-3 py-2 text-sm text-white shadow-lg"
+            className="pointer-events-none fixed bottom-4 left-1/2 z-45 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-xl border border-jade-border-soft bg-black/80 px-3 py-2 text-sm text-white shadow-lg"
           >
             <span
               aria-hidden="true"
               className="size-4 shrink-0 animate-spin rounded-full border-2 border-white/40 border-t-white motion-reduce:animate-none"
             />
             Loading next location...
-          </div>,
-          document.body,
-        )}
-      {active &&
-        !blocked &&
-        stop &&
-        state.autoplay &&
-        createPortal(
-          <div
-            role="status"
-            aria-label="Current photo capture time"
-            aria-atomic="true"
-            className={`pointer-events-none fixed top-6 z-30 flex max-w-[calc(100vw-2rem)] transition-[left,translate] duration-500 ease-in-out motion-reduce:transition-none ${isMinimized ? 'left-4 translate-x-0' : `left-1/2 -translate-x-1/2 ${locationPreview ? 'sm:top-auto sm:bottom-4 sm:left-auto sm:right-4 sm:translate-x-0 sm:max-[1100px]:top-6 sm:max-[1100px]:bottom-auto sm:max-[1100px]:left-4 sm:max-[1100px]:right-auto' : ''}`} items-center gap-2 whitespace-nowrap rounded-2xl border border-slate-500 bg-jade-panel/95 px-3 py-2 font-suse-mono text-sm tabular-nums text-jade-text shadow-lg backdrop-blur-md sm:text-lg lg:text-xl`}
-          >
-            <ClockIcon aria-hidden="true" className="size-4 shrink-0 sm:size-5" />
-            <time dateTime={stop.photo.takenAt ?? undefined}>
-              {formatTourPlaybackTime(stop.photo)}
-            </time>
           </div>,
           document.body,
         )}
@@ -287,8 +272,8 @@ export function PhotoTour({
             hidden={blocked}
             className={
               isMinimized
-                ? 'fixed bottom-4 left-4 z-20 w-fit max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-500 ring ring-offset-1 bg-jade-panel/95 px-3 py-2 text-sm text-jade-text shadow-2xl backdrop-blur-md'
-                : `fixed left-18 top-1/2 z-20 max-h-[calc(100dvh-2rem)] w-72 max-w-[calc(100vw-5.5rem)] -translate-y-1/2 space-y-4 overflow-y-auto rounded-2xl border border-slate-500 ring ring-offset-1 bg-jade-panel/95 p-4 text-sm text-jade-text shadow-2xl backdrop-blur-md max-sm:translate-y-0 ${locationPreview ? 'max-[1100px]:top-auto max-[1100px]:bottom-4 max-[1100px]:max-h-[30dvh] max-[1100px]:translate-y-0' : `max-sm:top-[calc(24dvh+6rem)] ${addressLocation ? 'max-sm:max-h-[calc(76dvh-14rem)]' : 'max-sm:max-h-[calc(76dvh-7rem)]'}`}`
+                ? 'fixed bottom-4 left-4 z-45 w-fit max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-500 ring ring-offset-1 bg-jade-panel/95 px-3 py-2 text-sm text-jade-text shadow-2xl backdrop-blur-md'
+                : `fixed left-18 top-1/2 z-45 max-h-[calc(100dvh-2rem)] w-72 max-w-[calc(100vw-5.5rem)] -translate-y-1/2 space-y-4 overflow-y-auto rounded-2xl border border-slate-500 ring ring-offset-1 bg-jade-panel/95 p-4 text-sm text-jade-text shadow-2xl backdrop-blur-md max-sm:translate-y-0 ${locationPreview ? 'max-[1100px]:top-auto max-[1100px]:bottom-4 max-[1100px]:max-h-[30dvh] max-[1100px]:translate-y-0' : `max-sm:top-[calc(24dvh+6rem)] ${addressLocation ? 'max-sm:max-h-[calc(76dvh-14rem)]' : 'max-sm:max-h-[calc(76dvh-7rem)]'}`}`
             }
           >
             <header
@@ -498,6 +483,15 @@ export function PhotoTour({
                     className="accent-slate-800"
                   />
                   Use photo-time sunlight
+                </label>
+                <label className="flex cursor-pointer items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={photoWeatherEnabled}
+                    onChange={(event) => onPhotoWeatherChange(event.target.checked)}
+                    className="accent-slate-800"
+                  />
+                  Use photo-time weather
                 </label>
                 <label className="flex cursor-pointer items-center gap-2">
                   <input
